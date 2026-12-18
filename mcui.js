@@ -447,10 +447,11 @@ function renderRuns() {
 
 // ---------- spoločné kúsky ----------
 function mapBase(svg, pts, maxH = 520) {
-  const W = Math.max(260, svg.parentElement.clientWidth), H = Math.min(maxH, Math.round(W * 0.75));
   const c = Math.cos(pts[0][0] * Math.PI / 180);
   const xs = pts.map(p => p[1] * c), ys = pts.map(p => -p[0]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  // vysoká trať (napr. SKC) na úzkom telefóne: mapa sa natiahne na výšku, nech nie je drobná
+  const W = Math.max(260, svg.parentElement.clientWidth), H = Math.min(Math.max(maxH, innerWidth < 700 ? 640 : 0), Math.max(Math.round(W * 0.75), Math.round((W - 60) * (y1 - y0) / (x1 - x0) + 60)));
   const s = Math.min((W - 60) / (x1 - x0), (H - 60) / (y1 - y0)), ox = (W - (x1 - x0) * s) / 2, oy = (H - (y1 - y0) * s) / 2;
   const P = k => { k = Math.min(pts.length - 1, Math.max(0, k)); return [ox + (xs[k] - x0) * s, oy + (ys[k] - y0) * s]; };
   const line = (a, b, col, w) => { const ps = []; for (let k = a; k <= Math.min(b, pts.length - 1); k++) ps.push(P(k).map(v => v.toFixed(1)).join(',')); if (b >= NP) ps.push(P(0).join(',')); return `<polyline points="${ps.join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`; };
