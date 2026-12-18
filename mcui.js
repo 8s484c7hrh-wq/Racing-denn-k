@@ -37,7 +37,7 @@ function note(t) { const el = $('mcNote'); el.textContent = t; el.hidden = !t; }
 function isoDate(d) { const m = String(d).match(/^(\d\d)\/(\d\d)\/(\d{4})$/); return m ? `${m[3]}-${m[1]}-${m[2]}` : d; }
 function skDate(iso) { const m = String(iso).match(/^(\d{4})-(\d\d)-(\d\d)$/); return m ? `${+m[3]}. ${+m[2]}. ${m[1]}` : iso; }
 
-async function addFiles(files) {
+async function addFiles(files, quiet) {
   let added = 0; const msgs = [];
   for (const f of files) {
     if (!/\.xrk$/i.test(f.name)) { msgs.push(`${f.name} nie je súbor z MyChronu (má končiť .xrk).`); continue; }
@@ -46,7 +46,7 @@ async function addFiles(files) {
     try { x = MC.parse(await f.arrayBuffer()); } catch (e) { msgs.push(`${f.name} sa nedá prečítať.`); continue; }
     if (!x.laps.length || x.gps.length < 100) { msgs.push(`V súbore ${f.name} nie sú kolá s GPS.`); continue; }
     const date = isoDate(x.meta.date), time = (x.meta.time || '').slice(0, 5), id = date + ' ' + (x.meta.time || f.name);
-    if (st.runs.some(r => r.id === id)) { msgs.push(`Výjazd ${skDate(date)} ${time} už je nahratý.`); continue; }
+    if (st.runs.some(r => r.id === id)) { if (!quiet) msgs.push(`Výjazd ${skDate(date)} ${time} už je nahratý.`); continue; }
     const laps = [];
     let shape = null, bestDur = 1e12;
     for (const l of x.laps) {
@@ -78,6 +78,30 @@ async function addFiles(files) {
   save();
   note(msgs.join(' ') + (added ? ` Nahraté: ${added} ${plural(added, 'výjazd', 'výjazdy', 'výjazdov')}.` : ''));
   render();
+}
+
+// ---------- priečinok MyChronu: vyberie sa raz, potom „Načítať nové“ nahrá všetko nové ----------
+const idb = (mode, fn) => new Promise((res, rej) => { const o = indexedDB.open('racing', 1); o.onupgradeneeded = () => o.result.createObjectStore('kv'); o.onerror = () => rej(o.error);
+  o.onsuccess = () => { const t = o.result.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }; });
+async function scanDir(pick) {
+  let h = null;
+  try { h = pick ? null : await idb('readonly', s => s.get('dir')); } catch (e) {}
+  if (!h) { h = await window.showDirectoryPicker({ id: 'mychron', mode: 'read' }); try { await idb('readwrite', s => s.put(h, 'dir')); } catch (e) {} }
+  if ((await h.queryPermission({ mode: 'read' })) !== 'granted' && (await h.requestPermission({ mode: 'read' })) !== 'granted') { note('Bez povolenia sa priečinok nedá prečítať.'); return; }
+  note('Hľadám nové výjazdy v priečinku ' + h.name + ' …');
+  const seen = new Set(st.seen || []), found = [];
+  const walk = async (d, path, depth) => { for await (const [n, e] of d.entries()) {
+    if (e.kind === 'directory' && depth < 5) await walk(e, path + n + '/', depth + 1);
+    else if (e.kind === 'file' && /\.xrk$/i.test(n) && !seen.has(path + n)) found.push({ key: path + n, e });
+  } };
+  await walk(h, '', 0);
+  if (!found.length) { note(`Žiadne nové výjazdy. (Priečinok: ${h.name})`); return; }
+  found.sort((a, b) => a.key < b.key ? 1 : -1); // najnovšie dátumy prvé
+  const batch = found.slice(0, 10), files = [];
+  for (const x of batch) { try { files.push(await x.e.getFile()); } catch (e) {} }
+  await addFiles(files, true);
+  st.seen = [...seen, ...batch.map(x => x.key)]; save();
+  if (found.length > batch.length) note(($('mcNote').textContent || '') + ` Ďalších ${found.length - batch.length} starších súborov čaká – klikni znova na „Načítať nové z MyChronu“.`);
 }
 
 // ---------- pomocné ----------
@@ -572,6 +596,9 @@ function kFromEvent(e, svg) {
 // ---------- udalosti ----------
 function init() {
   $('mcFile').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
+  if (window.showDirectoryPicker) { $('mcDirBox').hidden = false; $('mcFileTxt').textContent = 'Vybrať súbory ručne';
+    $('mcDir').addEventListener('click', () => scanDir(false).catch(e => { if (e.name !== 'AbortError') note('Priečinok sa nepodarilo prečítať.'); }));
+    $('mcDirNew').addEventListener('click', () => scanDir(true).catch(e => { if (e.name !== 'AbortError') note('Priečinok sa nepodarilo prečítať.'); })); }
   const page = $('p-vyjazdy');
   page.addEventListener('dragover', e => { e.preventDefault(); page.classList.add('drop'); });
   page.addEventListener('dragleave', e => { if (e.target === page) page.classList.remove('drop'); });

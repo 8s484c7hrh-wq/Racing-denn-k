@@ -303,7 +303,9 @@ body.rival .mo{display:none}
     <section>
       <h2>Denník · motorka <span id="mcCls" class="clsb"></span></h2>
       <div class="addrow">
-        <label class="filebtn"><input type="file" id="mcFile" accept=".xrk" multiple>Nahrať súbory z MyChronu</label>
+        <div id="mcDirBox" class="addrow" hidden><button type="button" class="main" id="mcDir">📂 Načítať nové z MyChronu</button>
+          <p class="mute" style="margin:0">Prvýkrát vyber priečinok C:\AIM_SPORT\RaceStudio3\user\data – potom už stačí kliknúť a nové výjazdy sa nahrajú samy. <button type="button" id="mcDirNew" style="min-height:36px;font-size:14px">Zmeniť priečinok</button></p></div>
+        <label class="filebtn"><input type="file" id="mcFile" accept=".xrk" multiple><span id="mcFileTxt">Nahrať súbory z MyChronu</span></label>
         <button type="button" id="addPhoto" disabled>📷 Z fotky výsledkov – pripravujeme</button>
       </div>
       <p class="legendd"><span><i style="background:#141414"></i>MyChron</span><span><i style="background:#8e24aa"></i>stopky</span><span><i style="background:#1f6feb"></i>súper</span><span><i style="background:var(--green)"></i>rekord</span></p>
