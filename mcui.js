@@ -597,8 +597,8 @@ function kFromEvent(e, svg) {
 function init() {
   $('mcFile').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
   if (window.showDirectoryPicker) { $('mcDirBox').hidden = false; $('mcFileTxt').textContent = 'Vybrať súbory ručne';
-    $('mcDir').addEventListener('click', () => scanDir(false).catch(e => { if (e.name !== 'AbortError') note('Priečinok sa nepodarilo prečítať.'); }));
-    $('mcDirNew').addEventListener('click', () => scanDir(true).catch(e => { if (e.name !== 'AbortError') note('Priečinok sa nepodarilo prečítať.'); })); }
+    $('mcDir').addEventListener('click', () => scanDir(false).catch(e => note(e.name === 'AbortError' ? 'Priečinok sa nevybral (okno sa zavrelo alebo si nepovolil prístup). Klikni znova na „Načítať nové z MyChronu“.' : 'Priečinok sa nepodarilo prečítať (' + e.message + ').')));
+    $('mcDirNew').addEventListener('click', () => scanDir(true).catch(e => note(e.name === 'AbortError' ? 'Priečinok sa nevybral (okno sa zavrelo alebo si nepovolil prístup). Klikni znova na „Načítať nové z MyChronu“.' : 'Priečinok sa nepodarilo prečítať (' + e.message + ').'))); }
   const page = $('p-vyjazdy');
   page.addEventListener('dragover', e => { e.preventDefault(); page.classList.add('drop'); });
   page.addEventListener('dragleave', e => { if (e.target === page) page.classList.remove('drop'); });
