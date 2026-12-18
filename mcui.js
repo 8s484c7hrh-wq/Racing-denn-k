@@ -4,8 +4,9 @@
 const KEY = 'racing.mc', NP = MC.NP;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LC = ["#1f9d55", "#1f6feb", "#e07b00", "#e0b000"]; // farby kôl: zelené, modré, oranžové, žlté
-const LN = ["zelené", "modré", "oranžové", "žlté"], LL = ["zelenom", "modrom", "oranžovom", "žltom"];
+const LC = ["#1f9d55", "#1f6feb", "#e07b00", "#d32f2f"]; // farby podľa poradia: najrýchlejšie zelené, 2. modré, 3. oranžové, najpomalšie červené
+const LN = ["zelené", "modré", "oranžové", "červené"], LL = ["zelenom", "modrom", "oranžovom", "červenom"];
+const slot = (r, n) => n > 1 && r === n - 1 ? 3 : r; // najpomalšie kolo je vždy červené
 // rozety známych výjazdov (Michal: 14/34, asi na 85 %)
 const KNOWN = { '2026-08-09 09:30:15': ['14', '34'], '2026-08-09 13:36:06': ['14', '34'] };
 
@@ -123,7 +124,7 @@ function stats(L, a, b) {
 }
 
 
-// ---------- vybrané kolá na porovnanie (zelené = vzor, potom modré, oranžové, žlté) ----------
+// ---------- vybrané kolá na porovnanie (podľa času: zelené, modré, oranžové, najpomalšie červené) ----------
 let edit = false, cur = null;
 const kc = i => `k${i}`;
 const chip = i => `<span class="lc ${kc(i)}"><i></i>${LN[i]}</span>`;
@@ -183,17 +184,17 @@ function picks() {
   // každá motorka má vlastný výber kôl a sektory
   if (st.pickCls !== CLS()) { st.pickBy = st.pickBy || {}; if (st.pickCls) st.pickBy[st.pickCls] = { pick: st.pick, sectors: st.sectors }; const o = st.pickBy[CLS()] || {}; st.pick = o.pick; st.sectors = o.sectors || null; st.pickCls = CLS(); }
   if (!Array.isArray(st.pick)) st.pick = defaults(list);
-  st.pick = st.pick.filter((k, i) => by[k] && st.pick.indexOf(k) === i).slice(0, 4);
-  return { list, laps: st.pick.map((k, i) => ({ ...by[k], i })) };
+  st.pick = st.pick.filter((k, i) => by[k] && st.pick.indexOf(k) === i).slice(0, 4).sort((a, b) => by[a].lap.dur - by[b].lap.dur);
+  return { list, laps: st.pick.map((k, i) => ({ ...by[k], i: slot(i, st.pick.length) })) };
 }
 
 function renderPick(P) {
   const { laps } = P;
   $('mcPick').innerHTML = `<h2>Porovnávané kolá</h2>
-    ${laps.length ? `<div class="picks">${laps.map(o => `<div class="pk ${kc(o.i)}"><b class="pkn"><i></i>${o.i ? LN[o.i][0].toUpperCase() + LN[o.i].slice(1) : 'Zelené (vzor)'}</b>
+    ${laps.length ? `<div class="picks">${laps.map(o => `<div class="pk ${kc(o.i)}"><b class="pkn"><i></i>${LN[o.i][0].toUpperCase() + LN[o.i].slice(1)}${o.i === 0 && laps.length > 1 ? ' (najrýchlejšie)' : o.i === 3 ? ' (najpomalšie)' : ''}</b>
       <span class="pkt">${lapTxt(o)}</span>
-      <span class="pkq">${o.i ? `<button data-vz="${o.i}">Dať ako vzor</button>` : ''}<button class="pkdel" data-i="${o.i}" aria-label="Vyhodiť ${LN[o.i]} kolo">✕</button></span></div>`).join('')}</div>` : ''}
-    <p class="mute">${laps.length < 4 ? 'Kolo pridáš ťuknutím na jeho čas v zozname hore.' : 'Porovnávaš 4 kolá, viac sa nedá. Ak chceš iné, jedno vyhoď.'} Prvé kolo je zelené (vzor), ďalšie modré, oranžové a žlté. Všetky čísla sú vo farbe svojho kola.</p>`;
+      <span class="pkq"><button class="pkdel" data-k="${esc(o.key)}" aria-label="Vyhodiť ${LN[o.i]} kolo">✕</button></span></div>`).join('')}</div>` : ''}
+    <p class="mute">${laps.length < 4 ? 'Kolo pridáš ťuknutím na jeho čas v zozname hore.' : 'Porovnávaš 4 kolá, viac sa nedá. Ak chceš iné, jedno vyhoď.'} Farby idú podľa času: najrýchlejšie zelené, potom modré, oranžové a najpomalšie vždy červené. Zelené je vzor, s ktorým sa porovnáva.</p>`;
 }
 
 // ---------- dáta pre záložky ----------
@@ -216,6 +217,7 @@ function data() {
 
 function render() {
   for (const r of st.runs) if (!r.cls) r.cls = '110';
+  if (clsRuns().length) picks(); // zoradí porovnávané kolá podľa času (farby podľa poradia)
   const runs = clsRuns();
   $('mcCls').textContent = CLS(); if (st.runs.length !== lastN) { lastN = st.runs.length; $('mcHelp').open = !lastN; } $('mcEmpty').textContent = `Zatiaľ nie je nahratý žiadny výjazd na motorke ${CLS()}.`;
   for (const r of st.runs) { if (!r.cls) r.cls = '110'; if (!r.circuit) r.circuit = circuitOf(r); if (!r.type) r.type = 'Tréning'; if (!r.tyre) r.tyre = 'suché'; }
@@ -259,7 +261,7 @@ function renderRuns() {
                 <label>Rozeta zadná<input data-f="rear" inputmode="numeric" value="${esc(run.rear)}" placeholder="napr. 34"></label>
                 <label>Gumy<select data-f="tyre"><option${run.tyre === 'suché' ? ' selected' : ''}>suché</option><option${run.tyre === 'mokré' ? ' selected' : ''}>mokré</option></select></label>
                 <button class="mdel">Odstrániť tento výjazd</button></div>` : ''}
-              <div class="chips">${run.laps.map((l, li) => { const k = run.id + '#' + l.n, pi = pick.indexOf(k);
+              <div class="chips">${run.laps.map((l, li) => { const k = run.id + '#' + l.n, pi0 = pick.indexOf(k), pi = pi0 < 0 ? -1 : slot(pi0, pick.length);
                 return `<button class="chip${l.sel ? '' : ' out'}${l === bl ? ' fast' : ''}${pi >= 0 ? ' pk' + pi + ' ' + kc(pi) : ''}" data-li="${li}" aria-pressed="${pi >= 0}" title="${l.sel ? '' : 'výjazdové, zjazdové alebo pomalé kolo'}">${pi >= 0 ? '<i></i>' : ''}${l.n}. <b>${fT(l.dur / 1000)}</b>${l === bl ? ' ●' : ''}</button>`; }).join('')}</div>
             </div>`;
           }).join('')}
@@ -548,8 +550,7 @@ function init() {
   });
   $('mcPick').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.classList.contains('pkdel')) { const i = +b.dataset.i; st.pick.splice(i, 1); if (i === 0) st.sectors = null; }
-    else if (b.dataset.vz) { const i = +b.dataset.vz; const k = st.pick.splice(i, 1)[0]; st.pick.unshift(k); st.sectors = null; }
+    if (b.classList.contains('pkdel')) { const i = st.pick.indexOf(b.dataset.k); if (i >= 0) st.pick.splice(i, 1); }
     else return;
     save(); render();
   });
