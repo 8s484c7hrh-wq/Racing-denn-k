@@ -211,8 +211,9 @@ function noGps(msg) {
 }
 
 async function askAdd() {
+  open(db.circuits.find(c => c.id === db.current) || db.circuits[0]);
   $('ask').hidden = false;
-  $('cname').textContent = 'Neznáme miesto';
+  $('askText').textContent = 'Podľa GPS nie sme na žiadnom známom okruhu. Zatiaľ je otvorený ' + cur.name + '. Ak sme na novom okruhu, pridaj ho.';
   $('cands').innerHTML = '<span class="mute">Hľadám okruhy na mape…</span>';
   try {
     const q = `[out:json][timeout:20];(way["highway"="raceway"](around:3000,${here.lat},${here.lon});way["sport"="karting"](around:3000,${here.lat},${here.lon});way["sport"="motor"](around:3000,${here.lat},${here.lon}););out tags geom;`;
@@ -236,7 +237,7 @@ $('addBtn').addEventListener('click', () => {
   const c = { id: 'c' + Date.now(), name, lat: here.lat, lon: here.lon, radius: 1500, pb: null, goal: null, shape, sessions: [] };
   db.circuits.push(c); open(c);
 });
-$('noBtn').addEventListener('click', () => { $('ask').hidden = true; noGps('Nie sme na okruhu. Okruh vyber ručne.'); });
+$('noBtn').addEventListener('click', () => { $('ask').hidden = true; });
 
 // ---------- Stopky ----------
 let timer = null;
