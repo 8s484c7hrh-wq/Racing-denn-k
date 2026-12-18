@@ -245,6 +245,7 @@ table.gt .gv2{color:var(--mute);font-size:15px;font-weight:600}table.gt tr.gshif
 
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.brand{font-weight:500;opacity:.8;font-size:.8em}
 </style>
 </head>
 <body>
@@ -542,7 +543,7 @@ const info = s => [['Typ', s.type], ['Rozety', s.front && s.rear ? s.front + '/'
 function render() {
   if (!cur) return;
   $('cname').textContent = cur.name;
-  $('cls').innerHTML = '<span>Motorka</span>' + db.bikes.map(b => `<button data-c="${esc(b)}" class="${b === db.cls ? 'on' : ''}">${esc(b)}</button>`).join('');
+  $('cls').innerHTML = '<span>Motorka</span>' + db.bikes.map(b => `<button data-c="${esc(b)}" class="${b === db.cls ? 'on' : ''}">${/^1[1-9]0$/.test(b) ? '<small class="brand">Ohvale</small> ' : ''}${esc(b)}</button>`).join('');
   $('bikes').innerHTML = db.bikes.map(b => `<option>${esc(b)}</option>`).join('');
   const tag = ` <span class="clsb">${esc(db.cls)}</span>`, pb = PB(cur), goal = GOAL(cur), ses = mine(cur);
   $('sName').textContent = cur.name; $('vName').innerHTML = esc(cur.name) + tag; $('oName').innerHTML = esc(cur.name) + tag;

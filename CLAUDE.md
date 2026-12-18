@@ -62,3 +62,4 @@ Bloky `<hTAG\0`+len32+ver+`>`; LAP `<HHIIII` (?, číslo kola, trvanie ms, 0, ?,
 - Meno jazdca podľa prihláseného používateľa, kolega z tímu (pridať e-mail do pravidiel).
 - Odhad roziet z otáčok (jednoducho). V telefóne držať len posledné dni.
 - Snímač tlaku brzdy AiM (overiť).
+- Viacjazyčnosť (Michal 18.12.): vlajky SK / EN v hornom páse, prepne celú appku do angličtiny – až keď bude appka doladená.
