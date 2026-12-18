@@ -67,6 +67,50 @@ nav button{border:0;border-radius:0;background:none;min-height:64px;font:600 15p
 nav button svg{width:24px;height:24px}
 nav button.on{color:var(--red)}
 nav button.on{box-shadow:inset 0 3px 0 var(--red)}
+body.wide main{max-width:1500px}
+.filebtn{display:inline-grid;place-items:center;min-height:52px;padding:0 20px;border-radius:10px;background:var(--red);color:#fff;font:600 17px Barlow,sans-serif;cursor:pointer}
+.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+.filebtn:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+#p-mychron.drop section:first-child{outline:4px dashed var(--red)}
+.mcnote{background:light-dark(#fff4d6,#3a3112);padding:8px 10px;border-radius:8px}
+.mruns{display:grid;gap:12px;margin-top:10px}
+.mrun{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}
+.mhead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}.mhead b{font:700 22px "Barlow Condensed",sans-serif}
+.mrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;align-items:end}
+.mfig span{display:block;font-size:13px;color:var(--mute)}.mfig b{font:700 24px "Barlow Condensed",sans-serif}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:44px;padding:0 10px;font-weight:400;opacity:.55;text-decoration:line-through}
+.chip.on{opacity:1;text-decoration:none;border:2px solid var(--ink)}
+.chip.best.on{background:var(--green);color:#fff;border-color:var(--green)}
+.mtabs{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:0;z-index:3;background:var(--bg);padding:6px 0}
+.mtabs button{flex:1 1 auto;font-size:17px}
+.mtabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.mgrid{display:grid;gap:14px;align-items:start}
+@media(min-width:1000px){.mgrid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.mmap{display:block;width:100%;height:auto}
+.mbase{stroke:var(--line);stroke-width:14;stroke-linejoin:round}
+.mlab circle{fill:var(--card);stroke:var(--ink);stroke-width:2}.mlab text{font:700 15px Barlow,sans-serif;text-anchor:middle;fill:var(--ink)}
+.shift circle{stroke:#fff;stroke-width:2}.shift.up circle{fill:var(--green)}.shift.dn circle{fill:var(--red)}
+.shift text{font:700 14px Barlow,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin-top:6px}.legend i{display:inline-block;width:22px;height:8px;border-radius:4px;margin-inline-end:6px;vertical-align:middle}
+.tscroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}th.hl{color:var(--ink);box-shadow:inset 0 -3px 0 var(--red)}
+td.good{background:light-dark(#d9f2e3,#173a26)}td.bad{background:light-dark(#fbdcdc,#4a1d22)}
+tr.bestrow td{box-shadow:inset 0 2px 0 var(--green),inset 0 -2px 0 var(--green)}
+tr.ideal td{background:light-dark(#eef0ff,#22253a)}
+td.txt{min-width:16em}
+.ok{color:var(--green);font-weight:700}.no{color:var(--red);font-weight:700}
+.tag{display:inline-grid;place-items:center;min-width:1.6em;padding:0 4px;border-radius:5px;color:#fff;font-weight:700;font-size:.85em}.tag.ta{background:#c8102e}.tag.tb{background:#1f6feb}
+.big{font:700 clamp(26px,4vw,40px)/1.15 "Barlow Condensed",sans-serif;margin:6px 0}
+.why{margin:6px 0;padding-inline-start:20px;display:grid;gap:4px;font-size:17px}
+.mrow2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;align-items:end}
+.mread{min-height:3em;background:light-dark(#f2f2ee,#25262b);padding:8px 10px;border-radius:8px;margin:0 0 6px}
+.cw{overflow:hidden}.cw svg{display:block;max-width:100%;height:auto;touch-action:none;cursor:crosshair}
+.ct{font:600 14px Barlow,sans-serif;fill:var(--ink)}.ax{font:13px Barlow,sans-serif;fill:var(--mute);text-anchor:end}
+.grid{stroke:var(--line)}.sline{stroke:var(--mute);stroke-dasharray:3 3}.sband{fill:light-dark(#00000008,#ffffff08)}
+.sn{font:700 13px Barlow,sans-serif;text-anchor:middle}.cur{stroke:#ffd400;stroke-width:2}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -153,9 +197,55 @@ nav button.on{box-shadow:inset 0 3px 0 var(--red)}
   <div class="page" id="p-mychron" hidden>
     <section>
       <h2>Dáta z MyChronu</h2>
-      <p>Tu bude rozbor tréningu z MyChronu: porovnanie dvoch kôl, kde bol Matias rýchlejší a prečo, a presný tvar trate.</p>
-      <p><b>Nahraté zatiaľ:</b> 2 tréningy na SKC z 9. 8. 2026 (9:30 a 13:36). Najlepšie kolo 1:04,327, najvyššia rýchlosť 100 km/h, najnižšia v zákrute 32 km/h. Z nich je aj presný tvar trate na strane Okruh a kolá na strane Výjazdy.</p>
-      <p class="mute">Rozbor kôl (kde bol rýchlejší a prečo) pripravujeme.</p>
+      <p>Na počítači pretiahni sem súbory <b>.xrk</b> z MyChronu, alebo ťukni na tlačidlo. Nájdeš ich v priečinku <span class="mute">C:\AIM_SPORT\RaceStudio3\user\data\</span> podľa dátumu. Dáta ostanú len v tomto zariadení.</p>
+      <label class="filebtn"><input type="file" id="mcFile" accept=".xrk" multiple>Nahrať súbory z MyChronu</label>
+      <p id="mcNote" class="mcnote" hidden></p>
+      <p id="mcEmpty" class="mute">Zatiaľ nie je nahratý žiadny výjazd.</p>
+      <label id="mcDayBox" hidden>Deň<select id="mcDay"></select></label>
+      <div id="mcRuns" class="mruns"></div>
+    </section>
+    <div class="mtabs" id="mcTabs" hidden>
+      <button data-t="prevody">Prevody</button><button data-t="brzdy">Brzdné body</button><button data-t="zakruty">Zákruty</button><button data-t="sektory">Sektory</button><button data-t="porovnanie">Porovnanie 2 kôl</button>
+    </div>
+    <section class="mtab" id="t-prevody" hidden>
+      <h2>Prevody – kde radí a pri akej rýchlosti</h2>
+      <label>Výjazd<select id="gRun"></select></label>
+      <div class="mgrid"><div><svg id="gMap" class="mmap"></svg><div id="gLegend" class="legend"></div></div><div class="tscroll" id="gTable"></div></div>
+      <div id="gCmp"></div>
+    </section>
+    <section class="mtab" id="t-brzdy" hidden>
+      <h2>Brzdné body</h2>
+      <p class="mute">Prvý riadok je najrýchlejšie kolo dňa: kde začal brzdiť (metre od štartu) a rýchlosť pred brzdením. Pri ostatných kolách vidno, či brzdil skôr alebo neskôr. <span class="no">Červené</span> = brzdil skôr a stratil čas, <span class="ok">zelené</span> = brzdil neskôr a bol rýchlejší.</p>
+      <div class="mgrid"><div><svg id="bMap" class="mmap"></svg></div><div id="bNotes"></div></div>
+      <div class="tscroll" id="bTable"></div>
+    </section>
+    <section class="mtab" id="t-zakruty" hidden>
+      <h2>Prejazd zákrutami</h2>
+      <p class="mute">Najnižšia rýchlosť v každej zákrute. <span class="ok">Zelené</span> = najrýchlejší prejazd dňa, <span class="no">červené</span> = najpomalší.</p>
+      <div class="mgrid"><div><svg id="zMap" class="mmap"></svg></div><div id="zNotes"></div></div>
+      <div class="tscroll" id="zTable"></div>
+    </section>
+    <section class="mtab" id="t-sektory" hidden>
+      <h2>Sektory</h2>
+      <p class="mute">Čas v každom sektore. <span class="ok">Zelené</span> = najrýchlejší sektor dňa, <span class="no">červené</span> = najpomalší.</p>
+      <div class="mgrid"><div><svg id="sMap" class="mmap"></svg></div><div id="sNotes"></div></div>
+      <div class="tscroll" id="sTable"></div>
+    </section>
+    <section class="mtab" id="t-porovnanie" hidden>
+      <h2>Porovnanie 2 kôl</h2>
+      <div class="mrow2">
+        <label><span><span class="tag ta">A</span> kolo</span><select id="mcA"></select></label>
+        <label><span><span class="tag tb">B</span> kolo</span><select id="mcB"></select></label>
+        <button id="mcSwap">Vymeniť A a B</button>
+      </div>
+      <div id="mcHead"></div>
+      <div class="mgrid"><div><svg id="mcMap" class="mmap"></svg><p class="mute">Farba úseku = ktoré kolo tam bolo rýchlejšie (<span style="color:#c8102e">A</span> / <span style="color:#1f6feb">B</span>). Bodky v grafe rýchlosti = začiatok brzdenia.</p></div>
+      <div><p id="mcRead" class="mread"></p>
+        <div class="cw"><svg id="mcDelta"></svg></div><div class="cw"><svg id="mcSpeed"></svg></div><div class="cw"><svg id="mcRpm"></svg></div><div class="cw"><svg id="mcGear"></svg></div>
+        <div class="btns"><button id="mcEdit">Upraviť sektory</button><button id="mcAuto">Sektory automaticky</button></div>
+        <p id="mcEditHint" class="mute" hidden>Klikni do grafu: na novom mieste pribudne hranica sektora, kliknutím na existujúcu hranicu ju zrušíš.</p>
+      </div></div>
+      <div class="tscroll" id="mcTable"></div>
     </section>
   </div>
 </main>
@@ -204,6 +294,8 @@ function show(p) {
   for (const el of document.querySelectorAll('.page')) el.hidden = el.id !== 'p-' + p;
   window.scrollTo(0, 0);
   if (p === 'okruh') drawTrack();
+  document.body.classList.toggle('wide', p === 'mychron');
+  if (p === 'mychron' && window.MCUI) MCUI.show();
 }
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.p); });
 
@@ -376,5 +468,7 @@ locate();
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai')) { try { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !run.on && !run.laps.length) location.reload(); }); } catch (e) {} }
 }
 </script>
+<script src="mc.js"></script>
+<script src="mcui.js"></script>
 </body>
 </html>
