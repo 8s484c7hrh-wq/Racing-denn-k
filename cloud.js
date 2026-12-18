@@ -191,8 +191,9 @@ async function signIn() {
   const F = window.FB, p = new F.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
   try { await F.signInWithPopup(auth, p); }
   catch (e) {
-    if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') { try { await F.signInWithRedirect(auth, p); return; } catch (e2) { e = e2; } }
-    if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') { lastErr = 'Prihlásenie sa nepodarilo (' + (e.code || e.message) + ').'; }
+    console.warn('signin', e.code, e.message); localStorage.setItem('racing.signinErr', (e.code || '') + ' ' + (e.message || ''));
+    if (e.code === 'auth/popup-blocked') lastErr = 'Prehliadač zablokoval okno prihlásenia. Povoľ okná pre túto stránku a skús znova.';
+    else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') { lastErr = 'Prihlásenie sa nepodarilo (' + (e.code || e.message) + ').'; }
     $('cloudInfo').textContent = lastErr || 'Prihlásenie zrušené.';
   }
 }
