@@ -1,0 +1,63 @@
+# LapCoach (Racing denník) – prehľad pre Clauda
+
+Čítaj ako prvé. Píš po slovensky. Používateľ: Michal (otec jazdca Matiasa), netechnický, píše hlasom z iPhonu,
+zle číta malé písmo → veľké písmo, silný kontrast, kroky po jednom („čo ťuknúť“).
+
+## Čo to je
+PWA na GitHub Pages: https://8s484c7hrh-wq.github.io/Racing-denn-k/ (vetva main = produkcia, nasadí sa samo ~1 min).
+Matias jazdí Ohvale 110 (a 160). Domáci okruh SKC (Slovakia Karting Center), rekord 1:04,326, cieľ 1:02.
+Appka: stopky na okruhu, denník výjazdov, rozbor dát z MyChronu (.xrk), synchronizácia cez Firebase.
+
+## Súbory (šetri tokeny: NEčítaj celé, hľadaj grep-om)
+- `index.html` (~86 KB) – HTML+CSS všetkých strán + hlavná logika: okruhy/GPS, stopky, denník, hlasové zadávanie, záloha. Objekt `window.RD` (db, save, show, cls, busy, replace).
+- `mcui.js` (~82 KB) – strana Analýza a MyChron časť Denníka: nahrávanie .xrk, výber kôl, záložky Prevody/Brzdné body/Zákruty/Sektory/Grafy, rady (coach).
+- `mc.js` (~7 KB) – čítačka .xrk (`MC.parse, lapData, events, autoSectors, sectorStats, gears, NP=500`).
+- `cloud.js` (~16 KB) – Firebase prihlásenie + synchronizácia (`window.CLOUD`).
+- `fb.js` (220 KB, NEČÍTAŤ) – zabalené Firebase SDK (esbuild IIFE `window.FB`; gstatic je pre Clauda blokovaný). Zdroj na prebalenie: npm firebase + esbuild, exporty auth (email/heslo) a firestore/lite.
+- `mc-vzorka.json` (356 KB, NEČÍTAŤ) – vzorka 2 výjazdov SKC 9. 8. 2026 (načíta sa, keď nie sú žiadne dáta).
+- `sw.js` – offline cache. **Pri každej zmene zvýš `CACHE` ('racing-vNN') a over `wc -c sw.js` (~1068 B, raz sa omylom vyprázdnil).**
+- `manifest.json`, `icon.svg`, `icon-180/192/512.png` – meno LapCoach, ikona = čierne stopky s gombíkmi, zelený stúpajúci graf, červený bod.
+
+## Dáta
+- `localStorage['racing.v1']` = db denníka: `{circuits:[{id,name,lat,lon,radius,length,shape,pbs{cls},goals{cls},sessions[],rivals[]}], bikes[], cls, current, deleted[], backupAt}`. Session (stopky): laps, at (reálne časy), cls, prevod (front/rear), gumy (Pirelli/PMT, suché/mokré), typ (Tréning/Preteky), `mc` = spojený MyChron výjazd, `k` = obsahový kľúč.
+- IndexedDB `racing`/kv: `'mc'` = stav MyChronu `{runs:[{id,cls,circuit,date,time,front,rear,peaks,shape,laps:[{n,dur,len,t,v,r,g,sel,…}]}], pick[], tab, sectors, pickBy…}` (~120 KB/výjazd), `'dir'` = priečinok s .xrk, `'base'` = stav po poslednej synchronizácii.
+- Pri zmenách formátu **dáta zachovať** (migrácia, nie mazanie).
+
+## Firebase (zadarmo, Spark)
+Projekt `racing-dennik`, Firestore nam5, kolekcia `d`: `db`, `mc` ({meta, ids{runId:hash}}), `r_<hash>` (jeden výjazd); dlhé reťazce po 300 000 znakov (`name~1…`).
+Prihlásenie e-mail+heslo (Google okno bolo blokované). Pravidlá: čítať/písať len overený e-mail v zozname → nového člena tímu treba pridať do pravidiel v Firebase konzole.
+Sync: trojcestné spájanie `merge3(base, local, remote)`; polia s kľúčom id/k/mc/src/n; per zariadenie (nesynchronizuje sa): current, cls, backupAt, pick, tab, a, b, editRun, sectors.
+Spúšťa sa 15 s po uložení (`rd-save`), pri online/visibility, každých 10 min; nie počas bežiacich stopiek (`RD.busy`).
+
+## Strany (spodné menu: Okruh · Stopky · Denník · Analýza)
+- Otvára sa na **Okruh**; ak GPS nájde známy okruh a menu sa nedotkol → rovno **Stopky**.
+- **Okruh**: vybraný okruh → zoznam okruhov (ťuk = výber, scroll hore) → Nový okruh (len tlačidlom, z OSM Overpass/GPS) → ☁️ Dáta na internete (zelené „✓ Prihlásený“, „Všetko uložené“) → Záloha (dole). Premenovať/spojiť okruh. Žiadny predvolený zoznam okruhov okrem SKC.
+- **Stopky**: desatiny, stopnutý čas stojí 3 s (FREEZE), rozdiel oproti predch. kolu v tlačidle, najrýchlejšie kolo zelené s bodkou, reálny čas každého kola, „Zrušiť ťuknutie“ nezastaví čas. Matias / Súper (súper zvlášť, voliteľne modrý do porovnania). Po „Koniec výjazdu“ hlasové otázky po jednej (prevod, gumy, typ) s prenosom posledných hodnôt.
+- **Denník**: okruh → rekordný výjazd hore → dni → výjazdy (20 + „Zobraziť staršie“), stopky aj MyChron, Matias aj súperi. Nahrať z MyChronu: „Načítať nové z MyChronu“ (priečinok `C:\AIM_SPORT\RaceStudio3\user\data` na notebooku, `RaceStudio3_beta` na pevnom PC, po 40). MyChron sa spojí so stopkami ±20 min a jeho časy majú prednosť. Mazanie len tlačidlom + „Naozaj vymazať? Ťukni ešte raz“. **Nikdy nič nemazať automaticky.**
+- **Analýza**: porovnanie 2–4 kôl (ťuknutím z Denníka). Farby podľa času: zelené (najrýchlejšie = vzor), modré, oranžové, najpomalšie vždy červené; všetky čísla a vety vo farbe kola. Kolo z iného okruhu vyhodí z porovnania kolá iného okruhu (len z porovnania!). Všetko oddelene podľa motorky (cls).
+  - **Prevody**: mapa „Rozdiely kôl“ (čiara = stupne zeleného kola, hrubý lem = iné kolo na inom stupni, popis „3. (zel. 4.)“ vedľa trate s vodiacou čiarou), ▲ zelená preradenie hore / ▼ červená dole; tabuľka po zákrutách + riadky medzi zákrutami („4 / 5“), hlavička s časom kola. Stupeň = z pomeru otáčky/rýchlosť (`MC.gears`, Ohvale 4 stupne); bez otáčok červené upozornenie. Hodnotenie prevodu: koniec rovinky/preradenie cieľ 10 900 ot. (110 najlepšie ťahá v stredných–vysokých otáčkach, nepretáčať); vyššie = krátky, nižšie = dlhý; hlásiť zbytočné krátke preradenie (napr. 10 m na 3. a späť).
+  - **Brzdné body**: do 2 m rovnako (presnosť GPS), 3 m pozor, ≥4 m iný bod. Brzda sa odhaduje z GPS spomalenia (plyn preč ~0,1–0,3 g, brzda ~0,4–0,8 g).
+  - **Zákruty / Sektory**: čas úseku, vmin, dĺžka stopy (metre prejazdu, „kratšia stopa o X m“), ideálne kolo. Vzor zákruty = najrýchlejší CELÝ prejazd (vstup+stred+výjazd), nie najvyššia rýchlosť v strede.
+  - **Grafy**: rýchlosť/otáčky + rady pre Matiasa z jeho najrýchlejších prejazdov.
+- SKC zákruty pevne (`CORNERS`, m od cieľa / 1103): 124,199,315,435,613,664,770,829,880,925,984.
+
+## Tréner (cieľ appky)
+Matiasova slabina: na nájazde dobrzdí „na istotu“, pomalý v strede zákruty, plynu sa nebojí. Rady: kratšie/neskoršie brzdenie, skôr pustiť brzdu, viac rýchlosti v strede. Sledovať „plachtenie“ (medzera ubratie plynu → brzda). Dlhší prevod (zadná 33 namiesto 35) raz = −1,5 s. Rozety 9. 8. 2026: 14/34.
+
+## Formát .xrk (vlastná čítačka)
+Bloky `<hTAG\0`+len32+ver+`>`; LAP `<HHIIII` (?, číslo kola, trvanie ms, 0, ?, koniec ms); GPS 25 Hz, ECEF cm (offset 16), rýchlosť ECEF cm/s (32). Otáčky čítané v mc.js. Vzorky: `/mnt/project-files/aplikacia/mychron-vzory/`. MyChron názvy: AMK = Trebatice, Brezova = Visonta.
+
+## Postup práce
+1. Úprava → `node -e "new Function(require('fs').readFileSync('mcui.js','utf8'))"` (syntax).
+2. Test Playwright: `python3 -m http.server 8765` v repe; skripty v `/tmp/mc` sa strácajú – jednoduchý test: preklikať všetky strany a záložky a skontrolovať pageerror.
+3. Zvýš CACHE v sw.js, commit, `git push origin main`, po ~90 s `gh api "repos/8s484c7hrh-wq/racing-denn-k/actions/runs?per_page=1"`.
+4. Kópiu zmenených súborov do `/mnt/project-files/aplikacia/`.
+5. Michalovi povedz: zatvoriť a znova otvoriť appku.
+
+## Otvorené / neskôr
+- Il Sagittario: Prevody ukazujú celé kolo na 4. stupni → overiť otáčky v jeho .xrk (Michal pošle súbor).
+- Doladiť Brzdné body, Zákruty, Sektory, Grafy (Michal videl chybičky).
+- OCR časov z fotky laptimera (vzory v `/mnt/project-files/aplikacia/vzory-laptimer/`, párovať číslo+trieda).
+- Meno jazdca podľa prihláseného používateľa, kolega z tímu (pridať e-mail do pravidiel).
+- Odhad roziet z otáčok (jednoducho). V telefóne držať len posledné dni.
+- Snímač tlaku brzdy AiM (overiť).
