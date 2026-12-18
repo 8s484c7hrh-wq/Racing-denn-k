@@ -135,6 +135,13 @@ td.txt{min-width:16em}
 .who{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:600}.who button{min-height:44px}.who button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #rivalBox{display:inline-flex;gap:6px}#rivalBox input{width:7em;min-height:44px}#rivalBox #r_num{width:5em}
 .same{border:2px solid var(--green);border-radius:12px;padding:10px 12px;margin-bottom:12px}.same p{margin:0 0 8px;font-size:17px}
+.ask{border:2px solid var(--red);border-radius:12px;padding:12px;margin-bottom:10px;display:grid;gap:8px}
+#recText{font:17px Barlow,sans-serif;width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.vals{list-style:none;padding:0;margin:0 0 10px;display:grid;gap:2px}
+.vals li{display:grid;grid-template-columns:6.5em 1fr auto;gap:8px;align-items:baseline;padding:6px 8px;border-radius:8px}
+.vals li span{color:var(--mute);font-size:14px}.vals li b{font-size:17px}
+.vals li.chg{background:light-dark(#d9f2e3,#173a26)}.vals li em{font-style:normal;font-size:13px;color:var(--green);font-weight:700}
+.manual summary{cursor:pointer;padding:8px 0;color:var(--mute)}
 .voice{width:100%;min-height:56px;font-size:18px;margin-bottom:10px}
 .voicebox{border:2px solid var(--red);border-radius:12px;padding:12px;margin-bottom:12px;display:grid;gap:8px}
 .vstep{margin:0;color:var(--mute);font-size:14px}.vq{margin:0;font:700 26px/1.15 "Barlow Condensed",sans-serif}
@@ -168,17 +175,18 @@ body.rival .mo{display:none}
 
     <section id="save" hidden>
       <h2 id="saveTitle">Uložiť výjazd</h2>
-      <div id="same" class="same" hidden><p id="sameInfo"></p>
-        <div class="btns"><button class="main" id="sameOk" type="button">Nič sa nemenilo – uložiť</button><button id="voiceBtn2" type="button">🎤 Niečo sa zmenilo</button></div></div>
-      <button class="main voice" id="voiceBtn" type="button">🎤 Povedať údaje o jazde</button>
-      <div id="voice" class="voicebox" hidden>
-        <p class="vstep" id="vStep"></p>
-        <p class="vq" id="vQ"></p>
-        <div class="btns" id="vOpts"></div>
-        <div class="vrow"><button id="vMic" class="main" type="button">🎤 Hovor</button><input id="vText" placeholder="alebo napíš / nadiktuj cez klávesnicu"></div>
-        <p class="mute" id="vHeard"></p>
-        <div class="btns"><button id="vBack" type="button">Späť</button><button id="vSkip" type="button">Preskočiť</button><button id="vNext" class="main" type="button">Ďalej</button></div>
+      <div id="ask" class="ask">
+        <p class="vq">Nahrať údaje o jazde?</p>
+        <div class="btns"><button class="main voice" id="recBtn" type="button">🎤 Nahrať údaje</button><button id="skipBtn" type="button">Preskočiť – uložiť</button></div>
       </div>
+      <div id="rec" class="voicebox" hidden>
+        <p class="vq" id="recState">Počúvam… hovor</p>
+        <p class="mute" id="recHelp">Povedz len to, čo chceš zapísať, svojimi slovami, napríklad: „tréning, rozety 14 32, Pirelli suché nové, tlaky 1,9 a 2,0, sucho 18 stupňov, poznámka predok sa šmýkal“.</p>
+        <textarea id="recText" rows="3" placeholder="Tu sa objaví, čo povieš. Môžeš sem aj písať alebo diktovať cez mikrofón na klávesnici."></textarea>
+        <div class="btns"><button id="recAgain" type="button">🎤 Nahrať znova</button><button id="recCancel" type="button">Zrušiť</button><button class="main" id="recSave" type="button">Uložiť</button></div>
+      </div>
+      <ul class="vals" id="vals"></ul>
+      <details class="manual"><summary>Upraviť ručne</summary>
       <div class="form" id="saveForm">
         <label>Výjazd<select id="f_type"><option>Tréning</option><option>Kvalifikácia</option><option>Preteky</option></select></label>
         <label class="mo">Gumy – značka<input id="f_brand" list="brands" placeholder="Pirelli"><datalist id="brands"><option>Pirelli</option><option>PMT</option></datalist></label>
@@ -192,6 +200,7 @@ body.rival .mo{display:none}
         <label class="mo">Počasie<input id="f_wx" placeholder="sucho"></label>
         <label class="wide">Poznámka<input id="f_note"></label>
       </div>
+      </details>
       <div class="btns" style="margin-top:10px"><button class="main" id="saveBtn">Uložiť</button><button id="discard">Zahodiť</button></div>
       <p class="mute" id="discardNote" hidden>Ťukni „Zahodiť“ ešte raz, kolá sa vymažú.</p>
     </section>
@@ -472,23 +481,6 @@ $('stop').addEventListener('click', () => {
   stopRun(); $('save').hidden = !run.laps.length; showLaps(); prefill();
   if (run.laps.length) $('save').scrollIntoView({ behavior: 'smooth' });
 });
-// predvyplnenie z posledného výjazdu Matiasa na tomto okruhu
-function prefill() {
-  const last = cur && cur.sessions.slice().reverse().find(s => !s.src);
-  const has = !!last && who === 'm';
-  $('same').hidden = !has; $('voiceBtn').hidden = has;
-  if (!has) return;
-  for (const k of ['brand', 'front', 'rear', 'pf', 'pr', 'tcond']) if (last[k] != null) $('f_' + k).value = last[k];
-  if (last.tyre === 'mokré' || last.tyre === 'suché') $('f_tyre').value = last.tyre;
-  if (last.date === new Date().toLocaleDateString('sk')) { if (['Tréning', 'Kvalifikácia', 'Preteky'].includes(last.type)) $('f_type').value = last.type; if (last.air) $('f_air').value = last.air; if (last.wx) $('f_wx').value = last.wx; }
-  showSame();
-}
-function showSame() {
-  const f = id => $('f_' + id).value.trim();
-  $('sameInfo').innerHTML = '<b>Ako minule:</b> ' + esc([f('type'), f('front') && f('rear') ? 'rozety ' + f('front') + '/' + f('rear') : '', [f('brand'), f('tyre'), f('tcond')].filter(Boolean).join(' '), f('pf') ? 'tlaky ' + f('pf') + ' / ' + f('pr') : ''].filter(Boolean).join(' · '));
-}
-document.getElementById('saveForm').addEventListener('input', () => showSame());
-document.getElementById('saveForm').addEventListener('change', () => showSame());
 function showLast() {
   const L = run.laps, el = $('last');
   clearTimeout(freshT);
@@ -531,85 +523,94 @@ $('saveBtn').addEventListener('click', () => {
     cur.sessions.push(s);
     const b = Math.min(...s.laps); if (cur.pb == null || b < cur.pb) { cur.pb = b; cur.pbNote = 'stopky, ' + s.date; }
   }
-  save(); $('f_note').value = ''; $('voice').hidden = true; resetRun();
+  save(); $('f_note').value = ''; $('rec').hidden = true; resetRun();
 });
-// ---------- Údaje o jazde hlasom ----------
+// ---------- Údaje o jazde hlasom: jedno ťuknutie, povie všetko naraz ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const NUMW = { nula: 0, jeden: 1, jedna: 1, jedno: 1, dva: 2, dve: 2, tri: 3, 'štyri': 4, 'päť': 5, 'šesť': 6, sedem: 7, osem: 8, 'deväť': 9, 'desať': 10, 'jedenásť': 11, 'dvanásť': 12, 'trinásť': 13, 'štrnásť': 14, 'pätnásť': 15, 'šestnásť': 16, 'sedemnásť': 17, 'osemnásť': 18, 'devätnásť': 19 };
 const TENS = { 'dvadsať': 20, 'tridsať': 30, 'štyridsať': 40, 'päťdesiat': 50, 'šesťdesiat': 60 };
-function nums(text) { // vráti čísla z textu, aj zo slov („štrnásť tridsaťpäť“, „jedna celá deväť“)
-  const tk = text.toLowerCase().replace(/(\d),(\d)/g, '$1.$2').split(/[\s,;:/]+|(?<=\d)(?=[a-zá-ž])/).filter(Boolean), out = [];
+function norm(text) { // slová na čísla: „štrnásť tridsaťdva“ → „14 32“, „jedna celá deväť“ → „1,9“
+  const tk = text.toLowerCase().replace(/[.!?;]/g, ' ').replace(/,(?!\d)/g, ' ').split(/\s+/).filter(Boolean), out = [];
+  const val = t => { if (t in NUMW) return NUMW[t]; for (const [w, n] of Object.entries(TENS)) if (t.startsWith(w)) { const r = t.slice(w.length); if (!r) return n; if (r in NUMW && NUMW[r] < 10) return n + NUMW[r]; } return null; };
   for (let i = 0; i < tk.length; i++) {
-    let t = tk[i], v = null;
-    if (/^\d+(\.\d+)?$/.test(t)) v = +t;
-    else if (t in NUMW) v = NUMW[t];
-    else for (const [w, n] of Object.entries(TENS)) if (t.startsWith(w)) { const r = t.slice(w.length); if (!r) { v = n; if (tk[i + 1] in NUMW && NUMW[tk[i + 1]] < 10) { v += NUMW[tk[i + 1]]; i++; } } else if (r in NUMW && NUMW[r] < 10) v = n + NUMW[r]; }
-    if (v == null) { if ((t === 'celá' || t === 'celé' || t === 'celých' || t === 'čiarka') && out.length && i + 1 < tk.length) out.push('.'); continue; }
-    if (out[out.length - 1] === '.') { out.pop(); const a = out.pop(); out.push(+(a + '.' + v)); } else out.push(v);
+    let v = val(tk[i]);
+    if (v != null && v >= 20 && v % 10 === 0 && tk[i + 1] && val(tk[i + 1]) != null && val(tk[i + 1]) < 10) { v += val(tk[i + 1]); i++; }
+    if (v != null) { out.push(String(v)); continue; }
+    if (/^(celá|celé|celých|čiarka)$/.test(tk[i]) && /^\d+$/.test(out[out.length - 1] || '') && tk[i + 1] && (val(tk[i + 1]) != null || /^\d+$/.test(tk[i + 1]))) { const n = val(tk[i + 1]) ?? tk[i + 1]; out.push(out.pop() + ',' + n); i++; continue; }
+    out.push(tk[i]);
   }
-  return out.filter(x => typeof x === 'number');
+  return out.join(' ');
 }
-const setV = (id, v) => { if (v != null && v !== '') $('f_' + id).value = v; };
-const fmtD = x => String(x).replace('.', ',');
-const VQ = [
-  { q: 'Tréning, kvalifikácia alebo preteky?', opts: ['Tréning', 'Kvalifikácia', 'Preteky'], all: true,
-    use: t => { const v = /kval/i.test(t) ? 'Kvalifikácia' : /pretek|závod|zavod/i.test(t) ? 'Preteky' : /tr[eé]ning/i.test(t) ? 'Tréning' : null; setV('type', v); return v; } },
-  { q: 'Aké rozety? Napríklad „14 a 34“.',
-    use: t => { let n = nums(t).filter(x => x === Math.round(x)); if (n.length === 1 && n[0] > 999) n = [Math.floor(n[0] / 100), n[0] % 100]; if (n.length < 2) return null; setV('front', n[0]); setV('rear', n[1]); return 'rozety ' + n[0] + '/' + n[1]; } },
-  { q: 'Aké gumy? Značka, suché alebo mokré, nové alebo použité.', opts: ['Pirelli', 'PMT', 'suché', 'mokré', 'nové', 'použité'], multi: true,
-    use: t => { const r = []; if (/pirel/i.test(t)) { setV('brand', 'Pirelli'); r.push('Pirelli'); } if (/pmt|p\s*m\s*t|pé\s*em\s*té|pe\s*em\s*te/i.test(t)) { setV('brand', 'PMT'); r.push('PMT'); }
-      if (/mokr|dažď/i.test(t)) { setV('tyre', 'mokré'); r.push('mokré'); } else if (/such/i.test(t)) { setV('tyre', 'suché'); r.push('suché'); }
-      if (/nov/i.test(t)) { setV('tcond', 'nové'); r.push('nové'); } else if (/použ|star|jazden/i.test(t)) { setV('tcond', 'použité'); r.push('použité'); }
-      return r.length ? r.join(' ') : null; } },
-  { q: 'Tlaky vpredu a vzadu? Napríklad „1,9 a 2,0“.',
-    use: t => { let n = nums(t); if (n.length === 4 && n.every(x => x < 10 && x === Math.round(x))) n = [n[0] + n[1] / 10, n[2] + n[3] / 10]; n = n.map(x => x >= 10 && x < 40 ? x / 10 : x).filter(x => x > 0.5 && x < 4); if (n.length < 2) return null; setV('pf', fmtD(n[0])); setV('pr', fmtD(n[1])); return 'tlaky ' + fmtD(n[0]) + ' / ' + fmtD(n[1]); } },
-  { q: 'Počasie a teplota? Napríklad „sucho, 18 stupňov“.', opts: ['sucho', 'mokro', 'dážď'], 
-    use: t => { const n = nums(t)[0]; if (n != null) setV('air', fmtD(n)); const w = t.replace(/[-\d.,]+|stup\S*|°c?|celzi\S*/gi, ' ').replace(/\b(jeden|jedna|dva|dve|tri|štyri|päť|šesť|sedem|osem|deväť|\S*násť|\S*dsať\S*|\S*desiat\S*)\b/gi, ' ').replace(/\s+/g, ' ').trim(); if (w) setV('wx', w); return (w || '') + (n != null ? ' ' + fmtD(n) + ' °C' : '') || null; } },
-  { q: 'Poznámka k jazde? (napríklad čo hovoril Matias)', all: true, free: true,
-    use: t => { const v = t.trim(); if (v) setV('note', ($('f_note').value ? $('f_note').value + ' ' : '') + v); return v || null; } },
-];
-let vi = 0, rec = null, vAuto = false;
-const vList = () => who === 'r' ? VQ.filter(q => q.all) : VQ;
-function vShow() {
-  const L = vList(), q = L[vi]; vLast = '';
-  $('vStep').textContent = `Otázka ${vi + 1} z ${L.length}`;
-  $('vQ').textContent = q.q; $('vText').value = ''; $('vHeard').textContent = '';
-  $('vOpts').innerHTML = (q.opts || []).map(o => `<button type="button" data-o="${esc(o)}">${esc(o)}</button>`).join('');
-  $('vNext').textContent = vi === L.length - 1 ? 'Hotovo' : 'Ďalej';
-  $('vMic').hidden = !SR;
-  $('vText').placeholder = SR ? 'alebo napíš' : 'ťukni sem a na klávesnici ťukni na mikrofón';
-  if (vAuto && SR) vListen();
+const FIELDS = ['type', 'front', 'rear', 'brand', 'tyre', 'tcond', 'pf', 'pr', 'air', 'wx', 'note'];
+function parseSpeech(raw) {
+  const t = norm(raw), r = {};
+  if (/kval/.test(t)) r.type = 'Kvalifikácia'; else if (/pretek|závod|zavod/.test(t)) r.type = 'Preteky'; else if (/tr[eé]ning/.test(t)) r.type = 'Tréning';
+  if (/pirel/.test(t)) r.brand = 'Pirelli'; else if (/\bpmt\b|p m t|pé em té|pe em te|pémté/.test(t)) r.brand = 'PMT';
+  if (/(^|\s)mokr[éeý](\s|$)|gum\S*\s*mokr|dažďov/.test(t)) r.tyre = 'mokré'; else if (/(^|\s)such[éeý](\s|$)|gum\S*\s*such|slick/.test(t)) r.tyre = 'suché';
+  if (/\bnov[éeýá]/.test(t)) r.tcond = 'nové'; else if (/použit|stare|staré|ojazden|jazden/.test(t)) r.tcond = 'použité';
+  let body = t.replace(/pozn[aá]mk\S*.*$/, '');
+  const fixP = x => { if (!x) return null; let v = parseFloat(x.replace(',', '.')); if (v >= 10 && v < 40) v /= 10; return v > 0.5 && v < 4 ? (Number.isInteger(v * 10) ? v.toFixed(1) : String(Math.round(v * 100) / 100)).replace('.', ',') : null; };
+  const tl = body.match(/tlak\S*\D{0,25}?(\d,\d+|\d\d|\d)(?!\d)(?:\D{0,20}?(\d,\d+|\d\d|\d)(?!\d))?/);
+  if (tl) { r.pf = fixP(tl[1]); r.pr = fixP(tl[2]) || r.pf; if (!r.pf) { delete r.pf; delete r.pr; } body = body.replace(tl[0], ' '); }
+  else { const d = body.match(/(?:^|\s)(\d,\d)\D{0,12}?(\d,\d)(?!\d)/); if (d) { r.pf = fixP(d[1]); r.pr = fixP(d[2]); body = body.replace(d[0], ' '); } }
+  const roz = body.match(/(?:rozet\S*|prevod\S*|rozetu|pastor\S*)?\s*\b([89]|1\d)\s*(?:[:\/\-]|\s|\ba\b|\bna\b|\bku\b)+\s*(2[5-9]|[3-5]\d)\b(?!\s*(?:stup|°))/);
+  if (roz) { r.front = roz[1]; r.rear = roz[2]; }
+  const tp = body.match(/(-?\d{1,2})\s*(?:stup|°|celz)/); if (tp) r.air = tp[1];
+  const w = body.match(/(?:^|\s)(sucho|mokro|vlhko|dážď|prší|pršalo|slnečno|slnko|zamračené|zima|teplo|vietor)(?=\s|$)/g); if (w) r.wx = [...new Set(w.map(x => x.trim()))].join(', ');
+  const nt = raw.match(/pozn[aá]mk\S*\s*[:,-]?\s*(.+)$/i); if (nt) r.note = nt[1].trim();
+  for (const k of Object.keys(r)) if (r[k] == null || r[k] === '') delete r[k];
+  return r;
 }
-let vLast = '';
-function vApply(t) {
-  const L = vList(); if (!L[vi] || $('voice').hidden) return;
-  const key = vi + '|' + t; if (key === vLast) return; vLast = key;
-  const at = vi, r = L[vi].use(t);
-  $('vHeard').textContent = r ? 'Zapísané: ' + r : `Nerozumel som („${t}“). Skús znova, alebo ťukni Preskočiť.`;
-  if (r && !L[vi].multi) setTimeout(() => { if (vi === at && !$('voice').hidden && $('vHeard').textContent.startsWith('Zapísané')) vGo(1); }, 1300);
+const fv = id => $('f_' + id).value.trim();
+let before = {}, changed = {};
+function showVals() {
+  const row = (label, keys, txt) => `<li class="${keys.some(k => changed[k]) ? 'chg' : ''}"><span>${label}</span><b>${txt || '<span class="mute">–</span>'}</b>${keys.some(k => changed[k]) ? '<em>zmenené</em>' : ''}</li>`;
+  $('vals').innerHTML = who === 'r' ? row('Typ', ['type'], esc(fv('type'))) + row('Poznámka', ['note'], esc(fv('note')))
+    : row('Typ', ['type'], esc(fv('type'))) + row('Rozety', ['front', 'rear'], fv('front') && fv('rear') ? esc(fv('front') + '/' + fv('rear')) : '')
+    + row('Gumy', ['brand', 'tyre', 'tcond'], esc([fv('brand'), fv('tyre'), fv('tcond')].filter(Boolean).join(' '))) + row('Tlaky', ['pf', 'pr'], fv('pf') ? esc(fv('pf') + ' / ' + fv('pr')) : '')
+    + row('Počasie', ['air', 'wx'], esc([fv('wx'), fv('air') ? fv('air') + ' °C' : ''].filter(Boolean).join(' '))) + row('Poznámka', ['note'], esc(fv('note')));
 }
-function vGo(d) { stopListen(); const L = vList(); vi += d; if (vi < 0) vi = 0; if (vi >= L.length) { $('voice').hidden = true; showSame(); vAuto = false; $('saveBtn').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; } vShow(); }
-function stopListen() { if (rec) { try { rec.abort(); } catch (e) {} rec = null; } $('vMic').classList.remove('on'); $('vMic').textContent = '🎤 Hovor'; }
-function vListen() {
-  stopListen();
+function applySpeech(text) {
+  for (const k of FIELDS) { $('f_' + k).value = before[k]; }
+  changed = {};
+  const r = parseSpeech(text);
+  for (const [k, v] of Object.entries(r)) { if (k === 'type' && ![...$('f_type').options].some(o => o.value === v)) continue; $('f_' + k).value = v; if (v !== before[k]) changed[k] = 1; }
+  showVals();
+}
+// predvyplnenie z posledného výjazdu Matiasa na tomto okruhu
+function prefill() {
+  const last = cur && cur.sessions.slice().reverse().find(s => !s.src);
+  if (last && who === 'm') {
+    for (const k of ['brand', 'front', 'rear', 'pf', 'pr', 'tcond']) if (last[k] != null) $('f_' + k).value = last[k];
+    if (last.tyre === 'mokré' || last.tyre === 'suché') $('f_tyre').value = last.tyre;
+    if (last.date === new Date().toLocaleDateString('sk')) { if (['Tréning', 'Kvalifikácia', 'Preteky'].includes(last.type)) $('f_type').value = last.type; if (last.air) $('f_air').value = last.air; if (last.wx) $('f_wx').value = last.wx; }
+  }
+  changed = {}; $('ask').hidden = false; $('rec').hidden = true;
+  $('skipBtn').textContent = last ? 'Preskočiť – ako minule' : 'Preskočiť – uložiť';
+  showVals();
+}
+document.getElementById('saveForm').addEventListener('input', () => showVals());
+document.getElementById('saveForm').addEventListener('change', () => showVals());
+let rec = null, finalText = '';
+function stopRec() { if (rec) { try { rec.stop(); } catch (e) {} } }
+function startRec() {
+  before = Object.fromEntries(FIELDS.map(k => [k, fv(k)]));
+  $('ask').hidden = true; $('rec').hidden = false; $('recText').value = ''; finalText = '';
+  if (!SR) { $('recState').textContent = 'Ťukni do poľa a na klávesnici ťukni na mikrofón'; $('recText').focus(); return; }
   try {
-    rec = new SR(); rec.lang = 'sk-SK'; rec.interimResults = false; rec.maxAlternatives = 1;
-    rec.onresult = e => { const t = e.results[0][0].transcript; $('vText').value = t; vApply(t); };
-    rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { vAuto = false; $('vHeard').textContent = 'Mikrofón nie je povolený. Napíš odpoveď alebo nadiktuj cez mikrofón na klávesnici.'; } };
-    rec.onend = () => { $('vMic').classList.remove('on'); $('vMic').textContent = '🎤 Hovor'; rec = null; };
-    rec.start(); $('vMic').classList.add('on'); $('vMic').textContent = '🎤 Počúvam…';
-  } catch (e) { rec = null; }
+    rec = new SR(); rec.lang = 'sk-SK'; rec.continuous = true; rec.interimResults = true;
+    rec.onresult = e => { let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const x = e.results[i]; if (x.isFinal) finalText += x[0].transcript + ' '; else interim += x[0].transcript; } $('recText').value = (finalText + interim).trim(); applySpeech($('recText').value); };
+    rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') $('recState').textContent = 'Mikrofón nie je povolený. Ťukni do poľa a diktuj cez mikrofón na klávesnici.'; };
+    rec.onend = () => { rec = null; if (!$('rec').hidden) $('recState').textContent = $('recText').value ? 'Skontroluj zoznam a ťukni Uložiť' : 'Nič som nepočul. Ťukni „Nahrať znova“.'; };
+    rec.start(); $('recState').textContent = '🎤 Počúvam… hovor';
+  } catch (e) { rec = null; $('recState').textContent = 'Ťukni do poľa a na klávesnici ťukni na mikrofón'; }
 }
-$('sameOk').addEventListener('click', () => $('saveBtn').click());
-$('voiceBtn2').addEventListener('click', () => $('voiceBtn').click());
-$('voiceBtn').addEventListener('click', () => { vi = 0; vAuto = true; $('voice').hidden = false; vShow(); $('voice').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-$('vMic').addEventListener('click', () => { vAuto = true; rec ? stopListen() : vListen(); });
-$('vNext').addEventListener('click', () => { const t = $('vText').value.trim(); if (t && !$('vHeard').textContent.startsWith('Zapísané')) vList()[vi].use(t); vGo(1); });
-$('vBack').addEventListener('click', () => vGo(-1));
-$('vSkip').addEventListener('click', () => vGo(1));
-$('vText').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const t = $('vText').value.trim(); if (t) vApply(t); } });
-$('vText').addEventListener('change', () => { const t = $('vText').value.trim(); if (t) vApply(t); });
-$('vOpts').addEventListener('click', e => { const b = e.target.closest('button[data-o]'); if (!b) return; b.classList.add('on'); vApply(b.dataset.o); });
+$('recText').addEventListener('input', () => applySpeech($('recText').value));
+$('recBtn').addEventListener('click', startRec);
+$('recAgain').addEventListener('click', () => { stopRec(); for (const k of FIELDS) $('f_' + k).value = before[k]; startRec(); });
+$('recCancel').addEventListener('click', () => { stopRec(); for (const k of FIELDS) $('f_' + k).value = before[k]; changed = {}; $('rec').hidden = true; $('ask').hidden = false; showVals(); });
+$('recSave').addEventListener('click', () => { stopRec(); $('saveBtn').click(); });
+$('skipBtn').addEventListener('click', () => $('saveBtn').click());
 
 let discArm = false;
 $('discard').addEventListener('click', () => {
