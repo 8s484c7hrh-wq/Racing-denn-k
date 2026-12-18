@@ -252,6 +252,19 @@ function render() {
   ({ prevody: renderGears, brzdy: renderBrakes, zakruty: renderCorners, sektory: renderSectors, grafy: renderCharts })[st.tab](cur);
 }
 
+// okno po ťuknutí na kolo: Pridať do Analýzy / Vyhodiť / Zrušiť
+let sel = null, added = false;
+function sheet() {
+  const el = $('dnkBar'); if (!sel) { el.hidden = true; return; }
+  const run = st.runs.find(r => r.id === sel.rid), l = run && run.laps[sel.li]; if (!l) { sel = null; el.hidden = true; return; }
+  const k = run.id + '#' + l.n, inA = st.pick.includes(k), np = st.pick.length;
+  el.hidden = false;
+  el.innerHTML = added
+    ? `<span class="st">✓ Pridané do Analýzy</span><span class="mute">V Analýze ${plural(np, 'je', 'sú', 'je')} ${np} ${plural(np, 'kolo', 'kolá', 'kôl')} na porovnanie (najviac 4).</span><div class="btns"><button class="main" data-a="open">Otvoriť Analýzu</button><button data-a="close">Pridať ďalšie</button></div>`
+    : `<span class="st">${esc(skDate(run.date))} ${esc(run.time)} · ${l.n}. kolo · ${fT(l.dur / 1000)}</span>
+      ${inA ? '<span class="mute">Toto kolo už je v Analýze.</span>' : np >= 4 ? '<span class="mute">V Analýze sú už 4 kolá. Najprv jedno vyhoď v Analýze.</span>' : ''}
+      <div class="btns">${inA ? '<button data-a="rem">Vyhodiť z Analýzy</button><button class="main" data-a="open">Otvoriť Analýzu</button>' : np >= 4 ? '<button class="main" data-a="open">Otvoriť Analýzu</button>' : '<button class="main" data-a="add">Pridať do Analýzy</button>'}<button data-a="close">Zrušiť</button></div>`;
+}
 // ---------- Denník: okruh → (rekord) → dni → výjazdy (stopky aj MyChron, Matias aj súperi) → kolá ----------
 const PAGE = 20;
 function dnkItems(c, cls) {
@@ -275,11 +288,12 @@ function dnkRun(it, c, ci, rec) {
   let laps;
   if (run) { const bl = bestLap(run);
     laps = `<div class="chips">${run.laps.map((l, li) => { const k = run.id + '#' + l.n, p0 = pick.indexOf(k), pi = p0 < 0 ? -1 : slot(p0, pick.length);
-      return `<button class="chip${l.sel ? '' : ' out'}${l === bl ? ' fast' : ''}${pi >= 0 ? ' ' + kc(pi) : ''}" data-li="${li}" aria-pressed="${pi >= 0}">${pi >= 0 ? '<i></i>' : ''}${l.n}. <b>${fT(l.dur / 1000)}</b>${l === bl ? ' ●' : ''}</button>`; }).join('')}</div><p class="mute" style="margin:0">Ťukni na kolo – pridá sa do Analýzy.</p>`;
+      return `<button class="chip${l.sel ? '' : ' out'}${l === bl ? ' fast' : ''}${pi >= 0 ? ' ' + kc(pi) : ''}" data-li="${li}" aria-pressed="${pi >= 0}">${pi >= 0 ? '<i></i>' : ''}${l.n}. <b>${fT(l.dur / 1000)}</b>${l === bl ? ' ●' : ''}</button>`; }).join('')}</div><p class="mute" style="margin:0">Ťukni na kolo a môžeš ho pridať do Analýzy.</p>`;
   } else laps = RD.lapsList(s, riv) + (riv ? '' : '<p class="mute" style="margin:0">Kolá zo stopiek majú len čas, do Analýzy sa dajú dať len kolá z MyChronu.</p>');
   const ed = run && st.editRun === run.id;
-  return `<div class="drun${riv ? ' riv' : ''}${rec ? ' recr' : ''}" data-ci="${ci}" data-kind="${it.kind}" data-i="${it.i ?? ''}" data-rid="${run ? esc(run.id) : ''}">
-    <div class="drh"><b>${rec ? esc(skDate(it.iso)) + ' ' : ''}${esc(it.time)}</b>${who}${type ? `<span class="pill ${type === 'Preteky' ? 'race' : ''}">${esc(type)}</span>` : ''}<span class="src ${run ? 'mc' : ''}">${src}</span><span class="bt">${it.best < 1e9 ? fmt(it.best) : '–'}</span></div>
+  const stp = !riv && src === 'stopky';
+  return `<div class="drun${riv ? ' riv' : ''}${stp ? ' stp' : ''}${rec ? ' recr' : ''}" data-ci="${ci}" data-kind="${it.kind}" data-i="${it.i ?? ''}" data-rid="${run ? esc(run.id) : ''}">
+    <div class="drh"><b>${rec ? esc(skDate(it.iso)) + ' ' : ''}${esc(it.time)}</b>${who}${type ? `<span class="pill ${type === 'Preteky' ? 'race' : ''}">${esc(type)}</span>` : ''}<span class="src ${run || src !== 'stopky' ? 'mc' : 'stp'}">${src}</span><span class="bt">${it.best < 1e9 ? fmt(it.best) : '–'}</span></div>
     ${inf ? `<div class="dinfo">${inf}</div>` : ''}
     <details class="dlaps"${rec ? '' : ' open'}><summary class="mute">Kolá (${run ? run.laps.length : s.laps.length})</summary>${laps}</details>
     ${ed ? `<div class="mrow">
@@ -313,9 +327,7 @@ function renderRuns() {
     </details></section>`;
   }).join('');
   $('mcRuns').innerHTML = html;
-  const np = (st.pick || []).length;
-  $('dnkBar').hidden = !np;
-  $('dnkBar').innerHTML = np ? `<button class="main" id="goAn">Analýza: ${np} ${plural(np, 'kolo', 'kolá', 'kôl')} ▸ Otvoriť</button>` : '';
+  sheet();
 }
 
 // ---------- spoločné kúsky ----------
@@ -576,13 +588,7 @@ function init() {
     const box = e.target.closest('.drun'); if (!box) return;
     const run = st.runs.find(r => r.id === box.dataset.rid);
     const c = e.target.closest('.chip');
-    if (c && run) {
-      const k = run.id + '#' + run.laps[+c.dataset.li].n, i = st.pick.indexOf(k);
-      if (i >= 0) st.pick.splice(i, 1);
-      else if (st.pick.length >= 4) { note('V Analýze sú už 4 kolá. Najprv jedno vyhoď (ťukni naň znova alebo ✕ v Analýze).'); $('mcNote').scrollIntoView({ block: 'center' }); return; }
-      else st.pick.push(k);
-      note(''); save(); render(); return;
-    }
+    if (c && run) { sel = { rid: run.id, li: +c.dataset.li }; added = false; sheet(); return; }
     if (e.target.closest('.ledit') && run) { st.editRun = st.editRun === run.id ? null : run.id; save(); render(); return; }
     const del = e.target.closest('.ddel');
     if (del) {
@@ -593,7 +599,14 @@ function init() {
       render(); return;
     }
   });
-  $('dnkBar').addEventListener('click', e => { if (e.target.closest('#goAn')) RD.show('mychron'); });
+  $('dnkBar').addEventListener('click', e => {
+    const b = e.target.closest('button[data-a]'); if (!b || !sel) return;
+    const run = st.runs.find(r => r.id === sel.rid), k = run ? run.id + '#' + run.laps[sel.li].n : '';
+    if (b.dataset.a === 'add') { if (st.pick.length < 4 && !st.pick.includes(k)) st.pick.push(k); added = true; save(); render(); return; }
+    if (b.dataset.a === 'rem') { st.pick = st.pick.filter(x => x !== k); sel = null; save(); render(); return; }
+    if (b.dataset.a === 'open') { sel = null; sheet(); RD.show('mychron'); return; }
+    sel = null; sheet();
+  });
   $('goDnk').addEventListener('click', () => RD.show('vyjazdy'));
   $('mcRuns').addEventListener('change', e => {
     const inp = e.target.closest('[data-f]'); if (!inp) return;

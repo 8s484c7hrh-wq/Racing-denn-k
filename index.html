@@ -216,13 +216,17 @@ body.rival .mo{display:none}
 .drun{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:6px}
 .drun.riv{border-inline-start:6px solid #1f6feb;background:light-dark(#eaf1ff,#16213a)}
 .drun.recr{border:2px solid var(--green)}
+.drun.stp{border-inline-start:6px solid #8e24aa;background:light-dark(#f6ecfa,#2a1a30)}.drun.stp .drh .bt{color:light-dark(#7b1fa2,#ce93d8)}.src.stp{background:#8e24aa;color:#fff}
+.legendd{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px;color:var(--mute);margin:4px 0 0}.legendd i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:4px;vertical-align:-1px}
+.sheet{position:fixed;inset:auto 0 calc(64px + env(safe-area-inset-bottom)) 0;z-index:6;background:var(--card);border-top:3px solid var(--red);box-shadow:0 -6px 20px #0004;padding:14px 16px;display:grid;gap:10px;max-width:720px;margin:0 auto}
+.sheet .st{font:700 26px/1.1 "Barlow Condensed",sans-serif}.sheet .btns button{flex:1 1 40%}
 .drh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.drh>b{font:700 26px "Barlow Condensed",sans-serif}.drh .bt{margin-inline-start:auto;font:700 28px "Barlow Condensed",sans-serif;color:var(--green)}.drun.riv .drh .bt{color:#1f6feb}
 .src{font-size:13px;font-weight:700;border-radius:6px;padding:0 6px;background:light-dark(#e6e6e1,#2c2d32)}.src.mc{background:#141414;color:#fff}
 .dinfo{font-size:15px;color:var(--mute)}.dinfo b{color:var(--ink)}
 .dacts{display:flex;flex-wrap:wrap;gap:6px}.dacts button{min-height:40px;font-size:14px}
 .rechead{font-weight:700;color:var(--green);margin:6px 0 -4px}
 .more{width:100%;margin-top:8px}
-.dnkbar{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));z-index:4}.dnkbar button{width:100%;min-height:56px;font-size:18px;box-shadow:0 4px 14px #0005}
+
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -301,14 +305,14 @@ body.rival .mo{display:none}
       <div class="addrow">
         <label class="filebtn"><input type="file" id="mcFile" accept=".xrk" multiple>Nahrať súbory z MyChronu</label>
         <button type="button" id="addPhoto" disabled>📷 Z fotky výsledkov – pripravujeme</button>
-        <button type="button" id="addStop">⏱ Stopnúť nový výjazd</button>
       </div>
+      <p class="legendd"><span><i style="background:#141414"></i>MyChron</span><span><i style="background:#8e24aa"></i>stopky</span><span><i style="background:#1f6feb"></i>súper</span><span><i style="background:var(--green)"></i>rekord</span></p>
       <details class="info" id="mcHelp"><summary>ⓘ Kde nájdem súbory z MyChronu</summary><p>Na počítači pretiahni sem súbory <b>.xrk</b>, alebo ťukni na tlačidlo. Nájdeš ich v priečinku C:\AIM_SPORT\RaceStudio3\user\data\ podľa dátumu. Je jedno, či nahráš jeden výjazd alebo celý deň naraz – všetko sa zaradí pod okruh a dátum.</p></details>
       <p id="mcNote" class="mcnote" hidden></p>
       <p id="mcEmpty" class="mute" hidden></p>
     </section>
     <div id="mcRuns" class="dnk"></div>
-    <div id="dnkBar" class="dnkbar" hidden></div>
+    <div id="dnkBar" class="sheet" hidden></div>
     <div hidden><span id="vName"></span><ul id="hist"></ul><section id="rivSec"><ul id="rivHist"></ul></section></div>
   </div>
 
@@ -576,7 +580,6 @@ $('clist').addEventListener('click', e => {
   if (run.on || run.laps.length) { $('addInfo').textContent = 'Najprv ukonči a ulož výjazd, potom zmeň okruh.'; return; }
   open(db.circuits.find(c => c.id === b.dataset.id));
 });
-$('addStop').addEventListener('click', () => show('stopky'));
 $('renSave').addEventListener('click', () => {
   const n = $('renIn').value.trim().slice(0, 40); if (!cur || !n || n === cur.name) return;
   if (db.circuits.some(c => c.name === n)) { $('renIn').value = ''; $('renIn').placeholder = 'Taký okruh už existuje'; return; }
@@ -714,7 +717,7 @@ $('saveBtn').addEventListener('click', () => {
     cur.sessions.push(s);
     const b = Math.min(...s.laps), pb = PB(cur); if (!pb || b < pb.t) (cur.pbs = cur.pbs || {})[db.cls] = { t: b, note: 'stopky, ' + s.date };
   }
-  save(); $('f_note').value = ''; $('rec').hidden = true; resetRun();
+  save(); $('f_note').value = ''; $('rec').hidden = true; resetRun(); $('hint').textContent = '✓ Uložené do Denníka. Ďalší výjazd: ťukni na Štart';
 });
 // ---------- Údaje o jazde hlasom: jedno ťuknutie, povie všetko naraz ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
