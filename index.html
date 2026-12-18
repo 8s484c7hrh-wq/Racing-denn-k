@@ -228,6 +228,7 @@ table.gt td{color:var(--kt)}table.gt .gs{font:700 26px/1 "Barlow Condensed",sans
 .sheet{position:fixed;inset:auto 0 calc(64px + env(safe-area-inset-bottom)) 0;z-index:6;background:var(--card);border-top:3px solid var(--red);box-shadow:0 -6px 20px #0004;padding:14px 16px;display:grid;gap:10px;max-width:720px;margin:0 auto}
 .sheet .st{font:700 26px/1.1 "Barlow Condensed",sans-serif}.sheet .btns button{flex:1 1 40%}
 .drh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.drh>b{font:700 26px "Barlow Condensed",sans-serif}.drh .bt{margin-inline-start:auto;font:700 28px "Barlow Condensed",sans-serif;color:var(--green)}.drun.riv .drh .bt{color:#1f6feb}
+.linkbtn{background:none;border:0;text-decoration:underline;color:var(--ink);font-size:16px;padding:4px 0;text-align:left}
 .cloudinfo{font-size:20px;font-weight:700;margin:4px 0}.cloudinfo.bad{color:#d32f2f}
 .src{font-size:13px;font-weight:700;border-radius:6px;padding:0 6px;background:light-dark(#e6e6e1,#2c2d32)}.src.mc{background:#141414;color:#fff}
 .dinfo{font-size:15px;color:var(--mute)}.dinfo b{color:var(--ink)}
@@ -352,7 +353,14 @@ table.gt td{color:var(--kt)}table.gt .gs{font:700 26px/1 "Barlow Condensed",sans
       <h2>☁️ Dáta na internete</h2>
       <p id="cloudWho" class="mute" style="margin:0"></p>
       <p id="cloudInfo" class="cloudinfo"></p>
-      <div class="btns"><button class="main" id="cloudIn">Prihlásiť sa cez Google</button><button class="main" id="cloudNow" hidden>Synchronizovať teraz</button><button id="cloudOut" hidden>Odhlásiť</button></div>
+      <div id="cloudForm" class="form">
+        <label class="wide">Tvoj e-mail<input id="cloudMail" type="email" autocomplete="username" inputmode="email" placeholder="napríklad meno@gmail.com"></label>
+        <label class="wide">Heslo (aspoň 6 znakov)<input id="cloudPw" type="password" autocomplete="current-password"></label>
+        <div class="btns wide"><button class="main" id="cloudIn">Prihlásiť</button><button id="cloudNew">Prvýkrát: vytvoriť účet</button></div>
+        <button id="cloudReset" class="linkbtn wide">Zabudol som heslo</button>
+      </div>
+      <div id="cloudVer" class="btns" hidden><button class="main" id="cloudVerOk">E-mail som overil</button><button id="cloudVerAgain">Poslať e-mail znova</button></div>
+      <div class="btns"><button class="main" id="cloudNow" hidden>Synchronizovať teraz</button><button id="cloudOut" hidden>Odhlásiť</button></div>
       <p class="mute" style="margin:0">Po prihlásení sa všetko ukladá na internet samo. Bez signálu sa ukladá v zariadení a odošle sa, keď bude signál.</p>
     </section>
     <section class="bk">

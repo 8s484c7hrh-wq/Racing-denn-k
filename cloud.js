@@ -73,11 +73,11 @@ async function start() {
   await loadSdk();
   const F = window.FB;
   fb = F.initializeApp(CFG);
-  auth = F.initializeAuth(fb, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence], popupRedirectResolver: F.browserPopupRedirectResolver });
+  auth = F.initializeAuth(fb, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence] });
   fs = F.getFirestore(fb);
-  F.onAuthStateChanged(auth, u => { user = u; show(); if (u) soon(1000); });
-  try { await F.getRedirectResult(auth); } catch (e) { lastErr = 'Prihlásenie sa nepodarilo (' + (e.code || e.message) + ').'; show(); }
+  F.onAuthStateChanged(auth, u => { user = u; show(); if (ok()) soon(1000); });
 }
+const ok = () => !!(user && user.emailVerified); // dáta sa posielajú až po overení e-mailu
 
 // dlhý text sa uloží do viacerých dokumentov: d/<meno> {n, h} + d/<meno>~1, ~2 …
 async function readBlob(name, knownHash) {
@@ -107,7 +107,7 @@ const runDoc = id => 'r_' + hash(String(id)).replace('.', '_');
 
 // ---------- synchronizácia ----------
 async function sync() {
-  if (!user || !navigator.onLine) return;
+  if (!ok() || !navigator.onLine) return;
   if (busy) { again = true; return; }
   busy = true; lastErr = ''; show('Synchronizujem…');
   try {
@@ -178,39 +178,44 @@ function soon(ms) { const t = Date.now() + ms; if (timer && due <= t) return; cl
 function show(msg) {
   const st = $('cloudInfo'); if (!st) return;
   const t = lastOk ? new Date(lastOk).toLocaleString('sk', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-  if (!user) st.textContent = 'Nie si prihlásený. Dáta sú zatiaľ len v tomto zariadení.';
+  if (!user) st.textContent = msg || lastErr || 'Nie si prihlásený. Dáta sú zatiaľ len v tomto zariadení.';
+  else if (!user.emailVerified) st.textContent = msg || lastErr || 'Ešte treba overiť e-mail: v pošte otvor správu od Racing denník (noreply@racing-dennik…), klikni na odkaz a potom tu ťukni „E-mail som overil“.';
   else st.textContent = msg || (lastErr ? lastErr : (navigator.onLine ? (t ? 'Všetko uložené na internete · ' + t : 'Prihlásený, čakám na prvú synchronizáciu…') : 'Bez signálu. Uložené v zariadení, odošle sa, keď bude signál.'));
-  st.classList.toggle('bad', !!(user && lastErr && !msg));
-  $('cloudIn').hidden = !!user; $('cloudOut').hidden = !user; $('cloudNow').hidden = !user;
-  $('cloudWho').textContent = user ? 'Prihlásený: ' + (user.displayName || user.email || '') : '';
+  st.classList.toggle('bad', !!(lastErr && !msg));
+  $('cloudForm').hidden = !!user; $('cloudVer').hidden = !user || user.emailVerified;
+  $('cloudOut').hidden = !user; $('cloudNow').hidden = !ok();
+  $('cloudWho').textContent = user ? 'Prihlásený: ' + (user.email || '') : '';
 }
-async function signIn() {
-  lastErr = '';
-  if (!fb) { try { await start(); } catch (e) { lastErr = 'Bez internetu sa nedá prihlásiť.'; $('cloudInfo').textContent = lastErr; return; } }
-  localStorage.setItem('racing.cloud', '1'); // aby sa po návrate z prihlásenia (presmerovanie) dokončilo
-  const F = window.FB, p = new F.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
-  try { await F.signInWithPopup(auth, p); }
-  catch (e) {
-    console.warn('signin', e.code, e.message); localStorage.setItem('racing.signinErr', (e.code || '') + ' ' + (e.message || ''));
-    if (e.code === 'auth/popup-blocked') lastErr = 'Prehliadač zablokoval okno prihlásenia. Povoľ okná pre túto stránku a skús znova.';
-    else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') { lastErr = 'Prihlásenie sa nepodarilo (' + (e.code || e.message) + ').'; }
-    $('cloudInfo').textContent = lastErr || 'Prihlásenie zrušené.';
-  }
+const ERR = { 'auth/invalid-email': 'E-mail nie je napísaný správne.', 'auth/missing-password': 'Napíš heslo.', 'auth/weak-password': 'Heslo musí mať aspoň 6 znakov.',
+  'auth/email-already-in-use': 'Účet s týmto e-mailom už existuje. Ťukni na Prihlásiť.', 'auth/invalid-credential': 'Nesprávny e-mail alebo heslo. Ak ešte nemáš účet, ťukni na „Prvýkrát: vytvoriť účet“.',
+  'auth/wrong-password': 'Nesprávne heslo.', 'auth/user-not-found': 'Účet s týmto e-mailom neexistuje. Ťukni na „Prvýkrát: vytvoriť účet“.', 'auth/too-many-requests': 'Veľa pokusov. Počkaj pár minút.', 'auth/network-request-failed': 'Bez internetu sa nedá prihlásiť.' };
+const errTxt = e => ERR[e.code] || 'Nepodarilo sa (' + (e.code || e.message) + ').';
+async function withFb(fn) {
+  lastErr = ''; show('Chvíľu strpenia…');
+  try { await start(); await fn(window.FB); lastErr = ''; } catch (e) { console.warn('auth', e.code, e.message); lastErr = errTxt(e); }
+  show();
 }
+const creds = () => [$('cloudMail').value.trim(), $('cloudPw').value];
+const signIn = () => withFb(F => F.signInWithEmailAndPassword(auth, ...creds()));
+const signUp = () => withFb(async F => { const c = await F.createUserWithEmailAndPassword(auth, ...creds()); await F.sendEmailVerification(c.user); });
+const resetPw = () => withFb(async F => { const m = creds()[0]; if (!m) throw { code: 'auth/invalid-email' }; await F.sendPasswordResetEmail(auth, m); lastErr = ''; setTimeout(() => show('Poslal som e-mail na zmenu hesla na ' + m + '.'), 0); });
+const verified = () => withFb(async F => { await F.reload(user); await user.getIdToken(true); user = auth.currentUser; if (!user.emailVerified) throw { code: 'x', message: 'e-mail ešte nie je overený – klikni na odkaz v pošte' }; soon(500); });
+const resend = () => withFb(async F => { await F.sendEmailVerification(user); setTimeout(() => show('E-mail na overenie som poslal znova. Pozri aj priečinok Spam.'), 0); });
 function init() {
   if (!$('cloudInfo')) return;
-  $('cloudIn').onclick = signIn;
+  $('cloudIn').onclick = signIn; $('cloudNew').onclick = signUp; $('cloudReset').onclick = resetPw;
+  $('cloudVerOk').onclick = verified; $('cloudVerAgain').onclick = resend;
+  $('cloudPw').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
   $('cloudNow').onclick = () => sync();
   $('cloudOut').onclick = async () => { if (!confirm('Odhlásiť? Dáta ostanú v zariadení aj na internete.')) return; await window.FB.signOut(auth); };
   show();
-  // prihlásený používateľ si pamätá prihlásenie; SDK sa načíta len ak sa už niekedy prihlásil
-  // knižnica sa načíta hneď (je uložená aj v zariadení), aby okno prihlásenia otvoril priamo klik
+  // knižnica (uložená aj v zariadení) sa načíta hneď, prihlásenie si zariadenie pamätá
   start().catch(() => show());
   addEventListener('online', () => soon(2000));
   addEventListener('offline', () => show());
-  addEventListener('rd-save', () => user && soon(15000));
-  document.addEventListener('visibilitychange', () => { if (user && document.visibilityState === 'hidden') sync(); if (user && document.visibilityState === 'visible') soon(3000); });
-  setInterval(() => user && !busy && soon(1000), 10 * 60 * 1000);
+  addEventListener('rd-save', () => ok() && soon(15000));
+  document.addEventListener('visibilitychange', () => { if (ok() && document.visibilityState === 'hidden') sync(); if (ok() && document.visibilityState === 'visible') soon(3000); });
+  setInterval(() => ok() && !busy && soon(1000), 10 * 60 * 1000);
 }
 window.CLOUD = { sync: () => sync(), merge3, hash, get user() { return user; } };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
