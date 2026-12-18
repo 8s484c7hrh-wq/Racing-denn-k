@@ -540,17 +540,26 @@ function brakeZoom(D, i) {
   const svg = $('bZoom'), M = mapBase(svg, pts, 420), P = k => M.P(k - a0);
   const line = pts.map((_, k) => M.P(k).join(',')).join(' ');
   let g = `<polyline points="${line}" fill="none" stroke="var(--line)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${line}" fill="none" stroke="var(--mute)" stroke-width="2" stroke-dasharray="6 6"/>`;
-  const [ax, ay] = P(r.kmin); g += `<text x="${ax}" y="${ay - 22}" class="ct" text-anchor="middle">vrchol zákruty</text><circle cx="${ax}" cy="${ay}" r="6" fill="var(--ink)"/>`;
-  D.laps.slice().reverse().forEach(o => { const s = o.s[i], [x, y] = P(s.kb), dm = D.m(s.kb) - D.m(r.kb);
+  // popis vrcholu mimo dráhy: na tú stranu, kde je od trate najďalej
+  const [ax, ay] = P(r.kmin), all = pts.map((_, k) => M.P(k));
+  const [ppx, ppy] = P(r.kmin - 2), [qx, qy] = P(r.kmin + 2), tl = Math.hypot(qx - ppx, qy - ppy) || 1, nx = -(qy - ppy) / tl, ny = (qx - ppx) / tl;
+  const free = (x, y) => Math.min(...all.map(([u, v]) => Math.hypot(u - x, v - y)));
+  const sd = [1, -1].map(sg => ({ sg, d: free(ax + nx * 55 * sg, ay + ny * 55 * sg) })).sort((u, v) => v.d - u.d)[0].sg;
+  const lx = ax + nx * 55 * sd, ly = ay + ny * 55 * sd, anc = Math.abs(nx) < 0.3 ? 'middle' : nx * sd > 0 ? 'start' : 'end';
+  g += `<line x1="${ax}" y1="${ay}" x2="${lx}" y2="${ly}" stroke="var(--mute)" stroke-width="1.5"/><text x="${lx + (anc === 'start' ? 4 : anc === 'end' ? -4 : 0)}" y="${ly + (ny * sd > 0.3 ? 16 : ny * sd < -0.3 ? -6 : 5)}" class="ct" text-anchor="${anc}">vrchol zákruty</text><circle cx="${ax}" cy="${ay}" r="6" fill="var(--ink)"/>`;
+  D.laps.slice().reverse().forEach(o => { const s = o.s[i];
+    // čiarka = ubral plyn (začiatok plachtenia), guľôčka = začal brzdiť, štvorček = pustil brzdu
+    const [tx, ty] = P(s.kb), [ux, uy] = P(s.kb + 1), dl = Math.hypot(ux - tx, uy - ty) || 1, mx = -(uy - ty) / dl * 14, my = (ux - tx) / dl * 14;
+    g += `<line x1="${tx - mx}" y1="${ty - my}" x2="${tx + mx}" y2="${ty + my}" stroke="${LC[o.i]}" stroke-width="5" stroke-linecap="round"/>`;
     const [x2, y2] = P(s.kR); g += `<rect x="${x2 - 6}" y="${y2 - 6}" width="12" height="12" fill="${LC[o.i]}" stroke="#fff" stroke-width="2"/>`;
-    g += `<circle cx="${x}" cy="${y}" r="11" fill="${LC[o.i]}" stroke="#fff" stroke-width="3"/>`;
+    if (!s.nob) { const [x, y] = P(s.kB); g += `<circle cx="${x}" cy="${y}" r="11" fill="${LC[o.i]}" stroke="#fff" stroke-width="3"/>`; }
   });
   // mierka 5 m
   const mpp = D.len / NP, n = Math.min(pts.length - 1, 4), p0 = M.P(0), p1 = M.P(n), px = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / (n * mpp) * 5;
   g += `<g transform="translate(16 ${M.H - 18})"><line x1="0" x2="${px}" y1="0" y2="0" stroke="var(--ink)" stroke-width="4"/><line x1="0" x2="0" y1="-6" y2="6" stroke="var(--ink)" stroke-width="2"/><line x1="${px}" x2="${px}" y1="-6" y2="6" stroke="var(--ink)" stroke-width="2"/><text x="${px + 8}" y="5" class="ax" text-anchor="start">5 m</text></g>`;
   M.fin(g);
-  $('bZoomTitle').innerHTML = `Detail zákruty ${i + 1} <span class="mute">– ťukni na inú zákrutu nižšie</span>`;
-  $('bZoomLeg').innerHTML = D.laps.map(o => { const s = o.s[i], dm = D.m(s.kb) - D.m(r.kb); return `<li>${chip(o.i)} ${num(o.i, o.i ? (Math.abs(dm) <= 2 ? 'brzdí na rovnakom mieste' : `brzdí o ${Math.abs(dm)} m ${dm < 0 ? 'skôr' : 'neskôr'}`) : `brzdí ${D.m(r.kmin) - D.m(s.kb)} m pred vrcholom zákruty`)}, ${Math.round(s.vmax)} km/h → v zákrute ${Math.round(s.vmin)} km/h<br><span class="sm">${s.nob ? 'tu len ubral plyn, bez brzdy' : `po ubratí plynu plachtí ${num(o.i, (D.m(s.kB) - D.m(s.kb)) + ' m')}, brzdu pustí ${num(o.i, (D.m(s.kmin) - D.m(s.kR)) + ' m')} pred vrcholom`}</span></li>`; }).join('')
+  $('bZoomTitle').innerHTML = `Detail zákruty ${i + 1} <span class="mute">– ťukni na inú zákrutu nižšie</span><br><span class="sm mute">▎čiarka = ubral plyn · ● guľôčka = začal brzdiť · ■ štvorček = pustil brzdu</span>`;
+  $('bZoomLeg').innerHTML = D.laps.map(o => { const s = o.s[i], dm = D.m(s.kb) - D.m(r.kb); return `<li>${chip(o.i)} ${num(o.i, o.i ? (Math.abs(dm) <= 2 ? 'ubral plyn na rovnakom mieste' : `ubral plyn o ${Math.abs(dm)} m ${dm < 0 ? 'skôr' : 'neskôr'}`) : `ubral plyn ${D.m(r.kmin) - D.m(s.kb)} m pred vrcholom zákruty`)}, ${Math.round(s.vmax)} km/h → v zákrute ${Math.round(s.vmin)} km/h<br><span class="sm">${s.nob ? 'tu len ubral plyn, bez brzdy' : `po ubratí plynu plachtí ${num(o.i, (D.m(s.kB) - D.m(s.kb)) + ' m')}, brzdu pustí ${num(o.i, (D.m(s.kmin) - D.m(s.kR)) + ' m')} pred vrcholom`}</span></li>`; }).join('')
     + `<li class="sm">Vzor v tejto zákrute (najrýchlejší celý prejazd, ${esc(D.target[i].w)}): v strede <b>${Math.round(D.target[i].v)} km/h</b>, výjazd <b>${Math.round(D.target[i].e)} km/h</b></li>`;
 }
 // ---------- Zákruty ----------
