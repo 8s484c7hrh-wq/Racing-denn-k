@@ -183,9 +183,11 @@ function show(msg) {
   else if (!user.emailVerified) st.textContent = msg || lastErr || 'Ešte treba overiť e-mail: v pošte otvor správu od Racing denník (noreply@racing-dennik…), klikni na odkaz a potom tu ťukni „E-mail som overil“.';
   else st.textContent = msg || (lastErr ? lastErr : (navigator.onLine ? (t ? 'Všetko uložené na internete · ' + t : 'Prihlásený, čakám na prvú synchronizáciu…') : 'Bez signálu. Uložené v zariadení, odošle sa, keď bude signál.'));
   st.classList.toggle('bad', !!(lastErr && !msg));
+  st.classList.toggle('good', !!(ok() && !lastErr && !msg && lastOk && navigator.onLine));
+  $('cloudWho').classList.toggle('good', ok());
   $('cloudForm').hidden = !!user; $('cloudVer').hidden = !user || user.emailVerified;
   $('cloudOut').hidden = !user; $('cloudNow').hidden = !ok();
-  $('cloudWho').textContent = user ? 'Prihlásený: ' + (user.email || '') : '';
+  $('cloudWho').textContent = user ? (ok() ? '✓ Prihlásený: ' : 'Prihlásený: ') + (user.email || '') : '';
 }
 const ERR = { 'auth/invalid-email': 'E-mail nie je napísaný správne.', 'auth/missing-password': 'Napíš heslo.', 'auth/weak-password': 'Heslo musí mať aspoň 6 znakov.',
   'auth/email-already-in-use': 'Účet s týmto e-mailom už existuje. Ťukni na Prihlásiť.', 'auth/invalid-credential': 'Nesprávny e-mail alebo heslo. Ak ešte nemáš účet, ťukni na „Prvýkrát: vytvoriť účet“.',
