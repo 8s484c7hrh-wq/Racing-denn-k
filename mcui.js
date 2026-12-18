@@ -510,6 +510,15 @@ function init() {
   render();
 }
 
-window.MCUI = { show: () => { render(); } };
+// prvé otvorenie: nahrá sa vzorka z 9. 8. 2026 (2 výjazdy), aby bolo čo pozerať aj v telefóne
+async function sample() {
+  if (st.vzorka || st.runs.length) return;
+  try {
+    const r = await fetch('mc-vzorka.json', { cache: 'no-cache' }); const o = await r.json();
+    if (st.runs.length) return;
+    st.runs = o.runs; st.vzorka = 1; save(); render();
+  } catch (e) {}
+}
+window.MCUI = { show: () => { render(); sample(); } };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
