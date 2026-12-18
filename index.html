@@ -79,9 +79,6 @@ body.wide main{max-width:1500px}
 .mrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;align-items:end}
 .mfig span{display:block;font-size:13px;color:var(--mute)}.mfig b{font:700 24px "Barlow Condensed",sans-serif}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{min-height:44px;padding:0 10px;font-weight:400;opacity:.55;text-decoration:line-through}
-.chip.on{opacity:1;text-decoration:none;border:2px solid var(--ink)}
-.chip.best.on{background:var(--green);color:#fff;border-color:var(--green)}
 .mtabs{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:0;z-index:3;background:var(--bg);padding:6px 0}
 .mtabs button{flex:1 1 auto;font-size:17px}
 .mtabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -96,12 +93,22 @@ th.k0,th.k1,th.k2,th.k3{box-shadow:inset 0 -4px 0 var(--k)}
 .pk{display:grid;grid-template-columns:minmax(9em,auto) minmax(0,1fr) auto;gap:8px;align-items:center;border-inline-start:6px solid var(--k);padding-inline-start:10px}
 .pkn{display:flex;align-items:center;gap:6px;color:var(--kt)}
 .pkq{display:flex;gap:6px}.pkq button{min-height:44px;padding:0 10px;font-size:14px}
-@media(max-width:700px){.pk{grid-template-columns:1fr auto}.pk select{grid-column:1/-1;grid-row:2}.pkq{grid-column:1/-1}}
+@media(max-width:700px){.pk{grid-template-columns:1fr auto}.pkt{grid-column:1/-1;grid-row:2}}
 #pkAdd{margin-top:8px}
 .gwhich{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
 .lcb{display:inline-flex;align-items:center;gap:6px;min-height:40px}.lcb.on{border:2px solid var(--k);font-weight:700}
 .mrun summary{cursor:pointer;padding:6px 0;font-size:16px}.mrun summary b{font:700 20px "Barlow Condensed",sans-serif}
 .mread .rd{display:inline-block;margin-inline-start:12px}
+.lcirc>summary{font-size:18px;padding:8px 0;cursor:pointer}.lcirc>summary b{font:700 24px "Barlow Condensed",sans-serif}
+.lday{margin:4px 0 8px 10px;border-inline-start:3px solid var(--line);padding-inline-start:10px}
+.lday>summary{cursor:pointer;padding:6px 0}.lday>summary b{font:700 20px "Barlow Condensed",sans-serif}
+.lrun{display:grid;gap:6px;padding:8px 0;border-top:1px solid var(--line)}
+.lrh{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.lrh>b{font:700 22px "Barlow Condensed",sans-serif}.lrh .ledit{min-height:40px;margin-inline-start:auto}
+.pill{background:light-dark(#e6e6e1,#2c2d32);border-radius:20px;padding:0 10px;font-size:14px;font-weight:600}.pill.race{background:var(--red);color:#fff}
+.chip{min-height:44px;padding:0 10px;font-weight:400;display:inline-flex;align-items:center;gap:4px}
+.chip.out{opacity:.5}.chip.fast{border:2px solid var(--green);color:var(--green)}.chip.fast b{color:var(--green)}
+.chip[aria-pressed=true]{background:var(--k);border-color:var(--k);color:#fff;opacity:1}.chip[aria-pressed=true] b{color:#fff}.chip[aria-pressed=true] i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#fff}
+.pkt{font-size:14px;line-height:1.3}
 .mbase{stroke:var(--line);stroke-width:14;stroke-linejoin:round}
 .mlab circle{fill:var(--card);stroke:var(--ink);stroke-width:2}.mlab text{font:700 15px Barlow,sans-serif;text-anchor:middle;fill:var(--ink)}
 .shift circle{stroke:#fff;stroke-width:2}
@@ -215,7 +222,6 @@ td.txt{min-width:16em}
       <label class="filebtn"><input type="file" id="mcFile" accept=".xrk" multiple>Nahrať súbory z MyChronu</label>
       <p id="mcNote" class="mcnote" hidden></p>
       <p id="mcEmpty" class="mute">Zatiaľ nie je nahratý žiadny výjazd.</p>
-      <label id="mcDayBox" hidden>Deň<select id="mcDay"></select></label>
       <div id="mcRuns" class="mruns"></div>
     </section>
     <section id="mcPick" hidden></section>
