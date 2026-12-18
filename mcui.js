@@ -59,7 +59,7 @@ async function addFiles(files) {
     const front = known ? known[0] : prev ? prev.front : '', rear = known ? known[1] : prev ? prev.rear : '';
     const champ = x.meta.champ || '', type = /pretek|zavod|závod|race/i.test(champ) ? 'Preteky' : 'Tréning';
     const run = { id, file: f.name, date, time, racer: x.meta.racer, vehicle: x.meta.vehicle, champ, front, rear, type, tyre: 'suché', peaks, shape, laps };
-    run.circuit = circuitOf(run); st.runs.push(run);
+    run.circuit = circuitOf(run); linkStopky(run); st.runs.push(run);
     st.openC = run.circuit; st.openD = run.circuit + '|' + date;
     added++;
   }
@@ -107,7 +107,7 @@ function stats(L, a, b) {
 let edit = false, cur = null;
 const kc = i => `k${i}`;
 const chip = i => `<span class="lc ${kc(i)}"><i></i>${LN[i]}</span>`;
-const lapTxt = o => `${esc(skDate(o.run.date))} ${esc(o.run.time)} · ${o.lap.n}. kolo · ${fT(o.lap.dur / 1000)}<br>${esc(o.run.type || 'Tréning')}${o.run.front && o.run.rear ? ' · rozety ' + esc(o.run.front) + '/' + esc(o.run.rear) : ''} · gumy ${esc(o.run.tyre || 'suché')}`;
+const lapTxt = o => `${esc(skDate(o.run.date))} ${esc(o.run.time)} · ${o.lap.n}. kolo · ${fT(o.lap.dur / 1000)}<br>${esc(o.run.type || 'Tréning')}${o.run.front && o.run.rear ? ' · rozety ' + esc(o.run.front) + '/' + esc(o.run.rear) : ''} · gumy ${esc([o.run.brand, o.run.tyre || 'suché'].filter(Boolean).join(' '))}`;
 const fastest = list => list.reduce((x, o) => !x || o.lap.dur < x.lap.dur ? o : x, null);
 const bestLap = run => run.laps.filter(l => l.sel).reduce((x, l) => !x || l.dur < x.dur ? l : x, null);
 
@@ -123,6 +123,24 @@ function circuitOf(run) {
   return best || 'Neznámy okruh';
 }
 
+// spojenie so stopnutým výjazdom (rovnaký deň, čas do 20 min): prevezme typ, rozety a gumy
+function linkStopky(run) {
+  let db; try { db = JSON.parse(localStorage.getItem('racing.v1')); } catch (e) {}
+  const [y, mo, d] = run.date.split('-').map(Number), tm = run.time.split(':').map(Number), t0 = tm[0] * 60 + tm[1];
+  let best = null, bd = 21;
+  for (const c of (db && db.circuits) || []) if (c.name === run.circuit) for (const s of c.sessions || []) {
+    if (s.src) continue;
+    const m = String(s.date).match(/(\d+)\.\s*(\d+)\.\s*(\d{4})/), tt = String(s.time || '').match(/(\d+):(\d+)/);
+    if (!m || !tt || +m[1] !== d || +m[2] !== mo || +m[3] !== y) continue;
+    const diff = Math.abs(+tt[1] * 60 + +tt[2] - t0); if (diff < bd) { bd = diff; best = s; }
+  }
+  if (!best) return;
+  run.link = best.time;
+  run.type = best.type === 'Kvalifikácia' ? 'Kvalifikácia' : /pretek/i.test(best.type || '') ? 'Preteky' : 'Tréning';
+  if (best.front) run.front = best.front; if (best.rear) run.rear = best.rear;
+  if (best.tyre === 'mokré' || best.tyre === 'suché') run.tyre = best.tyre;
+  if (best.brand) run.brand = best.brand;
+}
 function defaults(list) { // len pri úplne prvom otvorení: najrýchlejšie kolo každého výjazdu posledného dňa
   const last = st.runs.length ? st.runs[st.runs.length - 1].date : null;
   return st.runs.filter(r => r.date === last).map(r => { const l = bestLap(r); return l && list.find(o => o.run === r && o.lap === l); }).filter(Boolean).sort((a, b) => a.lap.dur - b.lap.dur).slice(0, 4).map(o => o.key);
@@ -188,9 +206,10 @@ function renderRuns() {
           ${dr.map(([run, ri]) => {
             const bl = bestLap(run), ed = st.editRun === run.id;
             return `<div class="lrun" data-ri="${ri}">
-              <div class="lrh"><b>${esc(run.time)}</b><span class="pill ${run.type === 'Preteky' ? 'race' : ''}">${esc(run.type)}</span><span>rozety <b>${run.front && run.rear ? esc(run.front) + '/' + esc(run.rear) : '<span class="no">?</span>'}</b></span><span>gumy ${esc(run.tyre)}</span><button class="ledit">${ed ? 'Hotovo' : 'Upraviť'}</button></div>
+              <div class="lrh"><b>${esc(run.time)}</b><span class="pill ${run.type === 'Preteky' ? 'race' : ''}">${esc(run.type)}</span><span>rozety <b>${run.front && run.rear ? esc(run.front) + '/' + esc(run.rear) : '<span class="no">?</span>'}</b></span><span>gumy ${esc([run.brand, run.tyre].filter(Boolean).join(' '))}</span>${run.link ? `<span class="mute">spojené so stopkami ${esc(run.link)}</span>` : ''}<button class="ledit">${ed ? 'Hotovo' : 'Upraviť'}</button></div>
               ${ed ? `<div class="mrow">
-                <label>Typ<select data-f="type"><option${run.type === 'Tréning' ? ' selected' : ''}>Tréning</option><option${run.type === 'Preteky' ? ' selected' : ''}>Preteky</option></select></label>
+                <label>Typ<select data-f="type"><option${run.type === 'Tréning' ? ' selected' : ''}>Tréning</option><option${run.type === 'Kvalifikácia' ? ' selected' : ''}>Kvalifikácia</option><option${run.type === 'Preteky' ? ' selected' : ''}>Preteky</option></select></label>
+                <label>Gumy – značka<input data-f="brand" list="brands" value="${esc(run.brand || '')}" placeholder="Pirelli"></label>
                 <label>Rozeta predná<input data-f="front" inputmode="numeric" value="${esc(run.front)}" placeholder="napr. 14"></label>
                 <label>Rozeta zadná<input data-f="rear" inputmode="numeric" value="${esc(run.rear)}" placeholder="napr. 34"></label>
                 <label>Gumy<select data-f="tyre"><option${run.tyre === 'suché' ? ' selected' : ''}>suché</option><option${run.tyre === 'mokré' ? ' selected' : ''}>mokré</option></select></label>
@@ -441,7 +460,7 @@ function init() {
   $('mcRuns').addEventListener('change', e => {
     const inp = e.target.closest('[data-f]'); if (!inp) return;
     const run = st.runs[+inp.closest('.lrun').dataset.ri], f = inp.dataset.f;
-    run[f] = f === 'front' || f === 'rear' ? inp.value.replace(/\D/g, '').slice(0, 3) : inp.value; save(); render();
+    run[f] = f === 'front' || f === 'rear' ? inp.value.replace(/\D/g, '').slice(0, 3) : inp.value.trim().slice(0, 30); save(); render();
   });
   $('mcPick').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
