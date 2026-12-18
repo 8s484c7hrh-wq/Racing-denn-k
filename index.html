@@ -74,7 +74,7 @@ body.wide main{max-width:1500px}
 .filebtn{display:inline-grid;place-items:center;min-height:52px;padding:0 20px;border-radius:10px;background:var(--red);color:#fff;font:600 17px Barlow,sans-serif;cursor:pointer}
 .filebtn input{position:absolute;opacity:0;width:1px;height:1px}
 .filebtn:focus-within{outline:3px solid var(--ink);outline-offset:2px}
-#p-mychron.drop section:first-child{outline:4px dashed var(--red)}
+#p-vyjazdy.drop section:first-child{outline:4px dashed var(--red)}
 .mcnote{background:light-dark(#fff4d6,#3a3112);padding:8px 10px;border-radius:8px}
 .mruns{display:grid;gap:12px;margin-top:10px}
 .mrun{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}
@@ -206,6 +206,23 @@ body.rival .mo{display:none}
 .fig span.clsb{display:inline-block;font-size:13px;padding:0 6px;color:var(--bg)}
 .sfig{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 14px}.sfig b{font:700 clamp(30px,9vw,40px)/1.05 "Barlow Condensed",sans-serif;display:block}.sfig em{font-style:normal;display:block}
 #saveBtn{display:none}
+.addrow{display:grid;gap:8px;margin-bottom:6px}.addrow>*{width:100%}
+.dnk{display:grid;gap:14px}
+.dc>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center}.dc>summary::-webkit-details-marker{display:none}
+.dc>summary h2{margin:0}.dc>summary .rec{font:700 30px/1 "Barlow Condensed",sans-serif;color:var(--green)}
+.dday{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.dday>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:baseline;padding:4px 0}.dday>summary::-webkit-details-marker{display:none}
+.dday>summary b{font:700 28px/1.1 "Barlow Condensed",sans-serif}.dday>summary em{font:700 28px/1.1 "Barlow Condensed",sans-serif;font-style:normal;color:var(--green)}
+.drun{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:6px}
+.drun.riv{border-inline-start:6px solid #1f6feb;background:light-dark(#eaf1ff,#16213a)}
+.drun.recr{border:2px solid var(--green)}
+.drh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.drh>b{font:700 26px "Barlow Condensed",sans-serif}.drh .bt{margin-inline-start:auto;font:700 28px "Barlow Condensed",sans-serif;color:var(--green)}.drun.riv .drh .bt{color:#1f6feb}
+.src{font-size:13px;font-weight:700;border-radius:6px;padding:0 6px;background:light-dark(#e6e6e1,#2c2d32)}.src.mc{background:#141414;color:#fff}
+.dinfo{font-size:15px;color:var(--mute)}.dinfo b{color:var(--ink)}
+.dacts{display:flex;flex-wrap:wrap;gap:6px}.dacts button{min-height:40px;font-size:14px}
+.rechead{font-weight:700;color:var(--green);margin:6px 0 -4px}
+.more{width:100%;margin-top:8px}
+.dnkbar{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));z-index:4}.dnkbar button{width:100%;min-height:56px;font-size:18px;box-shadow:0 4px 14px #0005}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -280,13 +297,19 @@ body.rival .mo{display:none}
   <!-- VÝJAZDY -->
   <div class="page" id="p-vyjazdy" hidden>
     <section>
-      <h2>Výjazdy: <span id="vName"></span></h2>
-      <ul class="hist" id="hist"></ul>
+      <h2>Denník · motorka <span id="mcCls" class="clsb"></span></h2>
+      <div class="addrow">
+        <label class="filebtn"><input type="file" id="mcFile" accept=".xrk" multiple>Nahrať súbory z MyChronu</label>
+        <button type="button" id="addPhoto" disabled>📷 Z fotky výsledkov – pripravujeme</button>
+        <button type="button" id="addStop">⏱ Stopnúť nový výjazd</button>
+      </div>
+      <details class="info" id="mcHelp"><summary>ⓘ Kde nájdem súbory z MyChronu</summary><p>Na počítači pretiahni sem súbory <b>.xrk</b>, alebo ťukni na tlačidlo. Nájdeš ich v priečinku C:\AIM_SPORT\RaceStudio3\user\data\ podľa dátumu. Je jedno, či nahráš jeden výjazd alebo celý deň naraz – všetko sa zaradí pod okruh a dátum.</p></details>
+      <p id="mcNote" class="mcnote" hidden></p>
+      <p id="mcEmpty" class="mute" hidden></p>
     </section>
-    <section id="rivSec" hidden>
-      <h2>Súperi</h2>
-      <ul class="hist" id="rivHist"></ul>
-    </section>
+    <div id="mcRuns" class="dnk"></div>
+    <div id="dnkBar" class="dnkbar" hidden></div>
+    <div hidden><span id="vName"></span><ul id="hist"></ul><section id="rivSec"><ul id="rivHist"></ul></section></div>
   </div>
 
   <!-- OKRUH -->
@@ -305,6 +328,9 @@ body.rival .mo{display:none}
         <label class="wide">Cieľový čas na tomto okruhu<input id="goalIn" placeholder="napríklad 1:03,5"></label>
       </div>
       <div class="btns" style="margin-top:8px"><button id="goalSave">Uložiť cieľ</button></div>
+      <details class="info" style="margin-top:8px"><summary>Premenovať okruh</summary>
+        <div class="form"><label class="wide">Názov okruhu<input id="renIn"></label></div>
+        <div class="btns" style="margin-top:8px"><button id="renSave">Uložiť názov</button></div></details>
     </section>
     <section class="bk">
       <h2>Záloha dát</h2>
@@ -330,13 +356,10 @@ body.rival .mo{display:none}
 
   <!-- MYCHRON -->
   <div class="page" id="p-mychron" hidden>
-    <section>
-      <h2>Dáta z MyChronu · motorka <span id="mcCls" class="clsb"></span></h2>
-      <details class="info" id="mcHelp"><summary>ⓘ Kde nájdem súbory .xrk</summary><p>Na počítači pretiahni sem súbory <b>.xrk</b> z MyChronu, alebo ťukni na tlačidlo. Nájdeš ich v priečinku <span class="mute">C:\AIM_SPORT\RaceStudio3\user\data\</span> podľa dátumu.</p></details>
-      <label class="filebtn"><input type="file" id="mcFile" accept=".xrk" multiple>Nahrať súbory z MyChronu</label>
-      <p id="mcNote" class="mcnote" hidden></p>
-      <p id="mcEmpty" class="mute">Zatiaľ nie je nahratý žiadny výjazd.</p>
-      <div id="mcRuns" class="mruns"></div>
+    <section id="anEmpty" hidden>
+      <h2>Analýza · motorka <span id="anCls" class="clsb"></span></h2>
+      <p>Zatiaľ nie je vybrané žiadne kolo. V Denníku ťukni na čas kola z MyChronu a pridá sa sem na porovnanie.</p>
+      <div class="btns"><button class="main" id="goDnk">Vybrať kolá v Denníku</button></div>
     </section>
     <section id="mcPick" hidden></section>
     <div class="mtabs" id="mcTabs" hidden>
@@ -380,9 +403,9 @@ body.rival .mo{display:none}
 
 <nav>
   <button data-p="stopky" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Stopky</button>
-  <button data-p="vyjazdy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Výjazdy</button>
+  <button data-p="vyjazdy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Denník</button>
   <button data-p="okruh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 18c-2-3 0-8 4-9s4-5 8-4 3 7 0 9-3 6-7 6-4-1-5-2z"/></svg>Okruh</button>
-  <button data-p="mychron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-6 4 3 4-7 5 5"/></svg>MyChron</button>
+  <button data-p="mychron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-6 4 3 4-7 5 5"/></svg>Analýza</button>
 </nav>
 
 <script>
@@ -416,8 +439,23 @@ for (const c of db.circuits) {
   if (!c.pbs) { c.pbs = {}; if (c.pb != null) c.pbs['110'] = { t: c.pb, note: c.pbNote || '' }; }
   if (!c.goals) { c.goals = {}; if (c.goal != null) c.goals['110'] = c.goal; }
 }
+// jednorazové upratanie (Michal 18.12.): zmazať skúšobné výjazdy zo stopiek a súperov, nechať len MyChron
+if (!db.cleaned1) {
+  for (const c of db.circuits) {
+    c.sessions = (c.sessions || []).filter(s => s.src || s.mc); c.rivals = [];
+    for (const k of Object.keys(c.pbs || {})) {
+      const laps = c.sessions.filter(s => s.cls === k).flatMap(s => s.laps), pb = c.pbs[k];
+      if (!laps.length) { delete c.pbs[k]; continue; }
+      const m = Math.min(...laps); if (!pb || pb.t < m - 0.002) c.pbs[k] = { t: m, note: 'MyChron' };
+    }
+    if (c.id === 'skc' && c.pbs['110'] && c.pbs['110'].t >= 64.326) c.pbs['110'] = { t: 64.326, note: 'MyChron, 9. 8. 2026' };
+  }
+  db.bikes = ['110', '160'].concat(db.bikes.filter(b => b !== '110' && b !== '160' && db.circuits.some(c => c.sessions.some(s => s.cls === b))));
+  if (!db.bikes.includes(db.cls)) db.cls = '110';
+  db.cleaned1 = 1;
+}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch (e) {} };
-window.RD = { get db() { return db; }, get cls() { return db.cls; }, save: () => { save(); render(); } };
+window.RD = { get db() { return db; }, get cls() { return db.cls; }, save: () => { save(); render(); }, lapsList: (s, b) => lapsList(s, b), info: s => info(s), del: (k, i, c) => { const keep = cur; if (c) cur = c; delSession(k, i); cur = keep; save(); render(); }, show: p => show(p), fmtLap: t => fmtLap(t), fmtPb: t => fmtPb(t) };
 const PB = c => (c.pbs && c.pbs[db.cls]) || null, GOAL = c => c.goals ? c.goals[db.cls] ?? null : null;
 const mine = c => (c.sessions || []).filter(s => s.cls === db.cls);
 
@@ -437,7 +475,7 @@ function show(p) {
   window.scrollTo(0, 0);
   if (p === 'okruh') drawTrack();
   document.body.classList.toggle('wide', p === 'mychron');
-  if (p === 'mychron' && window.MCUI) MCUI.show();
+  if ((p === 'mychron' || p === 'vyjazdy') && window.MCUI) MCUI.show();
 }
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.p); });
 
@@ -445,6 +483,21 @@ function open(c) {
   cur = c; db.current = c.id; save();
   render();
 }
+
+const lapsList = (s, blue) => {
+  const b = Math.min(...s.laps), ok = t => t <= b + 3, norm = s.laps.filter(ok), w = Math.max(...norm), span = w - b;
+  let wDone = false;
+  const bars = (n, c) => `<em class="sig ${c}">${[1, 2, 3].map(k => `<i class="${k <= n ? 'on' : ''}" style="height:${k * 6 + 4}px"></i>`).join('')}</em>`;
+  return `<ol class="hl${blue ? ' blue' : ''}">${s.laps.map((t, i) => {
+    let cls = '', mark = '';
+    if (!ok(t)) cls = 'bad';
+    else if (t === b) cls = 'best';
+    else if (t === w && !wDone && span > 0) { cls = 'worst'; wDone = true; }
+    else { const lvl = Math.min(5, Math.floor((span > 0 ? (t - b) / span : 0) * 6)); mark = lvl < 3 ? bars(3 - lvl, 'g') : bars(lvl - 2, 'r'); }
+    return `<li class="${cls}"><span>${i + 1}.</span><b>${s.mc || s.src ? fmtPb(t) : fmtLap(t)}</b>${mark}</li>`; }).join('')}</ol>
+    <p class="mute">${blue ? 'Celé modré' : 'Celé zelené'} = najrýchlejšie kolo, celé červené = najpomalšie. Paličky: <b class="ok">▮▮▮</b> = veľmi blízko najrýchlejšiemu, <b class="no">▮▮▮</b> = blízko najpomalšiemu. Preškrtnuté = o viac ako 3 s pomalšie (výjazd, depo, zjazd), do hodnotenia sa nerátajú. Rozdiel najrýchlejšie – najpomalšie: ${span.toFixed(2).replace('.', ',')} s.</p>`;
+};
+const info = s => [['Typ', s.type], ['Rozety', s.front && s.rear ? s.front + '/' + s.rear : ''], ['Gumy', [s.brand, s.tyre, s.tcond].filter(Boolean).join(' ')], ['Tlaky', s.pf ? s.pf + ' / ' + s.pr : ''], ['Počasie', [s.wx, s.air ? s.air + ' °C' : ''].filter(Boolean).join(', ')], ['Poznámka', s.note], ['Časy', s.mc || s.src ? 'z MyChronu (bez výjazdového a zjazdového kola)' : 'stopky']].filter(x => x[1]).map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
 
 function render() {
   if (!cur) return;
@@ -457,7 +510,7 @@ function render() {
   $('pb').textContent = fmtPb(pb && pb.t);
   $('goal').textContent = fmtPb(goal);
   $('pbNote').textContent = 'Motorka ' + db.cls + (pb && pb.note ? ' · rekord: ' + pb.note : ' · zatiaľ bez rekordu');
-  $('goalIn').value = goal ? fmtPb(goal) : '';
+  $('goalIn').value = goal ? fmtPb(goal) : ''; $('renIn').value = cur.name;
   const todayStr = new Date().toLocaleDateString('sk');
   const all = ses.filter(s => s.date === todayStr).flatMap(s => s.laps).concat(run.laps);
   $('today').textContent = all.length ? fmtLap(Math.min(...all)) : '–';
@@ -466,20 +519,6 @@ function render() {
   $('clist').innerHTML = db.circuits.map(c => `<li><button data-id="${esc(c.id)}" class="${c === cur ? 'on' : ''}">${esc(c.name)}${c === cur ? ' (teraz)' : ''}</button></li>`).join('');
   // hodnotenie kôl vo výjazde: neplatné (o viac ako 3 s pomalšie než najrýchlejšie – výjazd, depo, zjazd) preškrtnuté,
   // najrýchlejšie celé zelené, len jedno najpomalšie celé červené, ostatné 1–3 zelené alebo červené paličky ako signál
-  const lapsList = (s, blue) => {
-    const b = Math.min(...s.laps), ok = t => t <= b + 3, norm = s.laps.filter(ok), w = Math.max(...norm), span = w - b;
-    let wDone = false;
-    const bars = (n, c) => `<em class="sig ${c}">${[1, 2, 3].map(k => `<i class="${k <= n ? 'on' : ''}" style="height:${k * 6 + 4}px"></i>`).join('')}</em>`;
-    return `<ol class="hl${blue ? ' blue' : ''}">${s.laps.map((t, i) => {
-      let cls = '', mark = '';
-      if (!ok(t)) cls = 'bad';
-      else if (t === b) cls = 'best';
-      else if (t === w && !wDone && span > 0) { cls = 'worst'; wDone = true; }
-      else { const lvl = Math.min(5, Math.floor((span > 0 ? (t - b) / span : 0) * 6)); mark = lvl < 3 ? bars(3 - lvl, 'g') : bars(lvl - 2, 'r'); }
-      return `<li class="${cls}"><span>${i + 1}.</span><b>${s.mc || s.src ? fmtPb(t) : fmtLap(t)}</b>${mark}</li>`; }).join('')}</ol>
-      <p class="mute">${blue ? 'Celé modré' : 'Celé zelené'} = najrýchlejšie kolo, celé červené = najpomalšie. Paličky: <b class="ok">▮▮▮</b> = veľmi blízko najrýchlejšiemu, <b class="no">▮▮▮</b> = blízko najpomalšiemu. Preškrtnuté = o viac ako 3 s pomalšie (výjazd, depo, zjazd), do hodnotenia sa nerátajú. Rozdiel najrýchlejšie – najpomalšie: ${span.toFixed(2).replace('.', ',')} s.</p>`;
-  };
-  const info = s => [['Typ', s.type], ['Rozety', s.front && s.rear ? s.front + '/' + s.rear : ''], ['Gumy', [s.brand, s.tyre, s.tcond].filter(Boolean).join(' ')], ['Tlaky', s.pf ? s.pf + ' / ' + s.pr : ''], ['Počasie', [s.wx, s.air ? s.air + ' °C' : ''].filter(Boolean).join(', ')], ['Poznámka', s.note], ['Časy', s.mc || s.src ? 'z MyChronu (bez výjazdového a zjazdového kola)' : 'stopky']].filter(x => x[1]).map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
   const nk = n => n === 1 ? 'kolo' : n < 5 ? 'kolá' : 'kôl';
   const cnt = s => { const b = Math.min(...s.laps), v = s.laps.filter(t => t <= b + 3).length; return `${v} ${v === 1 ? 'platné kolo' : v < 5 ? 'platné kolá' : 'platných kôl'}${v < s.laps.length ? ` (${s.laps.length} spolu)` : ''}`; };
   const fmtS = s => s.mc || s.src ? fmtPb : fmtLap;
@@ -536,6 +575,13 @@ $('clist').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (run.on || run.laps.length) { $('addInfo').textContent = 'Najprv ukonči a ulož výjazd, potom zmeň okruh.'; return; }
   open(db.circuits.find(c => c.id === b.dataset.id));
+});
+$('addStop').addEventListener('click', () => show('stopky'));
+$('renSave').addEventListener('click', () => {
+  const n = $('renIn').value.trim().slice(0, 40); if (!cur || !n || n === cur.name) return;
+  if (db.circuits.some(c => c.name === n)) { $('renIn').value = ''; $('renIn').placeholder = 'Taký okruh už existuje'; return; }
+  try { const mc = JSON.parse(localStorage.getItem('racing.mc')); if (mc && mc.runs) { for (const r of mc.runs) if (r.circuit === cur.name) r.circuit = n; localStorage.setItem('racing.mc', JSON.stringify(mc)); } } catch (e) {}
+  cur.name = n; save(); location.reload();
 });
 $('goalSave').addEventListener('click', () => { if (cur) { (cur.goals = cur.goals || {})[db.cls] = parseTime($('goalIn').value); save(); render(); } });
 // prepínač motorky 110 / 160
@@ -738,7 +784,7 @@ function prefill() {
     if (last.tyre === 'mokré' || last.tyre === 'suché') $('f_tyre').value = last.tyre;
     if (last.date === new Date().toLocaleDateString('sk')) { if (['Tréning', 'Kvalifikácia', 'Preteky'].includes(last.type)) $('f_type').value = last.type; if (last.air) $('f_air').value = last.air; if (last.wx) $('f_wx').value = last.wx; }
   }
-  changed = {}; $('ask').hidden = false; $('rec').hidden = true; $('rq').hidden = who !== 'r';
+  changed = {}; $('ask').hidden = false; $('rec').hidden = true; $('rq').hidden = true;
   $('skipBtn').textContent = last ? 'Uložiť – údaje ako minule' : 'Uložiť bez diktovania';
   showVals();
 }
