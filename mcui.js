@@ -839,7 +839,7 @@ function init() {
   $('dnkBar').addEventListener('click', e => {
     const b = e.target.closest('button[data-a]'); if (!b || !sel) return;
     const run = st.runs.find(r => r.id === sel.rid), k = run ? run.id + '#' + run.laps[sel.li].n : '';
-    if (b.dataset.a === 'add') { if (st.pick.length < 4 && !st.pick.includes(k)) st.pick.push(k); added = true; save(); render(); return; }
+    if (b.dataset.a === 'add') { const circ = r => (st.runs.find(x => x.id === r.split('#')[0]) || {}).circuit; const before = st.pick.length; st.pick = st.pick.filter(x => circ(x) === run.circuit); if (st.pick.length !== before) st.sectors = null; if (st.pick.length < 4 && !st.pick.includes(k)) st.pick.push(k); added = true; save(); render(); return; }
     if (b.dataset.a === 'rem') { st.pick = st.pick.filter(x => x !== k); sel = null; save(); render(); return; }
     if (b.dataset.a === 'open') { sel = null; sheet(); RD.show('mychron'); return; }
     sel = null; sheet();
