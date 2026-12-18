@@ -514,6 +514,8 @@ function renderGears(D) {
   if (st.gmap !== 'diff' && !D.laps.some(o => o.key === st.gmap)) st.gmap = many ? 'diff' : D.ref.key;
   const diff = many && st.gmap === 'diff', o = diff ? D.ref : D.laps.find(x => x.key === st.gmap), L = o.lap;
   $('gWhich').innerHTML = many ? `Mapa: <button class="lcb${diff ? ' on' : ''}" data-k="diff">Rozdiely kôl</button> ${D.laps.map(x => `<button class="lcb ${kc(x.i)}${!diff && x === o ? ' on' : ''}" data-k="${esc(x.key)}"><i></i>${LN[x.i]}</button>`).join('')}` : '';
+  const noR = D.laps.filter(x => !(x.run.peaks || []).length || Math.max(...x.lap.r) < 3000 || new Set(x.lap.g).size < 2);
+  if (noR.length) $('gWhich').innerHTML += `<div class="cloudinfo bad" style="font-size:20px;margin-top:10px">⚠️ ${noR.map(x => `<b class="${kc(x.i)}">${LN[x.i]}</b>`).join(', ')}: v súbore z MyChronu chýbajú otáčky alebo sa z nich nedá určiť stupeň, preto je celé kolo ako 4. stupeň. Stupne pri tomto kole nie sú skutočné.</div>`;
   const M = mapBase($('gMap'), o.run.shape);
   let g = M.base;
   const show = diff ? D.laps : [o], col = x => x.i ? LC[x.i] : '#000';
