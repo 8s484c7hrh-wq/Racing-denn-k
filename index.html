@@ -170,7 +170,7 @@ nav button.on{box-shadow:inset 0 3px 0 var(--red)}
 {
 const KEY = 'racing.v1';
 const PRESET = [{
-  id: 'skc', name: 'Slovakia Karting Center', lat: 48.0540, lon: 17.5702, radius: 1500,
+  id: 'skc', name: 'Slovakia Karting Center', lat: 48.0494, lon: 17.5684, radius: 1500,
   length: 1172, pb: 64.326, pbNote: 'MyChron, 9. 8. 2026', goal: null, shape: [], sessions: []
 }];
 const $ = id => document.getElementById(id);
@@ -179,6 +179,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 let db;
 try { db = JSON.parse(localStorage.getItem(KEY)) } catch (e) {}
 if (!db || !db.circuits || !db.circuits.length) db = { circuits: PRESET, current: null };
+{ const k = db.circuits.find(c => c.id === 'skc'); if (k && k.lat === 48.0540) { k.lat = 48.0494; k.lon = 17.5684; } }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch (e) {} };
 
 let cur = null, here = null, cands = [];
