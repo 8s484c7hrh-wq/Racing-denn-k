@@ -31,7 +31,7 @@ button{font:600 16px Barlow,sans-serif;min-height:48px;padding:0 16px;border-rad
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 button.main{background:var(--red);color:#fff;border-color:var(--red)}
 .btns{display:flex;flex-wrap:wrap;gap:8px}.btns>button{flex:1 1 auto}
-#tap{width:100%;min-height:46vh;border-radius:18px;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;align-content:center;gap:6px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#tap{width:100%;flex:1;min-height:46vh;border-radius:18px;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;align-content:center;gap:6px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #tap .clock{font:700 clamp(64px,22vw,128px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 #tap .hint{font-size:16px;opacity:.75}
 #tap.run{background:#0f2f1e;color:#fff}
@@ -148,6 +148,11 @@ td.txt{min-width:16em}
 .vrow{display:flex;gap:8px}.vrow input{flex:1}#vMic.on{background:#0f2f1e;border-color:#0f2f1e}
 #vOpts button.on{background:var(--ink);color:var(--bg)}
 body.rival .mo{display:none}
+.tapwrap{position:relative;display:flex;gap:0}
+.strip{flex:0 0 56px;display:grid;place-items:center;color:var(--mute);font-size:22px;background:repeating-linear-gradient(0deg,transparent 0 10px,light-dark(#00000008,#ffffff0a) 10px 20px);border-radius:0 18px 18px 0}
+.tapwrap #tap{border-radius:18px 0 0 18px}
+#tap.idle{align-content:start;padding-top:5vh;padding-bottom:170px}
+#startBtn{position:absolute;left:calc(50% - 28px);bottom:5%;transform:translateX(-50%);width:132px;height:132px;border-radius:50%;background:var(--red);color:#fff;border:4px solid #fff;font:700 30px "Barlow Condensed",sans-serif;box-shadow:0 4px 14px #0006;touch-action:manipulation}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -164,7 +169,11 @@ body.rival .mo{display:none}
     <div class="where"><span>Okruh: <b id="sName">–</b></span><span class="mute">rekord <b id="sPb" style="font-size:18px">–</b></span></div>
     <div class="who" id="who"><span>Stopujem:</span><button data-w="m" class="on">Matias</button><button data-w="r">Súper</button>
       <span id="rivalBox" hidden><input id="r_num" inputmode="numeric" placeholder="číslo" aria-label="Štartové číslo súpera"><input id="r_name" placeholder="meno" aria-label="Meno súpera"></span></div>
-    <button id="tap" aria-label="Stopky"><span class="last" id="last" hidden></span><span class="clock num" id="clock">0:00,0</span><span class="hint" id="hint">Ťukni pri prejazde cieľom: štart</span></button>
+    <div class="tapwrap">
+      <button id="tap" class="idle" aria-label="Stopky"><span class="last" id="last" hidden></span><span class="clock num" id="clock">0:00,0</span><span class="hint" id="hint">Pri prejazde cieľom ťukni na červené Štart</span></button>
+      <div class="strip" aria-hidden="true"><span>⇕</span></div>
+      <button id="startBtn" type="button">Štart</button>
+    </div>
     <div class="btns"><button id="undo">Zrušiť posledné ťuknutie</button><button id="stop">Koniec výjazdu</button></div>
 
     <section id="lapsBox" hidden>
@@ -459,15 +468,21 @@ $('who').addEventListener('click', e => {
 const FREEZE = 3000; // ms, ako dlho stojí stopnutý čas
 let timer = null, freshT = null, frozenUntil = 0;
 function tick() { const run_t = fmtLap((performance.now() - run.last) / 1000); if (performance.now() < frozenUntil) { const r = $('runSmall'); if (r) r.textContent = 'beží ' + run_t; return; } $('clock').textContent = run_t; }
+// štart len červeným tlačidlom, kolá potom ťuknutím na veľkú plochu; pruh vpravo je na posúvanie
+$('startBtn').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (run.on || run.laps.length) return; // najprv ulož alebo zahoď predošlý výjazd
+  const now = performance.now();
+  run = { start: now, last: now, laps: [], at: [], wall: Date.now(), on: true };
+  $('tap').classList.add('run'); $('tap').classList.remove('idle'); $('startBtn').hidden = true; clearInterval(timer); timer = setInterval(tick, 100); showLast();
+  $('hint').textContent = 'Ťukni pri každom prejazde cieľom';
+  if (navigator.vibrate) navigator.vibrate(40);
+});
 $('tap').addEventListener('pointerdown', e => {
+  if (!run.on) return;
   e.preventDefault();
   const now = performance.now();
-  if (!run.on) {
-    if (run.laps.length) return; // najprv ulož alebo zahoď predošlý výjazd
-    run = { start: now, last: now, laps: [], at: [], wall: Date.now(), on: true };
-    $('tap').classList.add('run'); clearInterval(timer); timer = setInterval(tick, 100); showLast();
-    $('hint').textContent = 'Ťukni pri každom prejazde cieľom';
-  } else { run.laps.push((now - run.last) / 1000); run.at.push(Date.now()); run.last = now; showLaps(); showLast(); }
+  run.laps.push((now - run.last) / 1000); run.at.push(Date.now()); run.last = now; showLaps(); showLast();
   if (navigator.vibrate) navigator.vibrate(40);
 });
 $('undo').addEventListener('click', () => {
@@ -475,7 +490,7 @@ $('undo').addEventListener('click', () => {
   if (run.laps.length) { run.at.pop(); const l = run.laps.pop(); run.last -= l * 1000; showLaps(); clearTimeout(freshT); frozenUntil = 0; $('last').hidden = true; $('tap').classList.remove('fresh'); tick(); }
   else { stopRun(); $('clock').textContent = '0:00,0'; }
 });
-function stopRun() { run.on = false; clearInterval(timer); frozenUntil = 0; $('tap').classList.remove('run', 'fresh'); $('last').hidden = true; $('hint').textContent = run.laps.length ? 'Výjazd skončil. Ulož ho nižšie.' : 'Ťukni pri prejazde cieľom: štart'; }
+function stopRun() { run.on = false; clearInterval(timer); frozenUntil = 0; $('tap').classList.remove('run', 'fresh'); $('last').hidden = true; $('hint').textContent = run.laps.length ? 'Výjazd skončil. Ulož ho nižšie.' : 'Pri prejazde cieľom ťukni na červené Štart'; $('startBtn').hidden = !!run.laps.length; $('tap').classList.toggle('idle', !run.laps.length); }
 $('stop').addEventListener('click', () => {
   if (!run.on) return;
   stopRun(); $('save').hidden = !run.laps.length; showLaps(); prefill();
@@ -510,7 +525,7 @@ function showLaps() {
 function resetRun() {
   run = { start: 0, last: 0, laps: [], at: [], wall: 0, on: false };
   $('save').hidden = true; $('lapsBox').hidden = true; $('clock').textContent = '0:00,0'; $('discardNote').hidden = true;
-  $('hint').textContent = 'Ťukni pri prejazde cieľom: štart'; render(); showLast(); window.scrollTo(0, 0);
+  $('hint').textContent = 'Pri prejazde cieľom ťukni na červené Štart'; $('startBtn').hidden = false; $('tap').classList.add('idle'); render(); showLast(); window.scrollTo(0, 0);
 }
 $('saveBtn').addEventListener('click', () => {
   if (!cur || !run.laps.length) return;
