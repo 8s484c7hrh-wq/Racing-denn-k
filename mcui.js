@@ -522,11 +522,17 @@ function renderGears(D) {
   if (diff) D.laps.slice(1).forEach((x, j) => runs(x).forEach(([k, e]) => { g += M.line(k, e, col(x), 26 - j * 5).replace('<polyline', '<polyline opacity="0.55"'); }));
   for (let k = 0; k < NP;) { let e = k; while (e < NP && L.g[e] === L.g[k]) e++; g += M.line(k, e, GC[L.g[k]] || '#888', 9); k = e; }
   g += M.start;
-  if (diff) D.laps.slice(1).forEach((x, j) => runs(x).forEach(([k, e]) => { const m = (k + e) >> 1, [x0, y0] = M.P(m);
-    g += `<text class="gdl" x="${x0 + 16}" y="${y0 + 6 + j * 22}" fill="${col(x)}">${x.lap.g[m]}. (zel. ${L.g[m]}.)</text>`; }));
+  // popisy vždy vedľa dráhy: na stranu, kde je najviac miesta od trate a od iných popisov, s čiarkou k miestu
+  const trk = Array.from({ length: NP }, (_, k) => M.P(k)), used = [];
+  const label = (k, txt, c, cls) => { const [ax, ay] = M.P(k), [px, py] = M.P(k - 3), [qx, qy] = M.P(k + 3), tl = Math.hypot(qx - px, qy - py) || 1, nx = -(qy - py) / tl, ny = (qx - px) / tl;
+    const free = (x, y) => Math.min(...trk.map(([u, v]) => Math.hypot(u - x, v - y)), ...used.map(([u, v]) => Math.hypot(u - x, v - y) * 0.8));
+    let best = null; for (const d of [30, 44, 60]) for (const sg of [1, -1]) { const x = ax + nx * d * sg, y = ay + ny * d * sg, f = free(x, y); if (!best || f > best.f + 4) best = { x, y, f }; }
+    used.push([best.x, best.y]); const anc = best.x > ax + 6 ? 'start' : best.x < ax - 6 ? 'end' : 'middle';
+    return `<line x1="${ax}" y1="${ay}" x2="${best.x}" y2="${best.y}" stroke="${c}" stroke-width="1.5"/><text class="${cls}" x="${best.x}" y="${best.y + 6}" text-anchor="${anc}" style="fill:${c}">${txt}</text>`; };
+  if (diff) D.laps.slice(1).forEach(x => runs(x).forEach(([k, e]) => { const m = (k + e) >> 1; g += label(m, `${x.lap.g[m]}. (zel. ${L.g[m]}.)`, col(x), 'gdl'); }));
   const refSh = shifts(L); // v porovnaní: iné kolo ukáže len preradenie, ktoré je inde alebo na iný stupeň ako v zelenom
   show.forEach((x, j) => shifts(x.lap).filter(e => !j || !refSh.some(r => r.up === e.up && r.to === e.to && Math.abs(r.k - e.k) <= 10)).forEach(e => { const [px, py] = M.P(e.k), c = diff ? col(x) : '#000';
-    g += `<g class="shift"><circle cx="${px}" cy="${py}" r="6" fill="#fff" stroke="${c}" stroke-width="3"/><text x="${px + 10}" y="${py - 8 - j * 20}" fill="${c}">${e.up ? '▲' : '▼'}${e.to}.</text></g>`; }));
+    g += `<g class="shift">${label(e.k, `${e.up ? '▲' : '▼'}${e.to}.`, c, 'gsl')}<circle cx="${px}" cy="${py}" r="6" fill="#fff" stroke="${c}" stroke-width="3"/></g>`; }));
   o.s.forEach((x, i) => { const [bx, by] = M.P(D.apexK ? D.apexK[i] : x.kmin); g += badge(bx, by, i + 1); });
   M.fin(g);
   $('gLegend').innerHTML = [2, 3, 4].map(n => `<span><i style="background:${GC[n]}"></i>${n}. stupeň</span>`).join('') + (diff
