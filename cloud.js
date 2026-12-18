@@ -75,7 +75,7 @@ async function start() {
   fb = F.initializeApp(CFG);
   auth = F.initializeAuth(fb, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence], popupRedirectResolver: F.browserPopupRedirectResolver });
   fs = F.getFirestore(fb);
-  F.onAuthStateChanged(auth, u => { user = u; if (u) localStorage.setItem('racing.cloud', '1'); else localStorage.removeItem('racing.cloud'); show(); if (u) soon(1000); });
+  F.onAuthStateChanged(auth, u => { user = u; show(); if (u) soon(1000); });
   try { await F.getRedirectResult(auth); } catch (e) { lastErr = 'Prihlásenie sa nepodarilo (' + (e.code || e.message) + ').'; show(); }
 }
 
@@ -185,8 +185,9 @@ function show(msg) {
   $('cloudWho').textContent = user ? 'Prihlásený: ' + (user.displayName || user.email || '') : '';
 }
 async function signIn() {
-  lastErr = ''; show();
-  try { await start(); } catch (e) { lastErr = 'Bez internetu sa nedá prihlásiť.'; $('cloudInfo').textContent = lastErr; return; }
+  lastErr = '';
+  if (!fb) { try { await start(); } catch (e) { lastErr = 'Bez internetu sa nedá prihlásiť.'; $('cloudInfo').textContent = lastErr; return; } }
+  localStorage.setItem('racing.cloud', '1'); // aby sa po návrate z prihlásenia (presmerovanie) dokončilo
   const F = window.FB, p = new F.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
   try { await F.signInWithPopup(auth, p); }
   catch (e) {
@@ -202,7 +203,8 @@ function init() {
   $('cloudOut').onclick = async () => { if (!confirm('Odhlásiť? Dáta ostanú v zariadení aj na internete.')) return; await window.FB.signOut(auth); };
   show();
   // prihlásený používateľ si pamätá prihlásenie; SDK sa načíta len ak sa už niekedy prihlásil
-  if (localStorage.getItem('racing.cloud')) start().catch(() => show());
+  // knižnica sa načíta hneď (je uložená aj v zariadení), aby okno prihlásenia otvoril priamo klik
+  start().catch(() => show());
   addEventListener('online', () => soon(2000));
   addEventListener('offline', () => show());
   addEventListener('rd-save', () => user && soon(15000));
