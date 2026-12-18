@@ -128,6 +128,7 @@ dialog::backdrop{background:#0008}
     <label class="wide">Cieľový čas na tomto okruhu<input id="goalIn" placeholder="1:03,5"></label>
   </div>
   <div class="btns" style="margin-top:10px"><button class="main" id="goalSave">Uložiť cieľ</button><button id="dlgClose">Zavrieť</button></div>
+  <div class="btns" style="margin-top:14px"><button id="delBtn" style="color:var(--red)">Zmazať tento okruh</button></div>
 </dialog>
 
 <script>
@@ -303,6 +304,13 @@ $('switch').addEventListener('click', () => {
 $('clist').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; open(db.circuits.find(c => c.id === b.dataset.id)); $('dlg').close(); });
 $('goalSave').addEventListener('click', () => { if (cur) { cur.goal = parseTime($('goalIn').value); save(); render(); } $('dlg').close(); });
 $('dlgClose').addEventListener('click', () => $('dlg').close());
+let delArm = false;
+$('delBtn').addEventListener('click', () => {
+  if (!cur || db.circuits.length < 2) return;
+  if (!delArm) { delArm = true; $('delBtn').textContent = 'Naozaj zmazať „' + cur.name + '“ aj s výjazdmi? Ťukni znova'; setTimeout(() => { delArm = false; $('delBtn').textContent = 'Zmazať tento okruh'; }, 5000); return; }
+  delArm = false; $('delBtn').textContent = 'Zmazať tento okruh';
+  db.circuits = db.circuits.filter(c => c !== cur); open(db.circuits[0]); $('dlg').close();
+});
 new ResizeObserver(() => cur && drawTrack()).observe(document.body);
 
 locate();
