@@ -118,6 +118,11 @@ th.k0,th.k1,th.k2,th.k3{box-shadow:inset 0 -4px 0 var(--k)}
 table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
 th{font-size:14px;color:var(--mute);font-weight:600}th.hl{color:var(--ink);box-shadow:inset 0 -3px 0 var(--red)}
+td.warn{background:light-dark(#ffe9c7,#4a3410)}.wa{color:var(--orange);font-weight:700}
+.legend .lc i{width:14px;height:14px;border-radius:50%;margin-inline-end:0}
+.zleg{list-style:none;padding:0;margin:6px 0;display:grid;gap:4px;font-size:16px}
+.zt{font:700 20px 'Barlow Condensed',sans-serif;margin:12px 0 4px}.zl{font:700 16px Barlow,sans-serif;paint-order:stroke;stroke:var(--card);stroke-width:4px}
+tr[data-z]{cursor:pointer}tr.zsel td{box-shadow:inset 0 2px 0 var(--ink),inset 0 -2px 0 var(--ink)}
 td.good{background:light-dark(#d9f2e3,#173a26)}td.bad{background:light-dark(#fbdcdc,#4a1d22)}
 tr.bestrow td{box-shadow:inset 0 2px 0 var(--green),inset 0 -2px 0 var(--green)}
 tr.ideal td{background:light-dark(#eef0ff,#22253a)}
@@ -132,6 +137,17 @@ td.txt{min-width:16em}
 .ct{font:600 14px Barlow,sans-serif;fill:var(--ink)}.ax{font:13px Barlow,sans-serif;fill:var(--mute);text-anchor:end}
 .grid{stroke:var(--line)}.sline{stroke:var(--mute);stroke-dasharray:3 3}.sband{fill:light-dark(#00000008,#ffffff08)}
 .sn{font:700 13px Barlow,sans-serif;text-anchor:middle}.cur{stroke:#ffd400;stroke-width:2}
+.hist details summary{display:grid;grid-template-columns:1fr auto;gap:0 10px;cursor:pointer;list-style:none;padding:4px 0}
+.hist details summary::-webkit-details-marker{display:none}
+.hist .hd{font:700 26px/1.1 "Barlow Condensed",sans-serif}.hist .hd small{font-size:20px;color:var(--mute)}
+.hist .hb{font:700 30px/1.1 "Barlow Condensed",sans-serif;color:var(--green);grid-row:span 2;align-self:center}
+.hist .hm{color:var(--mute);font-size:15px}
+.hist details[open] summary{border-bottom:1px solid var(--line);margin-bottom:8px;padding-bottom:8px}
+.hx{display:grid;gap:10px}
+.hi{display:grid;gap:2px}.hi div{display:grid;grid-template-columns:6em 1fr;gap:8px}.hi span{color:var(--mute);font-size:14px}.hi b{font-size:17px}
+.hl{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px}
+.hl li{display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:8px;background:light-dark(#f2f2ee,#25262b)}.hl li span{color:var(--mute);font-size:14px;min-width:1.8em}.hl li b{font:700 22px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.hl li.best{background:var(--green);color:#fff}.hl li.best span{color:#fff}
 .who{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:600}.who button{min-height:44px}.who button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #rivalBox{display:inline-flex;gap:6px}#rivalBox input{width:7em;min-height:44px}#rivalBox #r_num{width:5em}
 .same{border:2px solid var(--green);border-radius:12px;padding:10px 12px;margin-bottom:12px}.same p{margin:0 0 8px;font-size:17px}
@@ -281,8 +297,8 @@ body.rival .mo{display:none}
     </section>
     <section class="mtab" id="t-brzdy" hidden>
       <h2>Brzdné body</h2>
-      <p class="mute">Pri zelenom kole je miesto, kde začal brzdiť (metre od štartu), a rýchlosť pred brzdením. Pri ostatných kolách vidno, či brzdil skôr alebo neskôr. Červené pozadie = brzdil skôr a stratil čas, zelené = brzdil neskôr a získal.</p>
-      <div class="mgrid"><div><svg id="bMap" class="mmap"></svg></div><div><div id="bNotes"></div><div class="tscroll" id="bTable"></div></div></div>
+      <p class="mute">Pri zelenom kole je miesto, kde začal brzdiť (metre od štartu), a rýchlosť pred brzdením. Pri ostatných kolách vidno, či brzdil skôr alebo neskôr. Do 2 m je to rovnaké miesto (presnosť GPS). <b class="wa">Oranžové</b> = 3 m, pozor. <b class="no">Červené</b> = 4 m a viac skôr, <b class="ok">zelené</b> = 4 m a viac neskôr, to je už iný brzdný bod.</p>
+      <div class="mgrid"><div><svg id="bMap" class="mmap"></svg><h3 id="bZoomTitle" class="zt"></h3><svg id="bZoom" class="mmap"></svg><ul id="bZoomLeg" class="zleg"></ul></div><div><div id="bNotes"></div><div class="tscroll" id="bTable"></div></div></div>
     </section>
     <section class="mtab" id="t-zakruty" hidden>
       <h2>Prejazd zákrutami</h2>
@@ -331,6 +347,7 @@ const SKC_SHAPE = [[48.049165,17.567925],[48.049121,17.567879],[48.049077,17.567
 const SKC_MC = [{"date":"9. 8. 2026","time":"09:30","type":"Tréning (MyChron)","laps":[70.399,68.053,67.018,66.42,66.564,110.421,66.222,66.162],"src":"mychron-0765","note":"z MyChronu, bez výjazdového a zjazdového kola"},{"date":"9. 8. 2026","time":"13:36","type":"Tréning (MyChron)","laps":[104.34,68.032,65.327,64.327,64.62,64.575,68.396,65.039,64.875,64.955,64.76],"src":"mychron-0767","note":"z MyChronu, bez výjazdového a zjazdového kola"}];
 { const k = db.circuits.find(c => c.id === 'skc'); if (k) {
   if (k.lat === 48.0540) { k.lat = 48.0494; k.lon = 17.5684; }
+  for (const s of k.sessions) if ((s.src === 'mychron-0765' || s.src === 'mychron-0767') && !s.front) { s.front = '14'; s.rear = '34'; }
   if (!k.shape || k.shape.length < 3) { k.shape = SKC_SHAPE; k.shapeNote = 'presný tvar z GPS MyChronu (9. 8. 2026)'; }
   for (const m of SKC_MC.slice().reverse()) if (!k.sessions.some(x => x.src === m.src)) k.sessions.unshift(m);
 } }
@@ -375,9 +392,11 @@ function render() {
   const all = cur.sessions.filter(s => s.date === todayStr).flatMap(s => s.laps).concat(run.laps);
   $('today').textContent = all.length ? fmtLap(Math.min(...all)) : '–';
   $('clist').innerHTML = db.circuits.map(c => `<li><button data-id="${esc(c.id)}" class="${c === cur ? 'on' : ''}">${esc(c.name)}${c === cur ? ' (teraz)' : ''}</button></li>`).join('');
-  $('hist').innerHTML = cur.sessions.length ? cur.sessions.slice().reverse().map(s =>
-    `<li><b>${esc(s.date)}${s.time ? ' o ' + esc(s.time) : ''} · ${esc(s.type)}</b> · najlepšie ${fmtLap(Math.min(...s.laps))} · ${s.laps.length} ${s.laps.length === 1 ? 'kolo' : s.laps.length < 5 ? 'kolá' : 'kôl'}<br>
-     <span class="mute">${[s.front && s.rear ? 'prevod ' + esc(s.front) + '/' + esc(s.rear) : '', s.pf ? 'tlaky ' + esc(s.pf) + ' / ' + esc(s.pr) : '', [s.brand, s.tyre, s.tcond].filter(Boolean).map(esc).join(' '), s.air ? esc(s.air) + ' °C' : '', esc(s.wx), esc(s.note), s.mc && !s.src && s.stopky ? 'časy z MyChronu' : ''].filter(Boolean).join(' · ')}</span></li>`).join('')
+  const lapsList = s => { const b = Math.min(...s.laps); return `<ol class="hl">${s.laps.map((t, i) => `<li class="${t === b ? 'best' : ''}"><span>${i + 1}.</span><b>${s.mc || s.src ? fmtPb(t) : fmtLap(t)}</b>${t === b ? '<i class="dot"></i>' : ''}</li>`).join('')}</ol>`; };
+  const info = s => [['Typ', s.type], ['Rozety', s.front && s.rear ? s.front + '/' + s.rear : ''], ['Gumy', [s.brand, s.tyre, s.tcond].filter(Boolean).join(' ')], ['Tlaky', s.pf ? s.pf + ' / ' + s.pr : ''], ['Počasie', [s.wx, s.air ? s.air + ' °C' : ''].filter(Boolean).join(', ')], ['Poznámka', s.note], ['Časy', s.mc || s.src ? 'z MyChronu' : 'stopky']].filter(x => x[1]).map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
+  $('hist').innerHTML = cur.sessions.length ? cur.sessions.slice().reverse().map(s => { const b = Math.min(...s.laps);
+    return `<li><details><summary><span class="hd">${esc(s.date)}${s.time ? ' <small>' + esc(s.time) + '</small>' : ''}</span><span class="hb">${s.mc || s.src ? fmtPb(b) : fmtLap(b)}</span><span class="hm">${esc(String(s.type || '').replace(' (MyChron)', ''))} · ${s.laps.length} ${s.laps.length === 1 ? 'kolo' : s.laps.length < 5 ? 'kolá' : 'kôl'}${s.front && s.rear ? ' · ' + esc(s.front) + '/' + esc(s.rear) : ''}</span></summary>
+      <div class="hx"><div class="hi">${info(s)}</div>${lapsList(s)}</div></details></li>`; }).join('')
     : '<li class="mute">Zatiaľ žiadny uložený výjazd.</li>';
   const rv = cur.rivals || [];
   $('rivSec').hidden = !rv.length;
@@ -546,11 +565,11 @@ const NUMW = { nula: 0, jeden: 1, jedna: 1, jedno: 1, dva: 2, dve: 2, tri: 3, '�
 const TENS = { 'dvadsať': 20, 'tridsať': 30, 'štyridsať': 40, 'päťdesiat': 50, 'šesťdesiat': 60 };
 function norm(text) { // slová na čísla: „štrnásť tridsaťdva“ → „14 32“, „jedna celá deväť“ → „1,9“
   const tk = text.toLowerCase().replace(/[.!?;]/g, ' ').replace(/,(?!\d)/g, ' ').split(/\s+/).filter(Boolean), out = [];
-  const val = t => { if (t in NUMW) return NUMW[t]; for (const [w, n] of Object.entries(TENS)) if (t.startsWith(w)) { const r = t.slice(w.length); if (!r) return n; if (r in NUMW && NUMW[r] < 10) return n + NUMW[r]; } return null; };
+  const val = t => { if (/^\d+$/.test(t)) return +t; if (t in NUMW) return NUMW[t]; for (const [w, n] of Object.entries(TENS)) if (t.startsWith(w)) { const r = t.slice(w.length); if (!r) return n; if (r in NUMW && NUMW[r] < 10) return n + NUMW[r]; } return null; };
   for (let i = 0; i < tk.length; i++) {
     let v = val(tk[i]);
     if (v != null && v >= 20 && v % 10 === 0 && tk[i + 1] && val(tk[i + 1]) != null && val(tk[i + 1]) < 10) { v += val(tk[i + 1]); i++; }
-    if (v != null) { out.push(String(v)); continue; }
+    if (v != null) { out.push(/^\d+$/.test(tk[i]) && v === +tk[i] ? tk[i] : String(v)); continue; }
     if (/^(celá|celé|celých|čiarka)$/.test(tk[i]) && /^\d+$/.test(out[out.length - 1] || '') && tk[i + 1] && (val(tk[i + 1]) != null || /^\d+$/.test(tk[i + 1]))) { const n = val(tk[i + 1]) ?? tk[i + 1]; out.push(out.pop() + ',' + n); i++; continue; }
     out.push(tk[i]);
   }
@@ -568,7 +587,7 @@ function parseSpeech(raw) {
   const tl = body.match(/tlak\S*\D{0,25}?(\d,\d+|\d\d|\d)(?!\d)(?:\D{0,20}?(\d,\d+|\d\d|\d)(?!\d))?/);
   if (tl) { r.pf = fixP(tl[1]); r.pr = fixP(tl[2]) || r.pf; if (!r.pf) { delete r.pf; delete r.pr; } body = body.replace(tl[0], ' '); }
   else { const d = body.match(/(?:^|\s)(\d,\d)\D{0,12}?(\d,\d)(?!\d)/); if (d) { r.pf = fixP(d[1]); r.pr = fixP(d[2]); body = body.replace(d[0], ' '); } }
-  const roz = body.match(/(?:rozet\S*|prevod\S*|rozetu|pastor\S*)?\s*\b([89]|1\d)\s*(?:[:\/\-]|\s|\ba\b|\bna\b|\bku\b)+\s*(2[5-9]|[3-5]\d)\b(?!\s*(?:stup|°))/);
+  const roz = body.match(/(?:rozet\S*|prevod\S*|rozetu|pastor\S*)?\s*\b([89]|1\d)\s*(?:[:\/\-,.]|\s|\ba\b|\bna\b|\bku\b)+\s*(2[5-9]|[3-5]\d)\b(?!\s*(?:stup|°))/);
   if (roz) { r.front = roz[1]; r.rear = roz[2]; }
   const tp = body.match(/(-?\d{1,2})\s*(?:stup|°|celz)/); if (tp) r.air = tp[1];
   const w = body.match(/(?:^|\s)(sucho|mokro|vlhko|dážď|prší|pršalo|slnečno|slnko|zamračené|zima|teplo|vietor)(?=\s|$)/g); if (w) r.wx = [...new Set(w.map(x => x.trim()))].join(', ');
@@ -606,23 +625,28 @@ function prefill() {
 }
 document.getElementById('saveForm').addEventListener('input', () => showVals());
 document.getElementById('saveForm').addEventListener('change', () => showVals());
-let rec = null, finalText = '';
-function stopRec() { if (rec) { try { rec.stop(); } catch (e) {} } }
-function startRec() {
-  before = Object.fromEntries(FIELDS.map(k => [k, fv(k)]));
+let rec = null, finalText = '', recGen = 0;
+function stopRec() { recGen++; if (rec) { const r = rec; rec = null; try { r.onresult = r.onend = r.onerror = null; r.abort(); } catch (e) {} } }
+function startRec(keep) {
+  if (!keep) before = Object.fromEntries(FIELDS.map(k => [k, fv(k)]));
   $('ask').hidden = true; $('rec').hidden = false; $('recText').value = ''; finalText = '';
   if (!SR) { $('recState').textContent = 'Ťukni do poľa a na klávesnici ťukni na mikrofón'; $('recText').focus(); return; }
-  try {
-    rec = new SR(); rec.lang = 'sk-SK'; rec.continuous = true; rec.interimResults = true;
-    rec.onresult = e => { let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const x = e.results[i]; if (x.isFinal) finalText += x[0].transcript + ' '; else interim += x[0].transcript; } $('recText').value = (finalText + interim).trim(); applySpeech($('recText').value); };
-    rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') $('recState').textContent = 'Mikrofón nie je povolený. Ťukni do poľa a diktuj cez mikrofón na klávesnici.'; };
-    rec.onend = () => { rec = null; if (!$('rec').hidden) $('recState').textContent = $('recText').value ? 'Skontroluj zoznam a ťukni Uložiť' : 'Nič som nepočul. Ťukni „Nahrať znova“.'; };
-    rec.start(); $('recState').textContent = '🎤 Počúvam… hovor';
-  } catch (e) { rec = null; $('recState').textContent = 'Ťukni do poľa a na klávesnici ťukni na mikrofón'; }
+  stopRec(); const gen = ++recGen;
+  $('recState').textContent = '…';
+  setTimeout(() => { // iPhone potrebuje chvíľu, kým uvoľní mikrofón po predošlom nahrávaní
+    if (gen !== recGen) return;
+    try {
+      const r = new SR(); rec = r; r.lang = 'sk-SK'; r.continuous = true; r.interimResults = true;
+      r.onresult = e => { let fin = '', interim = ''; for (let i = 0; i < e.results.length; i++) { const x = e.results[i]; if (x.isFinal) fin += x[0].transcript + ' '; else interim += x[0].transcript; } finalText = fin; $('recText').value = (fin + interim).trim(); applySpeech($('recText').value); };
+      r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') $('recState').textContent = 'Mikrofón nie je povolený. Ťukni do poľa a diktuj cez mikrofón na klávesnici.'; };
+      r.onend = () => { if (rec === r) rec = null; if (!$('rec').hidden) $('recState').textContent = $('recText').value ? 'Skontroluj zoznam. Text v poli môžeš aj opraviť. Potom ťukni Uložiť.' : 'Nič som nepočul. Ťukni „Nahrať znova“.'; };
+      r.start(); $('recState').textContent = '🎤 Počúvam… hovor';
+    } catch (e) { rec = null; $('recState').textContent = 'Nahrávanie sa nespustilo. Ťukni „Nahrať znova“ alebo diktuj cez mikrofón na klávesnici.'; }
+  }, 350);
 }
 $('recText').addEventListener('input', () => applySpeech($('recText').value));
-$('recBtn').addEventListener('click', startRec);
-$('recAgain').addEventListener('click', () => { stopRec(); for (const k of FIELDS) $('f_' + k).value = before[k]; startRec(); });
+$('recBtn').addEventListener('click', () => startRec());
+$('recAgain').addEventListener('click', () => { stopRec(); for (const k of FIELDS) $('f_' + k).value = before[k]; changed = {}; showVals(); startRec(true); });
 $('recCancel').addEventListener('click', () => { stopRec(); for (const k of FIELDS) $('f_' + k).value = before[k]; changed = {}; $('rec').hidden = true; $('ask').hidden = false; showVals(); });
 $('recSave').addEventListener('click', () => { stopRec(); $('saveBtn').click(); });
 $('skipBtn').addEventListener('click', () => $('saveBtn').click());

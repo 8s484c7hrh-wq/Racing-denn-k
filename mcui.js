@@ -270,7 +270,7 @@ function shifts(L) { // preradenia v kole (dvojité podradenie spojené)
   }
   return out;
 }
-const GC = { 1: '#8e44ad', 2: '#b3367f', 3: '#5b6b7c', 4: '#aab4bf' };
+const GC = { 1: '#5d4037', 2: '#9c27b0', 3: '#00bcd4', 4: '#e91e63' };
 
 // ---------- Prevody ----------
 function renderGears(D) {
@@ -302,23 +302,44 @@ function renderGears(D) {
 }
 
 // ---------- Brzdné body ----------
+// rozdiel brzdného bodu: do 2 m rovnako (presnosť GPS), 3 m pozor, 4 m a viac iný brzdný bod
+const brakeCls = dm => Math.abs(dm) <= 2 ? '' : Math.abs(dm) === 3 ? 'warn' : dm < 0 ? 'bad' : 'good';
 function renderBrakes(D) {
   const ref = D.ref, notes = [];
   cornerMap('bMap', D, M => D.laps.slice().reverse().map(o => o.s.map(s => { const [x, y] = M.P(s.kb); return `<circle cx="${x}" cy="${y}" r="${o.i ? 6 : 8}" fill="${LC[o.i]}" stroke="#fff" stroke-width="2"/>`; }).join('')).join(''));
-  const rows = D.segs.map((_, i) => `<tr><td><b>${i + 1}</b></td>${D.laps.map(o => {
+  let maxI = 0, maxD = -1;
+  const rows = D.segs.map((_, i) => `<tr data-z="${i}" class="${st.zoom === i ? 'zsel' : ''}"><td><b>${i + 1}</b><br><span class="mute">detail</span></td>${D.laps.map(o => {
     const s = o.s[i], r = ref.s[i];
     if (!o.i) return `<td>${num(0, `${D.m(r.kb)} m<br>${Math.round(r.vmax)} km/h`)}</td>`;
-    const dm = D.m(s.kb) - D.m(r.kb), dt = s.t - r.t;
-    let cls = '';
-    if (dm <= -4 && dt >= 0.03) { cls = 'bad'; notes.push({ dt, t: `Zákruta ${i + 1}: v ${LL[o.i]} kole brzdil ${num(o.i, `o ${-dm} m skôr`)} a stratil ${num(o.i, fS(dt) + ' s')}.` }); }
-    else if (dm >= 4 && dt <= -0.02) { cls = 'good'; notes.push({ dt: -dt, t: `Zákruta ${i + 1}: v ${LL[o.i]} kole brzdil ${num(o.i, `o ${dm} m neskôr`)} a získal ${num(o.i, fS(-dt) + ' s')}.` }); }
-    return `<td class="${cls}">${num(o.i, `${Math.abs(dm) < 2 ? 'rovnako' : `o ${Math.abs(dm)} m ${when(dm, 'neskôr', 'skôr')}`}<br>${Math.round(s.vmax)} km/h`)}</td>`;
+    const dm = D.m(s.kb) - D.m(r.kb), dt = s.t - r.t, cls = brakeCls(dm);
+    if (Math.abs(dm) > maxD) { maxD = Math.abs(dm); maxI = i; }
+    if (Math.abs(dm) >= 3) notes.push({ w: Math.abs(dm) * 10 + Math.abs(dt), t: `${Math.abs(dm) >= 4 ? '<b class="no">Iný brzdný bod</b>' : '<b class="wa">Pozor</b>'} – zákruta ${i + 1}: v ${LL[o.i]} kole brzdil ${num(o.i, `o ${Math.abs(dm)} m ${when(dm, 'neskôr', 'skôr')}`)}${Math.abs(dt) >= 0.02 ? ` a ${when(dt, 'stratil', 'získal')} ${num(o.i, fS(dt) + ' s')}` : ''}.` });
+    return `<td class="${cls}">${num(o.i, `${Math.abs(dm) <= 2 ? 'rovnako' : `o ${Math.abs(dm)} m ${when(dm, 'neskôr', 'skôr')}`}<br>${Math.round(s.vmax)} km/h`)}</td>`;
   }).join('')}</tr>`).join('');
-  notes.sort((a, b) => b.dt - a.dt);
-  $('bNotes').innerHTML = D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : notes.length ? `<ul class="why">${notes.slice(0, 8).map(n => `<li>${n.t}</li>`).join('')}</ul>` : '<p>Brzdné body sú vo všetkých kolách skoro rovnaké (rozdiel do 4 m).</p>';
-  $('bTable').innerHTML = `<table>${head(D)}<tbody>${rows}</tbody></table>`;
+  notes.sort((a, b) => b.w - a.w);
+  $('bNotes').innerHTML = D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : notes.length ? `<ul class="why">${notes.slice(0, 8).map(n => `<li>${n.t}</li>`).join('')}</ul>` : '<p>Brzdné body sú vo všetkých kolách na rovnakom mieste (rozdiel do 2 m, to je presnosť GPS).</p>';
+  if (st.zoom == null || st.zoom >= D.segs.length) st.zoom = maxI;
+  $('bTable').innerHTML = `<table>${head(D)}<tbody>${rows.replace(`data-z="${st.zoom}" class=""`, `data-z="${st.zoom}" class="zsel"`)}</tbody></table>`;
+  brakeZoom(D, st.zoom);
 }
-
+function brakeZoom(D, i) {
+  const r = D.ref.s[i], kbs = D.laps.map(o => o.s[i].kb);
+  const a0 = Math.max(0, Math.min(...kbs) - 14), a1 = Math.min(NP - 1, Math.max(r.kmin, ...kbs) + 8);
+  const pts = D.shape.slice(a0, a1 + 1); if (pts.length < 3) return;
+  const svg = $('bZoom'), M = mapBase(svg, pts, 420), P = k => M.P(k - a0);
+  const line = pts.map((_, k) => M.P(k).join(',')).join(' ');
+  let g = `<polyline points="${line}" fill="none" stroke="var(--line)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${line}" fill="none" stroke="var(--mute)" stroke-width="2" stroke-dasharray="6 6"/>`;
+  const [ax, ay] = P(r.kmin); g += `<text x="${ax}" y="${ay - 22}" class="ct" text-anchor="middle">vrchol zákruty</text><circle cx="${ax}" cy="${ay}" r="6" fill="var(--ink)"/>`;
+  D.laps.slice().reverse().forEach(o => { const s = o.s[i], [x, y] = P(s.kb), dm = D.m(s.kb) - D.m(r.kb);
+    g += `<circle cx="${x}" cy="${y}" r="11" fill="${LC[o.i]}" stroke="#fff" stroke-width="3"/>`;
+  });
+  // mierka 5 m
+  const mpp = D.len / NP, n = Math.min(pts.length - 1, 4), p0 = M.P(0), p1 = M.P(n), px = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / (n * mpp) * 5;
+  g += `<g transform="translate(16 ${M.H - 18})"><line x1="0" x2="${px}" y1="0" y2="0" stroke="var(--ink)" stroke-width="4"/><line x1="0" x2="0" y1="-6" y2="6" stroke="var(--ink)" stroke-width="2"/><line x1="${px}" x2="${px}" y1="-6" y2="6" stroke="var(--ink)" stroke-width="2"/><text x="${px + 8}" y="5" class="ax" text-anchor="start">5 m</text></g>`;
+  M.fin(g);
+  $('bZoomTitle').innerHTML = `Detail zákruty ${i + 1} <span class="mute">– ťukni na inú zákrutu v tabuľke</span>`;
+  $('bZoomLeg').innerHTML = D.laps.map(o => { const s = o.s[i], dm = D.m(s.kb) - D.m(r.kb); return `<li>${chip(o.i)} ${num(o.i, o.i ? (Math.abs(dm) <= 2 ? 'brzdí na rovnakom mieste' : `brzdí o ${Math.abs(dm)} m ${dm < 0 ? 'skôr' : 'neskôr'}`) : `brzdí ${D.m(r.kmin) - D.m(s.kb)} m pred vrcholom zákruty`)}, ${Math.round(s.vmax)} km/h → v zákrute ${Math.round(s.vmin)} km/h</li>`; }).join('');
+}
 // ---------- Zákruty ----------
 function renderCorners(D) {
   const ref = D.ref, notes = [];
@@ -482,6 +503,7 @@ function init() {
     save(); render();
   });
   $('mcTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.tab = b.dataset.t; save(); render(); } });
+  $('bTable').addEventListener('click', e => { const tr = e.target.closest('tr[data-z]'); if (tr) { st.zoom = +tr.dataset.z; save(); render(); } });
   $('gWhich').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) { st.gmap = b.dataset.k; save(); render(); } });
   $('mcEdit').addEventListener('click', () => {
     edit = !edit; $('mcEdit').classList.toggle('main', edit);
