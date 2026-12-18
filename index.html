@@ -195,6 +195,7 @@ body.rival .mo{display:none}
 .ldd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.ldd b{font:700 28px/1.1 "Barlow Condensed",sans-serif!important}.ldd em{font:700 28px/1.1 "Barlow Condensed",sans-serif;font-style:normal;color:var(--green)}
 .lrh>b{font-size:28px!important}
 .chip{min-height:48px;font-size:15px}.chip b{font:700 22px "Barlow Condensed",sans-serif}
+.sm{font-size:14px;font-weight:600}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -335,12 +336,12 @@ body.rival .mo{display:none}
     </section>
     <section class="mtab" id="t-brzdy" hidden>
       <h2>Brzdné body</h2>
-      <p class="mute">Pri zelenom kole je miesto, kde začal brzdiť (metre od štartu), a rýchlosť pred brzdením. Pri ostatných kolách vidno, či brzdil skôr alebo neskôr. Do 2 m je to rovnaké miesto (presnosť GPS). <b class="wa">Oranžové</b> = 3 m, pozor. <b class="no">Červené</b> = 4 m a viac skôr, <b class="ok">zelené</b> = 4 m a viac neskôr, to je už iný brzdný bod.</p>
+      <p class="mute">Pri zelenom kole je miesto, kde začal brzdiť (metre od štartu), a rýchlosť pred brzdením. Pri ostatných kolách vidno, či brzdil skôr alebo neskôr. Do 2 m je to rovnaké miesto (presnosť GPS). <b class="wa">Oranžové</b> = 3 m, pozor. <b class="no">Červené</b> = 4 m a viac skôr, <b class="ok">zelené</b> = 4 m a viac neskôr, to je už iný brzdný bod.<br><b>Plachtí</b> = koľko metrov po ubratí plynu ide bez brzdy (ideálne hneď brzdiť). <b>Pustí</b> = koľko metrov pred vrcholom pustí brzdu (štvorček v detaile). Bez snímača brzdy sa to počíta z toho, ako prudko spomaľuje.</p>
       <div class="mgrid"><div><svg id="bMap" class="mmap"></svg><h3 id="bZoomTitle" class="zt"></h3><svg id="bZoom" class="mmap"></svg><ul id="bZoomLeg" class="zleg"></ul></div><div><div id="bNotes"></div><div class="tscroll" id="bTable"></div></div></div>
     </section>
     <section class="mtab" id="t-zakruty" hidden>
       <h2>Prejazd zákrutami</h2>
-      <p class="mute">Najnižšia rýchlosť v zákrute, stupeň a rýchlosť na výjazde (asi 30 m za zákrutou). Zelené pozadie = najrýchlejší prejazd, červené = najpomalší.</p>
+      <p class="mute">Najnižšia rýchlosť v zákrute, stupeň a rýchlosť na výjazde (asi 30 m za zákrutou). Zelené pozadie = najrýchlejší prejazd, červené = najpomalší. <b>Cieľ</b> = najvyššia rýchlosť, akú v tej zákrute už raz zvládol (na tejto motorke).</p>
       <div class="mgrid"><div><svg id="zMap" class="mmap"></svg></div><div><div id="zNotes"></div><div class="tscroll" id="zTable"></div></div></div>
     </section>
     <section class="mtab" id="t-sektory" hidden>
