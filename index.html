@@ -88,9 +88,23 @@ body.wide main{max-width:1500px}
 .mgrid{display:grid;gap:14px;align-items:start}
 @media(min-width:1000px){.mgrid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
 .mmap{display:block;width:100%;height:auto}
+.k0{--k:#1f9d55;--kt:light-dark(#157a41,#4fd88a)}.k1{--k:#1f6feb;--kt:light-dark(#1a5fd0,#6aa6ff)}.k2{--k:#e07b00;--kt:light-dark(#b86500,#ffa640)}.k3{--k:#e0b000;--kt:light-dark(#8f7200,#ffd84a)}
+.n{color:var(--kt);font-weight:600}
+.lc{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:var(--kt)}.lc i,.pkn i,.lcb i{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--k)}
+th.k0,th.k1,th.k2,th.k3{box-shadow:inset 0 -4px 0 var(--k)}
+.picks{display:grid;gap:8px}
+.pk{display:grid;grid-template-columns:minmax(9em,auto) minmax(0,1fr) auto;gap:8px;align-items:center;border-inline-start:6px solid var(--k);padding-inline-start:10px}
+.pkn{display:flex;align-items:center;gap:6px;color:var(--kt)}
+.pkq{display:flex;gap:6px}.pkq button{min-height:44px;padding:0 10px;font-size:14px}
+@media(max-width:700px){.pk{grid-template-columns:1fr auto}.pk select{grid-column:1/-1;grid-row:2}.pkq{grid-column:1/-1}}
+#pkAdd{margin-top:8px}
+.gwhich{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.lcb{display:inline-flex;align-items:center;gap:6px;min-height:40px}.lcb.on{border:2px solid var(--k);font-weight:700}
+.mrun summary{cursor:pointer;padding:6px 0;font-size:16px}.mrun summary b{font:700 20px "Barlow Condensed",sans-serif}
+.mread .rd{display:inline-block;margin-inline-start:12px}
 .mbase{stroke:var(--line);stroke-width:14;stroke-linejoin:round}
 .mlab circle{fill:var(--card);stroke:var(--ink);stroke-width:2}.mlab text{font:700 15px Barlow,sans-serif;text-anchor:middle;fill:var(--ink)}
-.shift circle{stroke:#fff;stroke-width:2}.shift.up circle{fill:var(--green)}.shift.dn circle{fill:var(--red)}
+.shift circle{stroke:#fff;stroke-width:2}
 .shift text{font:700 14px Barlow,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:4px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin-top:6px}.legend i{display:inline-block;width:22px;height:8px;border-radius:4px;margin-inline-end:6px;vertical-align:middle}
 .tscroll{overflow-x:auto}
@@ -204,48 +218,39 @@ td.txt{min-width:16em}
       <label id="mcDayBox" hidden>Deň<select id="mcDay"></select></label>
       <div id="mcRuns" class="mruns"></div>
     </section>
+    <section id="mcPick" hidden></section>
     <div class="mtabs" id="mcTabs" hidden>
-      <button data-t="prevody">Prevody</button><button data-t="brzdy">Brzdné body</button><button data-t="zakruty">Zákruty</button><button data-t="sektory">Sektory</button><button data-t="porovnanie">Porovnanie 2 kôl</button>
+      <button data-t="prevody">Prevody</button><button data-t="brzdy">Brzdné body</button><button data-t="zakruty">Zákruty</button><button data-t="sektory">Sektory</button><button data-t="grafy">Grafy</button>
     </div>
     <section class="mtab" id="t-prevody" hidden>
       <h2>Prevody – kde radí a pri akej rýchlosti</h2>
-      <label>Výjazd<select id="gRun"></select></label>
+      <div id="gWhich" class="gwhich"></div>
       <div class="mgrid"><div><svg id="gMap" class="mmap"></svg><div id="gLegend" class="legend"></div></div><div class="tscroll" id="gTable"></div></div>
-      <div id="gCmp"></div>
     </section>
     <section class="mtab" id="t-brzdy" hidden>
       <h2>Brzdné body</h2>
-      <p class="mute">Prvý riadok je najrýchlejšie kolo dňa: kde začal brzdiť (metre od štartu) a rýchlosť pred brzdením. Pri ostatných kolách vidno, či brzdil skôr alebo neskôr. <span class="no">Červené</span> = brzdil skôr a stratil čas, <span class="ok">zelené</span> = brzdil neskôr a bol rýchlejší.</p>
-      <div class="mgrid"><div><svg id="bMap" class="mmap"></svg></div><div id="bNotes"></div></div>
-      <div class="tscroll" id="bTable"></div>
+      <p class="mute">Pri zelenom kole je miesto, kde začal brzdiť (metre od štartu), a rýchlosť pred brzdením. Pri ostatných kolách vidno, či brzdil skôr alebo neskôr. Červené pozadie = brzdil skôr a stratil čas, zelené = brzdil neskôr a získal.</p>
+      <div class="mgrid"><div><svg id="bMap" class="mmap"></svg></div><div><div id="bNotes"></div><div class="tscroll" id="bTable"></div></div></div>
     </section>
     <section class="mtab" id="t-zakruty" hidden>
       <h2>Prejazd zákrutami</h2>
-      <p class="mute">Najnižšia rýchlosť v každej zákrute. <span class="ok">Zelené</span> = najrýchlejší prejazd dňa, <span class="no">červené</span> = najpomalší.</p>
-      <div class="mgrid"><div><svg id="zMap" class="mmap"></svg></div><div id="zNotes"></div></div>
-      <div class="tscroll" id="zTable"></div>
+      <p class="mute">Najnižšia rýchlosť v zákrute, stupeň a rýchlosť na výjazde (asi 30 m za zákrutou). Zelené pozadie = najrýchlejší prejazd, červené = najpomalší.</p>
+      <div class="mgrid"><div><svg id="zMap" class="mmap"></svg></div><div><div id="zNotes"></div><div class="tscroll" id="zTable"></div></div></div>
     </section>
     <section class="mtab" id="t-sektory" hidden>
       <h2>Sektory</h2>
-      <p class="mute">Čas v každom sektore. <span class="ok">Zelené</span> = najrýchlejší sektor dňa, <span class="no">červené</span> = najpomalší.</p>
-      <div class="mgrid"><div><svg id="sMap" class="mmap"></svg></div><div id="sNotes"></div></div>
-      <div class="tscroll" id="sTable"></div>
+      <p class="mute">Čas v každom sektore a rozdiel oproti zelenému kolu. Zelené pozadie = najrýchlejšie kolo v tom sektore.</p>
+      <div class="mgrid"><div><svg id="sMap" class="mmap"></svg><div id="sNotes"></div></div><div class="tscroll" id="sTable"></div></div>
     </section>
-    <section class="mtab" id="t-porovnanie" hidden>
-      <h2>Porovnanie 2 kôl</h2>
-      <div class="mrow2">
-        <label><span><span class="tag ta">A</span> kolo</span><select id="mcA"></select></label>
-        <label><span><span class="tag tb">B</span> kolo</span><select id="mcB"></select></label>
-        <button id="mcSwap">Vymeniť A a B</button>
-      </div>
+    <section class="mtab" id="t-grafy" hidden>
+      <h2>Grafy</h2>
       <div id="mcHead"></div>
-      <div class="mgrid"><div><svg id="mcMap" class="mmap"></svg><p class="mute">Farba úseku = ktoré kolo tam bolo rýchlejšie (<span style="color:#c8102e">A</span> / <span style="color:#1f6feb">B</span>). Bodky v grafe rýchlosti = začiatok brzdenia.</p></div>
+      <div class="mgrid"><div><svg id="mcMap" class="mmap"></svg><p class="mute">Farba úseku = ktoré kolo tam bolo najrýchlejšie.</p></div>
       <div><p id="mcRead" class="mread"></p>
         <div class="cw"><svg id="mcDelta"></svg></div><div class="cw"><svg id="mcSpeed"></svg></div><div class="cw"><svg id="mcRpm"></svg></div><div class="cw"><svg id="mcGear"></svg></div>
         <div class="btns"><button id="mcEdit">Upraviť sektory</button><button id="mcAuto">Sektory automaticky</button></div>
         <p id="mcEditHint" class="mute" hidden>Klikni do grafu: na novom mieste pribudne hranica sektora, kliknutím na existujúcu hranicu ju zrušíš.</p>
       </div></div>
-      <div class="tscroll" id="mcTable"></div>
     </section>
   </div>
 </main>

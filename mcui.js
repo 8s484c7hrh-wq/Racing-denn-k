@@ -4,14 +4,15 @@
 const KEY = 'racing.mc', NP = MC.NP;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CA = '#c8102e', CB = '#1f6feb';
+const LC = ["#1f9d55", "#1f6feb", "#e07b00", "#e0b000"]; // farby kôl: zelené, modré, oranžové, žlté
+const LN = ["zelené", "modré", "oranžové", "žlté"], LL = ["zelenom", "modrom", "oranžovom", "žltom"];
 // rozety známych výjazdov (Michal: 14/34, asi na 85 %)
 const KNOWN = { '2026-08-09 09:30:15': ['14', '34'], '2026-08-09 13:36:06': ['14', '34'] };
 
 let st;
 try { st = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!st || !Array.isArray(st.runs)) st = { runs: [], a: null, b: null, sectors: null };
-if (!st.tab) st.tab = 'prevody';
+if (!['prevody', 'brzdy', 'zakruty', 'sektory', 'grafy'].includes(st.tab)) st.tab = 'prevody';
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(st)); return true; }
   catch (e) { note('Pamäť prehliadača je plná. Odstráň starší výjazd a skús znova.'); return false; }
@@ -60,7 +61,7 @@ async function addFiles(files) {
     added++;
   }
   st.runs.sort((a, b) => a.id < b.id ? -1 : 1);
-  if (added) { st.a = st.b = null; }
+  if (added) st.pick = null;
   save();
   note(msgs.join(' ') + (added ? ` Nahraté: ${added} ${plural(added, 'výjazd', 'výjazdy', 'výjazdov')}.` : ''));
   render();
@@ -99,8 +100,53 @@ function stats(L, a, b) {
   return { t: tAt(L, b) - tAt(L, a), vmin, kmin, rmax, vmax, kb, gmin: L.g[kmin], dn: downs(L, a, b) };
 }
 
-// ---------- vykreslenie ----------
-let cmp = null, edit = false;
+
+// ---------- vybrané kolá na porovnanie (zelené = vzor, potom modré, oranžové, žlté) ----------
+let edit = false, cur = null;
+const kc = i => `k${i}`;
+const chip = i => `<span class="lc ${kc(i)}"><i></i>${LN[i]}</span>`;
+const lapTxt = o => `${esc(o.run.time)} · ${o.lap.n}. kolo · ${fT(o.lap.dur / 1000)}${o.run.date !== st.day ? ' · ' + esc(skDate(o.run.date)) : ''}${o.run.front && o.run.rear ? ' · rozety ' + esc(o.run.front) + '/' + esc(o.run.rear) : ''}`;
+const fastest = list => list.reduce((x, o) => !x || o.lap.dur < x.lap.dur ? o : x, null);
+
+function defaults(list) {
+  const day = list.filter(o => o.run.date === st.day), g = fastest(day);
+  if (!g) return [];
+  const out = [g.key];
+  for (const run of st.runs.filter(r => r.date === st.day && r !== g.run)) { const b = fastest(day.filter(o => o.run === run)); if (b && out.length < 4) out.push(b.key); }
+  if (out.length < 2) { const s = day.filter(o => o !== g).sort((a, b) => a.lap.dur - b.lap.dur)[0]; if (s) out.push(s.key); }
+  return out;
+}
+function picks() {
+  const list = allLaps(), by = Object.fromEntries(list.map(o => [o.key, o]));
+  let p = (st.pick || []).filter(k => by[k]);
+  p = p.filter((k, i) => p.indexOf(k) === i).slice(0, 4);
+  if (!p.length) p = defaults(list);
+  st.pick = p;
+  return { list, laps: p.map((k, i) => ({ ...by[k], i })) };
+}
+
+function renderPick(P) {
+  const { list, laps } = P;
+  const opts = k => list.map(o => `<option value="${esc(o.key)}"${o.key === k ? ' selected' : ''}>${esc(skDate(o.run.date))} · ${lapTxt({ ...o, run: { ...o.run, date: st.day } })}</option>`).join('');
+  $('mcPick').innerHTML = `<h2>Ktoré kolá porovnávame</h2>
+    <div class="picks">${laps.map(o => `<div class="pk ${kc(o.i)}"><b class="pkn"><i></i>${o.i ? LN[o.i][0].toUpperCase() + LN[o.i].slice(1) + ' kolo' : 'Zelené kolo (vzor)'}</b>
+      <select data-i="${o.i}" aria-label="${LN[o.i]} kolo">${opts(o.key)}</select>
+      ${o.i ? `<button class="pkdel" data-i="${o.i}" aria-label="Vyhodiť ${LN[o.i]} kolo">✕</button>` : `<span class="pkq"><button data-q="day">Najrýchlejšie dňa</button><button data-q="rec">Rekord</button></span>`}</div>`).join('')}</div>
+    ${laps.length < 4 && list.length > laps.length ? `<button id="pkAdd">+ Pridať ${LN[laps.length]} kolo</button>` : ''}
+    <p class="mute">Všetky čísla sú vo farbe svojho kola a porovnávajú sa so zeleným kolom.</p>`;
+}
+
+// ---------- dáta pre záložky ----------
+function data() {
+  const P = picks(); if (P.laps.length < 1) return null;
+  const ref = P.laps[0];
+  let bounds = (st.sectors && st.sectors.length ? st.sectors : MC.autoSectors(ref.lap).map(k => k / NP)).map(f => Math.round(f * NP));
+  bounds = [...new Set([0, ...bounds])].filter(k => k >= 0 && k < NP).sort((a, b) => a - b);
+  const segs = bounds.map((k, i) => [k, i + 1 < bounds.length ? bounds[i + 1] : NP]);
+  for (const o of P.laps) o.s = segs.map(([a, b]) => stats(o.lap, a, b));
+  const len = ref.lap.len, m = k => Math.round(k * len / NP);
+  return { ...P, ref, segs, len, m, shape: ref.run.shape };
+}
 
 function render() {
   const runs = st.runs;
@@ -113,8 +159,13 @@ function render() {
   renderRuns();
   for (const b of document.querySelectorAll('#mcTabs button')) b.classList.toggle('on', b.dataset.t === st.tab);
   for (const el of document.querySelectorAll('.mtab')) el.hidden = !runs.length || el.id !== 't-' + st.tab;
+  $('mcPick').hidden = !runs.length;
   if (!runs.length) return;
-  if (st.tab === 'porovnanie') renderCompare(); else renderDay();
+  cur = data();
+  if (!cur) { $('mcPick').innerHTML = '<p>Vyber aspoň jedno kolo.</p>'; return; }
+  renderPick(cur);
+  if ($('p-mychron').hidden) return;
+  ({ prevody: renderGears, brzdy: renderBrakes, zakruty: renderCorners, sektory: renderSectors, grafy: renderCharts })[st.tab](cur);
 }
 
 function renderRuns() {
@@ -124,139 +175,22 @@ function renderRuns() {
     const sel = run.laps.filter(l => l.sel), best = sel.length ? Math.min(...sel.map(l => l.dur)) : null;
     const avg = sel.length ? sel.reduce((s, l) => s + l.dur, 0) / sel.length : null;
     const ratio = run.front && run.rear ? (run.rear / run.front).toFixed(2).replace('.', ',') : '';
-    return `<div class="mrun" data-ri="${ri}">
-      <div class="mhead"><b>${esc(skDate(run.date))} · ${esc(run.time)}</b><span class="mute">${esc(run.champ || run.file)}</span></div>
+    return `<details class="mrun" data-ri="${ri}"${st.open === run.id ? ' open' : ''}>
+      <summary><b>${esc(run.time)}</b> · rozety ${run.front && run.rear ? esc(run.front) + '/' + esc(run.rear) : '<span class="no">nezadané</span>'} · najlepšie ${best ? fT(best / 1000) : '–'} · ${sel.length} ${plural(sel.length, 'kolo', 'kolá', 'kôl')} v rozbore</summary>
       <div class="mrow">
-        <label>Rozeta predná<input data-f="front" inputmode="numeric" value="${esc(run.front)}" placeholder="napr. 15"></label>
-        <label>Rozeta zadná<input data-f="rear" inputmode="numeric" value="${esc(run.rear)}" placeholder="napr. 35"></label>
+        <label>Rozeta predná<input data-f="front" inputmode="numeric" value="${esc(run.front)}" placeholder="napr. 14"></label>
+        <label>Rozeta zadná<input data-f="rear" inputmode="numeric" value="${esc(run.rear)}" placeholder="napr. 34"></label>
         <div class="mfig"><span>Prevod</span><b>${ratio || '–'}</b></div>
-        <div class="mfig"><span>Najlepšie</span><b>${best ? fT(best / 1000) : '–'}</b></div>
         <div class="mfig"><span>Priemer vybraných</span><b>${avg ? fT(avg / 1000) : '–'}</b></div>
       </div>
       <div class="mute">Kolá do rozboru (ťukni na kolo, aby si ho pridal alebo vyhodil):</div>
       <div class="chips">${run.laps.map((l, li) => `<button class="chip${l.sel ? ' on' : ''}${l.dur === best ? ' best' : ''}" data-li="${li}" aria-pressed="${l.sel}">${l.n}. <b>${fT(l.dur / 1000)}</b></button>`).join('')}</div>
-      <div class="btns"><button class="mdel" data-ri="${ri}">Odstrániť tento výjazd</button></div>
-    </div>`;
+      <div class="btns"><button class="mdel">Odstrániť tento výjazd</button></div>
+    </details>`;
   }).join('');
 }
 
-function pickDefaults(list) {
-  const has = k => list.some(o => o.key === k);
-  if (!has(st.a)) { const b = list.reduce((x, o) => !x || o.lap.dur < x.lap.dur ? o : x, null); st.a = b && b.key; }
-  if (!has(st.b) || st.b === st.a) {
-    const A = list.find(o => o.key === st.a);
-    const other = list.filter(o => o.key !== st.a && (!A || o.run !== A.run));
-    const pool = other.length ? other : list.filter(o => o.key !== st.a);
-    const b = pool.reduce((x, o) => !x || o.lap.dur < x.lap.dur ? o : x, null); st.b = b && b.key;
-  }
-}
-
-function renderCompare() {
-  const list = allLaps();
-  if (list.length < 2) { $('mcHead').innerHTML = '<p>Vyber aspoň 2 kolá.</p>'; cmp = null; return; }
-  pickDefaults(list);
-  const opts = k => list.map(o => `<option value="${esc(o.key)}"${o.key === k ? ' selected' : ''}>${esc(lapName(o))}</option>`).join('');
-  $('mcA').innerHTML = opts(st.a); $('mcB').innerHTML = opts(st.b);
-  const A = list.find(o => o.key === st.a), B = list.find(o => o.key === st.b);
-  const LA = A.lap, LB = B.lap;
-  let bounds = (st.sectors && st.sectors.length ? st.sectors : MC.autoSectors(LA).map(k => k / NP)).map(f => Math.round(f * NP));
-  bounds = [...new Set([0, ...bounds])].filter(k => k >= 0 && k < NP).sort((a, b) => a - b);
-  const segs = bounds.map((k, i) => [k, i + 1 < bounds.length ? bounds[i + 1] : NP]);
-  const len = LA.len;
-  const m = k => Math.round(k * len / NP);
-  const rows = segs.map(([a, b], i) => ({ i: i + 1, a, b, A: stats(LA, a, b), B: stats(LB, a, b) }));
-  cmp = { A, B, LA, LB, segs, rows, len, shape: A.run.shape };
-
-  // hlavný výsledok
-  const dt = (LB.dur - LA.dur) / 1000;
-  const top = rows.slice().sort((x, y) => Math.abs(y.B.t - y.A.t) - Math.abs(x.B.t - x.A.t)).slice(0, 3).filter(r => Math.abs(r.B.t - r.A.t) >= 0.03);
-  $('mcHead').innerHTML = `<div class="big">${dt === 0 ? 'Kolá A a B sú rovnako rýchle' : `<span class="tag ${dt > 0 ? 'ta' : 'tb'}">${dt > 0 ? 'A' : 'B'}</span> je rýchlejšie o <b>${fS(dt, 3)} s</b>`}</div>
-    ${top.length ? `<ul class="why">${top.map(r => `<li>${sentence(r, m)}</li>`).join('')}</ul>` : ''}`;
-
-  // tabuľka sektorov
-  $('mcTable').innerHTML = `<table><thead><tr><th>Sektor</th><th>Čas A</th><th>Čas B</th><th>Rozdiel</th><th>V zákrute A / B</th><th>Pred brzdením A / B</th><th>Max. otáčky A / B</th><th>Stupeň v zákrute A / B</th><th>Čo sa stalo</th></tr></thead><tbody>${rows.map(r => {
-    const d = r.B.t - r.A.t, w = Math.abs(d) < 0.01 ? '' : d > 0 ? 'ta' : 'tb';
-    return `<tr data-k="${r.A.kmin}"><td><b>${r.i}</b><br><span class="mute">${m(r.a)}–${m(r.b)} m</span></td>
-      <td>${fS(r.A.t, 2)}</td><td>${fS(r.B.t, 2)}</td>
-      <td>${w ? `<span class="tag ${w}">${w === 'ta' ? 'A' : 'B'}</span> ${fS(d, 2)}` : 'rovnako'}</td>
-      <td>${Math.round(r.A.vmin)} / ${Math.round(r.B.vmin)} km/h</td>
-      <td>${Math.round(r.A.vmax)} / ${Math.round(r.B.vmax)} km/h</td>
-      <td>${fN(r.A.rmax)} / ${fN(r.B.rmax)}</td>
-      <td>${r.A.gmin}. / ${r.B.gmin}.</td>
-      <td class="txt">${reasons(r, m).join('<br>') || '–'}</td></tr>`;
-  }).join('')}</tbody></table>`;
-
-  drawAll();
-}
-
-// vety: čo urobil rýchlejší inak
-function reasons(r, m) {
-  const d = r.B.t - r.A.t; if (Math.abs(d) < 0.02) return [];
-  const [W, S, wn, sn] = d > 0 ? [r.A, r.B, 'A', 'B'] : [r.B, r.A, 'B', 'A'];
-  const out = [];
-  const dv = W.vmin - S.vmin;
-  if (Math.abs(dv) >= 1) out.push(`${wn} v zákrute ${dv > 0 ? 'rýchlejšie' : 'pomalšie'} o ${Math.round(Math.abs(dv))} km/h`);
-  const db = m(W.kb) - m(S.kb);
-  if (Math.abs(db) >= 3) out.push(`${wn} začal brzdiť o ${Math.abs(db)} m ${db > 0 ? 'neskôr' : 'skôr'}`);
-  const dvx = W.vmax - S.vmax;
-  if (Math.abs(dvx) >= 1.5) out.push(`${wn} pred brzdením ${dvx > 0 ? 'rýchlejšie' : 'pomalšie'} o ${Math.round(Math.abs(dvx))} km/h`);
-  const dr = W.rmax - S.rmax;
-  if (Math.abs(dr) >= 150) out.push(`${wn} otáčky ${dr > 0 ? 'vyššie' : 'nižšie'} o ${fN(Math.round(Math.abs(dr) / 50) * 50)}`);
-  const steps = x => x.dn.reduce((s, q) => s + q.from - q.to, 0);
-  const sw = steps(W), ss = steps(S);
-  if (sw !== ss) out.push(`podradenie: ${wn} o ${sw} ${plural(sw, 'stupeň', 'stupne', 'stupňov')}, ${sn} o ${ss}`);
-  else if (sw && W.dn.length && S.dn.length) { const dd = m(W.dn[0].k) - m(S.dn[0].k); if (Math.abs(dd) >= 4) out.push(`${wn} podradil o ${Math.abs(dd)} m ${dd > 0 ? 'neskôr' : 'skôr'}`); }
-  if (W.gmin !== S.gmin) out.push(`v zákrute ${wn} na ${W.gmin}., ${sn} na ${S.gmin}. stupni`);
-  return out;
-}
-function sentence(r, m) {
-  const d = r.B.t - r.A.t, w = d > 0 ? 'A' : 'B', rs = reasons(r, m);
-  return `<b>Sektor ${r.i}</b>: <span class="tag ${w === 'A' ? 'ta' : 'tb'}">${w}</span> rýchlejšie o <b>${fS(d, 2)} s</b>${rs.length ? ' – ' + rs.join(', ') : ''}.`;
-}
-
-// ---------- grafy ----------
-function drawAll() {
-  if (!cmp || $('p-mychron').hidden || st.tab !== 'porovnanie') { if (st.tab !== 'porovnanie' && !$('p-mychron').hidden && st.runs.length) renderDay(); return; }
-  const { LA, LB, len } = cmp;
-  const delta = LA.t.map((t, k) => LB.t[k] - t);
-  chart('mcDelta', [{ a: delta, c: CB }], { h: 130, zero: true, fmt: v => (v > 0 ? '+' : v < 0 ? '−' : '') + fS(v, 1) + ' s', title: 'Rozdiel času B oproti A (hore = B stráca)' });
-  chart('mcSpeed', [{ a: LA.v, c: CA }, { a: LB.v, c: CB }], { h: 220, fmt: v => Math.round(v) + '', title: 'Rýchlosť (km/h)', brakes: true });
-  chart('mcRpm', [{ a: LA.r, c: CA }, { a: LB.r, c: CB }], { h: 200, fmt: v => fN(v), title: 'Otáčky' });
-  chart('mcGear', [{ a: LA.g, c: CA }, { a: LB.g, c: CB, off: -0.12 }], { h: 110, min: 1.5, max: 4.5, ticks: [2, 3, 4], fmt: v => v + '.', title: 'Prevodový stupeň (odhad z otáčok a rýchlosti)', step: true });
-  drawMap();
-  setCur(curK);
-}
-
-function chart(id, series, o) {
-  const svg = $(id), W = Math.max(300, svg.parentElement.clientWidth), H = o.h, L = 54, R = 10, T = 22, Bm = 18;
-  let mn = o.min ?? Infinity, mx = o.max ?? -Infinity;
-  if (o.min == null) for (const s of series) for (const v of s.a) { if (v < mn) mn = v; if (v > mx) mx = v; }
-  if (o.zero) { const q = Math.max(Math.abs(mn), Math.abs(mx), 0.1); mn = -q; mx = q; }
-  else if (o.min == null) { const p = (mx - mn) * 0.06 || 1; mn -= p; mx += p; }
-  const x = k => L + (W - L - R) * k / NP, y = v => T + (H - T - Bm) * (1 - (v - mn) / (mx - mn));
-  let g = `<text x="${L}" y="14" class="ct">${esc(o.title)}</text>`;
-  // sektory
-  cmp.segs.forEach(([a, b], i) => {
-    const d = cmp.rows[i].B.t - cmp.rows[i].A.t;
-    if (i % 2) g += `<rect x="${x(a)}" y="${T}" width="${x(b) - x(a)}" height="${H - T - Bm}" class="sband"/>`;
-    g += `<line x1="${x(a)}" x2="${x(a)}" y1="${T}" y2="${H - Bm}" class="sline"/><text x="${(x(a) + x(b)) / 2}" y="${H - 4}" class="sn" fill="${Math.abs(d) < 0.01 ? 'currentColor' : d > 0 ? CA : CB}">${i + 1}</text>`;
-  });
-  const ticks = o.ticks || [mn + (mx - mn) * 0.1, (mn + mx) / 2, mx - (mx - mn) * 0.1].map(v => o.zero ? v : Math.round(v / (mx > 1000 ? 500 : 5)) * (mx > 1000 ? 500 : 5));
-  if (o.zero) ticks.splice(1, 1, 0);
-  for (const v of ticks) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 6}" y="${y(v) + 4}" class="ax">${esc(o.fmt(v))}</text>`;
-  for (const s of series) {
-    let p = '';
-    for (let k = 0; k < NP; k++) { const v = s.a[k] + (s.off || 0); if (o.step && k) p += `${x(k).toFixed(1)},${y(s.a[k - 1] + (s.off || 0)).toFixed(1)} `; p += `${x(k).toFixed(1)},${y(v).toFixed(1)} `; }
-    g += `<polyline points="${p}" fill="none" stroke="${s.c}" stroke-width="2.2" stroke-linejoin="round"/>`;
-  }
-  if (o.brakes) cmp.rows.forEach(r => {
-    g += `<circle cx="${x(r.A.kb)}" cy="${y(cmp.LA.v[r.A.kb])}" r="5" fill="${CA}" stroke="#fff" stroke-width="1.5"/><circle cx="${x(r.B.kb)}" cy="${y(cmp.LB.v[r.B.kb])}" r="5" fill="${CB}" stroke="#fff" stroke-width="1.5"/>`;
-  });
-  g += `<line class="cur" x1="-9" x2="-9" y1="${T}" y2="${H - Bm}"/>`;
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
-  svg.innerHTML = g; svg.dataset.l = L; svg.dataset.r = R; svg.dataset.w = W;
-}
-
+// ---------- spoločné kúsky ----------
 function mapBase(svg, pts, maxH = 520) {
   const W = Math.max(260, svg.parentElement.clientWidth), H = Math.min(maxH, Math.round(W * 0.75));
   const c = Math.cos(pts[0][0] * Math.PI / 180);
@@ -270,37 +204,18 @@ function mapBase(svg, pts, maxH = 520) {
   const fin = g => { svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H); svg.innerHTML = g; };
   return { P, line, start, fin, W, H, base: `<polyline points="${pts.map((_, k) => P(k).join(',')).join(' ')} ${P(0).join(',')}" fill="none" class="mbase"/>` };
 }
-const badge = (x, y, t, cls = '') => `<g class="mlab ${cls}"><circle cx="${x}" cy="${y}" r="13"/><text x="${x}" y="${y + 5}">${t}</text></g>`;
-
-function drawMap() {
-  const svg = $('mcMap'), pts = cmp.shape; if (!pts || pts.length < 10) { svg.innerHTML = ''; return; }
-  const M = mapBase(svg, pts); cmp.P = M.P;
-  let g = M.base;
-  cmp.segs.forEach(([a, b], i) => {
-    const d = cmp.rows[i].B.t - cmp.rows[i].A.t, col = Math.abs(d) < 0.01 ? '#888' : d > 0 ? CA : CB;
-    g += M.line(a, b, col, 8);
-  });
-  cmp.rows.forEach(r => { const [px, py] = M.P(r.A.kmin); g += badge(px, py, r.i); });
-  g += M.start + `<circle id="mcDot" r="8" cx="-20" cy="-20" fill="#ffd400" stroke="#000" stroke-width="2"/>`;
-  M.fin(g);
+const badge = (x, y, t) => `<g class="mlab"><circle cx="${x}" cy="${y}" r="13"/><text x="${x}" y="${y + 5}">${t}</text></g>`;
+function cornerMap(svgId, D, marks, colorSeg) {
+  const M = mapBase($(svgId), D.shape, 460); let g = M.base;
+  D.segs.forEach(([a, b], i) => { g += M.line(a, b, colorSeg ? colorSeg(i) : (i % 2 ? '#9aa0a6' : 'var(--ink)'), colorSeg ? 8 : 5); });
+  g += M.start + (marks ? marks(M) : '');
+  D.ref.s.forEach((s, i) => { const [x, y] = M.P(s.kmin); g += badge(x, y, i + 1); });
+  M.fin(g); return M;
 }
-
-// ---------- rozbor celého dňa ----------
-const GC = { 1: '#8e44ad', 2: '#e07b00', 3: '#1f6feb', 4: '#1f9d55' };
-function dayData() {
-  const runs = st.runs.filter(r => r.date === st.day);
-  const laps = [];
-  runs.forEach(run => run.laps.forEach(l => { if (l.sel) laps.push({ run, lap: l, key: run.id + '#' + l.n, name: `${run.time} · ${l.n}. kolo` }); }));
-  if (!laps.length) return null;
-  const best = laps.reduce((x, o) => o.lap.dur < x.lap.dur ? o : x);
-  let bounds = (st.sectors && st.sectors.length ? st.sectors : MC.autoSectors(best.lap).map(k => k / NP)).map(f => Math.round(f * NP));
-  bounds = [...new Set([0, ...bounds])].filter(k => k >= 0 && k < NP).sort((a, b) => a - b);
-  const segs = bounds.map((k, i) => [k, i + 1 < bounds.length ? bounds[i + 1] : NP]);
-  for (const o of laps) o.s = segs.map(([a, b]) => stats(o.lap, a, b));
-  const len = best.lap.len, m = k => Math.round(k * len / NP);
-  return { runs, laps, best, segs, len, m, shape: best.run.shape };
-}
-function shifts(L) { // preradenia v kole: hore aj dole (dvojité podradenie spojené)
+const head = D => `<thead><tr><th>Zákruta</th>${D.laps.map(o => `<th class="${kc(o.i)}">${chip(o.i)}<br><span class="mute">${lapTxt(o)}</span></th>`).join('')}</tr></thead>`;
+const num = (i, t) => `<span class="${kc(i)} n">${t}</span>`;
+const when = (d, a, b) => d > 0 ? a : b;
+function shifts(L) { // preradenia v kole (dvojité podradenie spojené)
   const out = [];
   for (let k = 4; k < NP - 4; k++) if (L.g[k] !== L.g[k - 1]) {
     const up = L.g[k] > L.g[k - 1], last = out[out.length - 1];
@@ -309,138 +224,157 @@ function shifts(L) { // preradenia v kole: hore aj dole (dvojité podradenie spo
   }
   return out;
 }
-const runHead = run => `${esc(run.time)}${run.front && run.rear ? `<br><span class="mute">rozety ${esc(run.front)}/${esc(run.rear)}</span>` : '<br><span class="mute">rozety nezadané</span>'}`;
-const bestOf = (run) => run.laps.filter(l => l.sel).reduce((x, l) => !x || l.dur < x.dur ? l : x, null);
+const GC = { 1: '#8e44ad', 2: '#b3367f', 3: '#5b6b7c', 4: '#aab4bf' };
 
-function renderDay() {
-  const D = dayData(); const t = st.tab;
-  if (!D) { for (const id of ['gTable', 'bTable', 'zTable', 'sTable']) $(id).innerHTML = '<p class="mute">Vyber aspoň jedno kolo.</p>'; return; }
-  if (t === 'prevody') renderGears(D);
-  if (t === 'brzdy') renderBrakes(D);
-  if (t === 'zakruty') renderCorners(D);
-  if (t === 'sektory') renderSectors(D);
-}
-
+// ---------- Prevody ----------
 function renderGears(D) {
-  const runs = D.runs.filter(bestOf);
-  if (!runs.some(r => r.id === st.grun)) st.grun = D.best.run.id;
-  $('gRun').innerHTML = runs.map(r => `<option value="${esc(r.id)}"${r.id === st.grun ? ' selected' : ''}>${esc(r.time)}${r.front && r.rear ? ` · rozety ${esc(r.front)}/${esc(r.rear)}` : ''} · najlepšie kolo ${fT(bestOf(r).dur / 1000)}</option>`).join('');
-  const run = runs.find(r => r.id === st.grun), L = bestOf(run), ev = shifts(L);
-  const M = mapBase($('gMap'), run.shape);
+  if (!D.laps.some(o => o.key === st.gmap)) st.gmap = D.ref.key;
+  const o = D.laps.find(x => x.key === st.gmap), L = o.lap, ev = shifts(L);
+  $('gWhich').innerHTML = D.laps.length > 1 ? `Mapa pre: ${D.laps.map(x => `<button class="lcb ${kc(x.i)}${x === o ? ' on' : ''}" data-k="${esc(x.key)}"><i></i>${LN[x.i]}</button>`).join('')}` : '';
+  const M = mapBase($('gMap'), o.run.shape);
   let g = M.base;
-  for (let k = 0; k < NP; ) { let e = k; while (e < NP && L.g[e] === L.g[k]) e++; g += M.line(k, e, GC[L.g[k]] || '#888', 9); k = e; }
+  for (let k = 0; k < NP;) { let e = k; while (e < NP && L.g[e] === L.g[k]) e++; g += M.line(k, e, GC[L.g[k]] || '#888', 9); k = e; }
   g += M.start;
-  ev.forEach(e => { const [x, y] = M.P(e.k); g += `<g class="shift ${e.up ? 'up' : 'dn'}"><circle cx="${x}" cy="${y}" r="7"/><text x="${x + 11}" y="${y - 9}">${e.up ? '▲' : '▼'}${e.to}. · ${Math.round(e.v)}</text></g>`; });
+  ev.forEach(e => { const [x, y] = M.P(e.k); g += `<g class="shift"><circle cx="${x}" cy="${y}" r="7" fill="${LC[o.i]}"/><text x="${x + 11}" y="${y - 9}">${e.up ? '▲' : '▼'}${e.to}. · ${Math.round(e.v)}</text></g>`; });
   M.fin(g);
-  $('gLegend').innerHTML = [2, 3, 4].map(n => `<span><i style="background:${GC[n]}"></i>${n}. stupeň</span>`).join('') + '<span>▲ preradenie hore · ▼ podradenie, číslo = rýchlosť km/h</span>';
-  // tabuľka: miesta preradenia vo všetkých výjazdoch dňa (najlepšie kolo každého)
+  $('gLegend').innerHTML = [2, 3, 4].map(n => `<span><i style="background:${GC[n]}"></i>${n}. stupeň</span>`).join('') + `<span>Bodky = ${chip(o.i)} kolo: ▲ preradil hore, ▼ podradil, číslo = rýchlosť v km/h</span>`;
   const all = [];
-  runs.forEach((r, ri) => shifts(bestOf(r)).forEach(e => all.push({ ...e, ri })));
+  D.laps.forEach(x => shifts(x.lap).forEach(e => all.push({ ...e, i: x.i })));
   all.sort((a, b) => a.k - b.k);
   const groups = [];
-  for (const e of all) { const gr = groups.find(q => q.up === e.up && q.to === e.to && Math.abs(q.k - e.k) <= 25 && !q.ev[e.ri]); if (gr) gr.ev[e.ri] = e; else groups.push({ k: e.k, up: e.up, to: e.to, ev: { [e.ri]: e } }); }
+  for (const e of all) { const q = groups.find(q => q.up === e.up && q.to === e.to && Math.abs(q.k - e.k) <= 25 && !q.ev[e.i]); if (q) q.ev[e.i] = e; else groups.push({ k: e.k, up: e.up, to: e.to, ev: { [e.i]: e } }); }
   groups.sort((a, b) => a.k - b.k);
-  $('gTable').innerHTML = `<table><thead><tr><th>Miesto na trati</th>${runs.map(r => `<th${r.id === st.grun ? ' class="hl"' : ''}>${runHead(r)}</th>`).join('')}</tr></thead><tbody>${groups.map(q => `<tr><td><b>${q.up ? '▲ hore' : '▼ dole'} na ${q.to}.</b><br><span class="mute">${D.m(q.k)} m od štartu</span></td>${runs.map((r, ri) => { const e = q.ev[ri]; return `<td>${e ? `${e.up ? '' : e.from - e.to > 1 ? `<b>o ${e.from - e.to} stupne</b> (${e.from}.→${e.to}.)<br>` : ''}${Math.round(e.v)} km/h<br><span class="mute">${fN(e.r)} ot.</span>` : '<span class="mute">neradí</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table>
-  <p class="mute">Pri každom výjazde je jeho najlepšie kolo. Rozety zadaj hore pri výjazde, potom vidno, kde s iným prevodom radí inde alebo vôbec.</p>`;
-  renderRunCmp(D, runs);
-}
-
-// porovnanie výjazdov (prevodov): priemery vybraných kôl v každej zákrute
-function renderRunCmp(D, runs) {
-  const box = $('gCmp');
-  if (runs.length < 2) { box.innerHTML = '<p class="mute">Keď nahráš viac výjazdov z jedného dňa (napríklad s inými rozetami), tu uvidíš, v ktorej zákrute bol ktorý prevod lepší.</p>'; return; }
-  const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
-  const R = runs.map(run => {
-    const ls = D.laps.filter(o => o.run === run);
-    return { run, n: ls.length, c: D.segs.map((_, i) => {
-      const s = ls.map(o => o.s[i]);
-      return { t: avg(s.map(x => x.t)), tb: Math.min(...s.map(x => x.t)), kb: avg(s.map(x => x.kb)), vmin: avg(s.map(x => x.vmin)), vex: avg(ls.map(o => o.lap.v[Math.min(NP - 1, o.s[i].kmin + 15)])), g: s[0].gmin };
-    }) };
-  }).filter(x => x.n);
-  const nm = x => `${esc(x.run.time)}${x.run.front && x.run.rear ? ' (' + esc(x.run.front) + '/' + esc(x.run.rear) + ')' : ''}`;
   const notes = [];
-  const rows = D.segs.map((_, i) => {
-    const ts = R.map(x => x.c[i].t), bi = ts.indexOf(Math.min(...ts)), wi = ts.indexOf(Math.max(...ts));
-    const W = R[bi], c = W.c[i];
-    for (const x of R) if (x !== W) { const o = x.c[i], d = o.t - c.t; if (d < 0.04) continue;
-      const p = [];
-      const db = D.m(c.kb) - D.m(o.kb); if (Math.abs(db) >= 3) p.push(`brzdil o ${Math.abs(db)} m ${db > 0 ? 'neskôr' : 'skôr'}`);
-      const dv = c.vmin - o.vmin; if (Math.abs(dv) >= 1) p.push(`v zákrute o ${Math.round(Math.abs(dv))} km/h ${dv > 0 ? 'rýchlejšie' : 'pomalšie'}`);
-      const de = c.vex - o.vex; if (Math.abs(de) >= 1) p.push(`výjazd o ${Math.round(Math.abs(de))} km/h ${de > 0 ? 'rýchlejší' : 'pomalší'}`);
-      if (c.g !== o.g) p.push(`v zákrute na ${c.g}. namiesto ${o.g}. stupňa`);
-      notes.push({ d, txt: `<b>Zákruta ${i + 1}</b>: výjazd ${nm(W)} bol v priemere o ${fS(d)} s rýchlejší ako ${nm(x)}${p.length ? ' – ' + p.join(', ') : ''}.` }); }
-    return `<tr><td><b>Zákruta ${i + 1}</b></td>${R.map((x, j) => { const o = x.c[i]; return `<td class="${R.length > 1 && j === bi ? 'good' : R.length > 1 && j === wi ? 'bad' : ''}"><b>${fS(o.t)} s</b> <span class="mute">(najlepší ${fS(o.tb)})</span><br>brzdí pri ${D.m(o.kb)} m<br>zákruta ${Math.round(o.vmin)} km/h, ${o.g}. st.<br>výjazd ${Math.round(o.vex)} km/h</td>`; }).join('')}</tr>`;
-  });
-  notes.sort((a, b) => b.d - a.d);
-  box.innerHTML = `<h2>Porovnanie výjazdov a prevodov</h2>
-    <p class="mute">Priemer vybraných kôl každého výjazdu. <span class="ok">Zelené</span> = v tej zákrute najrýchlejší výjazd, <span class="no">červené</span> = najpomalší. Výjazd zo zákruty = rýchlosť asi 30 m za najpomalším miestom.</p>
-    ${notes.length ? `<ul class="why">${notes.slice(0, 8).map(n => `<li>${n.txt}</li>`).join('')}</ul>` : ''}
-    <div class="tscroll"><table><thead><tr><th>Zákruta</th>${R.map(x => `<th>${runHead(x.run)}<br><span class="mute">${x.n} ${plural(x.n, 'kolo', 'kolá', 'kôl')}</span></th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  for (const q of groups) { const r = q.ev[0];
+    for (const x of D.laps.slice(1)) { const e = q.ev[x.i];
+      if (!r && e) notes.push(`V ${LL[x.i]} kole ${num(x.i, `${e.up ? 'preradil hore' : 'podradil'} na ${e.to}.`)} pri ${D.m(q.k)} m, v zelenom tam neradil.`);
+      else if (r && !e) notes.push(`V ${LL[x.i]} kole ${num(x.i, 'neradil')} tam, kde v zelenom ${r.up ? 'preradil hore' : 'podradil'} na ${r.to}. (${D.m(r.k)} m).`);
+      else if (r && e) { const dm = D.m(e.k) - D.m(r.k), dv = e.v - r.v; if (Math.abs(dm) >= 8 || Math.abs(dv) >= 3) notes.push(`${r.up ? 'Hore' : 'Dole'} na ${r.to}.: v ${LL[x.i]} kole ${num(x.i, Math.abs(dm) >= 8 ? `o ${Math.abs(dm)} m ${when(dm, 'neskôr', 'skôr')}` : 'na rovnakom mieste')}${Math.abs(dv) >= 3 ? `, pri rýchlosti ${num(x.i, Math.round(e.v) + ' km/h')} (zelené ${num(0, Math.round(r.v))})` : ''}.`); }
+    } }
+  $('gTable').innerHTML = `${notes.length ? `<ul class="why">${notes.map(n => `<li>${n}</li>`).join('')}</ul>` : D.laps.length > 1 ? '<p>Vo všetkých kolách radí na rovnakých miestach.</p>' : ''}
+    <table>${head(D).replace('Zákruta', 'Kde radí')}<tbody>${groups.map(q => `<tr><td><b>${q.up ? '▲ hore' : '▼ dole'} na ${q.to}.</b><br><span class="mute">${D.m(q.k)} m od štartu</span></td>${D.laps.map(x => { const e = q.ev[x.i]; return `<td>${e ? num(x.i, `${!e.up && e.from - e.to > 1 ? `o ${e.from - e.to} stupne<br>` : ''}${Math.round(e.v)} km/h<br>${fN(e.r)} ot.`) : '<span class="mute">neradí</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
-function lapTable(D, cell, opts = {}) {
-  return `<table class="lt"><thead><tr><th>Kolo</th>${D.segs.map((_, i) => `<th>${opts.head ? opts.head(i) : (i + 1)}</th>`).join('')}${opts.extra ? `<th>${opts.extra[0]}</th>` : ''}</tr></thead><tbody>${D.laps.map(o => `<tr${o === D.best ? ' class="bestrow"' : ''}><td><b>${esc(o.name)}</b><br><span class="mute">${fT(o.lap.dur / 1000)}${o === D.best ? ' · najlepšie' : ''}</span></td>${D.segs.map((_, i) => cell(o, i)).join('')}${opts.extra ? opts.extra[1](o) : ''}</tr>`).join('')}${opts.foot || ''}</tbody></table>`;
-}
-function cornerMap(svgId, D, marks) {
-  const M = mapBase($(svgId), D.shape, 460); let g = M.base;
-  D.segs.forEach(([a, b], i) => { g += M.line(a, b, i % 2 ? '#9aa0a6' : 'var(--ink)', 5); });
-  g += M.start + (marks ? marks(M) : '');
-  D.best.s.forEach((s, i) => { const [x, y] = M.P(s.kmin); g += badge(x, y, i + 1); });
-  M.fin(g);
-}
-
+// ---------- Brzdné body ----------
 function renderBrakes(D) {
-  const ref = D.best;
-  cornerMap('bMap', D, M => ref.s.map(s => { const [x, y] = M.P(s.kb); return `<circle cx="${x}" cy="${y}" r="7" fill="${CA}" stroke="#fff" stroke-width="2"/>`; }).join(''));
-  const notes = [];
-  $('bTable').innerHTML = lapTable(D, (o, i) => {
+  const ref = D.ref, notes = [];
+  cornerMap('bMap', D, M => D.laps.slice().reverse().map(o => o.s.map(s => { const [x, y] = M.P(s.kb); return `<circle cx="${x}" cy="${y}" r="${o.i ? 6 : 8}" fill="${LC[o.i]}" stroke="#fff" stroke-width="2"/>`; }).join('')).join(''));
+  const rows = D.segs.map((_, i) => `<tr><td><b>${i + 1}</b></td>${D.laps.map(o => {
     const s = o.s[i], r = ref.s[i];
-    if (o === ref) return `<td><b>${D.m(r.kb)} m</b><br><span class="mute">${Math.round(r.vmax)} km/h</span></td>`;
+    if (!o.i) return `<td>${num(0, `${D.m(r.kb)} m<br>${Math.round(r.vmax)} km/h`)}</td>`;
     const dm = D.m(s.kb) - D.m(r.kb), dt = s.t - r.t;
     let cls = '';
-    if (dm <= -5 && dt >= 0.05) { cls = 'bad'; notes.push({ dt, txt: `<b>${esc(o.name)}, zákruta ${i + 1}</b>: brzdil o ${-dm} m skôr a stratil ${fS(dt)} s.` }); }
-    else if (dm >= 5 && dt <= -0.03) cls = 'good';
-    return `<td class="${cls}">${dm === 0 ? 'rovnako' : (dm < 0 ? `o ${-dm} m skôr` : `o ${dm} m neskôr`)}<br><span class="mute">${Math.round(s.vmax)} km/h</span></td>`;
-  }, { head: i => `Zákruta ${i + 1}` });
+    if (dm <= -4 && dt >= 0.03) { cls = 'bad'; notes.push({ dt, t: `Zákruta ${i + 1}: v ${LL[o.i]} kole brzdil ${num(o.i, `o ${-dm} m skôr`)} a stratil ${num(o.i, fS(dt) + ' s')}.` }); }
+    else if (dm >= 4 && dt <= -0.02) { cls = 'good'; notes.push({ dt: -dt, t: `Zákruta ${i + 1}: v ${LL[o.i]} kole brzdil ${num(o.i, `o ${dm} m neskôr`)} a získal ${num(o.i, fS(-dt) + ' s')}.` }); }
+    return `<td class="${cls}">${num(o.i, `${Math.abs(dm) < 2 ? 'rovnako' : `o ${Math.abs(dm)} m ${when(dm, 'neskôr', 'skôr')}`}<br>${Math.round(s.vmax)} km/h`)}</td>`;
+  }).join('')}</tr>`).join('');
   notes.sort((a, b) => b.dt - a.dt);
-  $('bNotes').innerHTML = notes.length ? `<ul class="why">${notes.slice(0, 6).map(n => `<li>${n.txt}</li>`).join('')}</ul>` : '<p>V žiadnej zákrute nebrzdil citeľne skôr ako v najlepšom kole.</p>';
+  $('bNotes').innerHTML = D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : notes.length ? `<ul class="why">${notes.slice(0, 8).map(n => `<li>${n.t}</li>`).join('')}</ul>` : '<p>Brzdné body sú vo všetkých kolách skoro rovnaké (rozdiel do 4 m).</p>';
+  $('bTable').innerHTML = `<table>${head(D)}<tbody>${rows}</tbody></table>`;
 }
 
+// ---------- Zákruty ----------
 function renderCorners(D) {
-  const n = D.segs.length, hi = [], lo = [];
-  for (let i = 0; i < n; i++) { let a = D.laps[0], b = D.laps[0]; for (const o of D.laps) { if (o.s[i].vmin > a.s[i].vmin) a = o; if (o.s[i].vmin < b.s[i].vmin) b = o; } hi.push(a); lo.push(b); }
+  const ref = D.ref, notes = [];
+  const exitV = (o, s) => o.lap.v[Math.min(NP - 1, s.kmin + 15)];
   cornerMap('zMap', D);
-  $('zTable').innerHTML = lapTable(D, (o, i) => {
-    const s = o.s[i], cls = D.laps.length > 1 && o === hi[i] ? 'good' : D.laps.length > 1 && o === lo[i] ? 'bad' : '';
-    return `<td class="${cls}"><b>${Math.round(s.vmin)} km/h</b><br><span class="mute">${s.gmin}. stupeň</span></td>`;
-  }, { head: i => `Zákruta ${i + 1}` });
-  $('zNotes').innerHTML = `<ul class="why">${D.segs.map((_, i) => {
-    const a = hi[i], b = lo[i], loss = b.s[i].t - a.s[i].t;
-    return `<li><b>Zákruta ${i + 1}</b>: najrýchlejšie <span class="ok">${Math.round(a.s[i].vmin)} km/h</span> (${esc(a.name)}), najpomalšie <span class="no">${Math.round(b.s[i].vmin)} km/h</span> (${esc(b.name)})${loss > 0.02 ? `, tam stratil ${fS(loss)} s` : ''}.</li>`;
-  }).join('')}</ul>`;
+  const rows = D.segs.map((_, i) => {
+    const vs = D.laps.map(o => o.s[i].vmin), hi = Math.max(...vs), lo = Math.min(...vs);
+    for (const o of D.laps.slice(1)) {
+      const s = o.s[i], r = ref.s[i], dv = s.vmin - r.vmin, de = exitV(o, s) - exitV(ref, r), dt = s.t - r.t;
+      if (Math.abs(dv) >= 1 || Math.abs(de) >= 2) notes.push({ dt: Math.abs(dt), t: `Zákruta ${i + 1}: v ${LL[o.i]} kole ${Math.abs(dv) >= 1 ? `v zákrute ${num(o.i, `o ${Math.round(Math.abs(dv))} km/h ${when(dv, 'rýchlejšie', 'pomalšie')}`)}` : 'v zákrute rovnako'}${Math.abs(de) >= 2 ? `, výjazd ${num(o.i, `o ${Math.round(Math.abs(de))} km/h ${when(de, 'rýchlejší', 'pomalší')}`)}` : ''}${s.gmin !== r.gmin ? `, na ${num(o.i, s.gmin + '.')} stupni (zelené na ${num(0, r.gmin + '.')})` : ''}${Math.abs(dt) >= 0.02 ? `, ${when(dt, 'stratil', 'získal')} ${num(o.i, fS(dt) + ' s')}` : ''}.` });
+    }
+    return `<tr><td><b>${i + 1}</b></td>${D.laps.map(o => { const s = o.s[i]; const cls = D.laps.length > 1 && hi - lo >= 1 ? (s.vmin === hi ? 'good' : s.vmin === lo ? 'bad' : '') : '';
+      return `<td class="${cls}">${num(o.i, `<b>${Math.round(s.vmin)} km/h</b><br>${s.gmin}. stupeň<br>výjazd ${Math.round(exitV(o, s))} km/h`)}</td>`; }).join('')}</tr>`;
+  }).join('');
+  notes.sort((a, b) => b.dt - a.dt);
+  $('zNotes').innerHTML = D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : notes.length ? `<ul class="why">${notes.slice(0, 8).map(n => `<li>${n.t}</li>`).join('')}</ul>` : '<p>Zákruty sú vo všetkých kolách skoro rovnako rýchle.</p>';
+  $('zTable').innerHTML = `<table>${head(D)}<tbody>${rows}</tbody></table>`;
 }
 
+// ---------- Sektory ----------
 function renderSectors(D) {
-  const n = D.segs.length, bestT = [], worstT = [];
-  for (let i = 0; i < n; i++) { bestT.push(Math.min(...D.laps.map(o => o.s[i].t))); worstT.push(Math.max(...D.laps.map(o => o.s[i].t))); }
-  const ideal = bestT.reduce((a, b) => a + b, 0);
-  const M = mapBase($('sMap'), D.shape, 460); let g = M.base;
-  D.segs.forEach(([a, b], i) => { g += M.line(a, b, i % 2 ? '#e07b00' : '#1f6feb', 8); });
-  g += M.start;
-  D.segs.forEach(([a, b], i) => { const [x, y] = M.P(Math.round((a + b) / 2)); g += badge(x, y, i + 1); });
-  M.fin(g);
-  $('sTable').innerHTML = lapTable(D, (o, i) => {
-    const t = o.s[i].t, cls = D.laps.length > 1 && t === bestT[i] ? 'good' : D.laps.length > 1 && t === worstT[i] ? 'bad' : '';
-    return `<td class="${cls}">${fS(t, 2)}${t > bestT[i] + 0.005 ? `<br><span class="mute">+${fS(t - bestT[i], 2)}</span>` : ''}</td>`;
-  }, { head: i => `Sektor ${i + 1}<br><span class="mute">${D.m(D.segs[i][0])}–${D.m(D.segs[i][1])} m</span>`, extra: ['Kolo', o => `<td><b>${fT(o.lap.dur / 1000)}</b></td>`],
-    foot: `<tr class="ideal"><td><b>Ideálne kolo</b><br><span class="mute">najlepšie sektory dňa spolu</span></td>${bestT.map(t => `<td><b>${fS(t, 2)}</b></td>`).join('')}<td><b>${fT(ideal)}</b></td></tr>` });
-  const gain = D.best.lap.dur / 1000 - ideal;
-  $('sNotes').innerHTML = `<p>Ideálne kolo z najlepších sektorov dňa je <b>${fT(ideal)}</b>. Najlepšie odjazdené kolo je ${fT(D.best.lap.dur / 1000)}, takže rezerva je <b>${fS(gain, 2)} s</b>.</p>`;
+  const ref = D.ref;
+  const fastestIn = i => D.laps.reduce((x, o) => o.s[i].t < x.s[i].t ? o : x);
+  cornerMap('sMap', D, null, i => LC[fastestIn(i).i]);
+  const rows = D.segs.map(([a, b], i) => { const w = fastestIn(i);
+    return `<tr><td><b>${i + 1}</b><br><span class="mute">${D.m(a)}–${D.m(b)} m</span></td>${D.laps.map(o => { const t = o.s[i].t, d = t - ref.s[i].t;
+      return `<td class="${D.laps.length > 1 && o === w ? 'good' : ''}">${num(o.i, `<b>${fS(t)}</b>${o.i ? `<br>${Math.abs(d) < 0.005 ? 'rovnako' : (d > 0 ? '+' : '−') + fS(d)}` : ''}`)}</td>`; }).join('')}</tr>`; }).join('');
+  const foot = `<tr class="ideal"><td><b>Celé kolo</b></td>${D.laps.map(o => { const d = (o.lap.dur - ref.lap.dur) / 1000; const dl = o.lap.len - ref.lap.len; return `<td>${num(o.i, `<b>${fT(o.lap.dur / 1000)}</b>${o.i ? `<br>${(d > 0 ? '+' : '−') + fS(d, 3)}` : ''}<br>stopa ${fN(o.lap.len)} m${o.i && dl ? ` (${dl > 0 ? '+' : '−'}${Math.abs(dl)} m)` : ''}`)}</td>`; }).join('')}</tr>`;
+  // ideálne kolo dňa zo všetkých vybraných kôl dňa
+  const day = D.list.filter(o => o.run.date === st.day);
+  const ideal = D.segs.reduce((sum, [a, b]) => sum + Math.min(...day.map(o => tAt(o.lap, b) - tAt(o.lap, a))), 0);
+  const bestDay = fastest(day);
+  $('sNotes').innerHTML = `<p>Farba úseku na mape = ktoré kolo tam bolo najrýchlejšie. „Stopa“ = koľko metrov prešiel za kolo podľa GPS (kratšia stopa = viac skracoval; GPS má presnosť asi ±2 m).</p>
+    <p>Ideálne kolo dňa (najlepšie sektory zo všetkých ${day.length} kôl v rozbore) je <b>${fT(ideal)}</b>. Najlepšie odjazdené kolo dňa je ${fT(bestDay.lap.dur / 1000)}, rezerva <b>${fS(bestDay.lap.dur / 1000 - ideal)} s</b>.</p>`;
+  $('sTable').innerHTML = `<table>${head(D).replace('Zákruta', 'Sektor')}<tbody>${rows}${foot}</tbody></table>`;
 }
 
+// ---------- Grafy ----------
+function reasons(D, o, i) {
+  const s = o.s[i], r = D.ref.s[i], out = [];
+  const dv = s.vmin - r.vmin; if (Math.abs(dv) >= 1) out.push(`v zákrute ${num(o.i, `o ${Math.round(Math.abs(dv))} km/h ${when(dv, 'rýchlejšie', 'pomalšie')}`)}`);
+  const db = D.m(s.kb) - D.m(r.kb); if (Math.abs(db) >= 3) out.push(`brzdil ${num(o.i, `o ${Math.abs(db)} m ${when(db, 'neskôr', 'skôr')}`)}`);
+  const dx = s.vmax - r.vmax; if (Math.abs(dx) >= 1.5) out.push(`pred brzdením ${num(o.i, `o ${Math.round(Math.abs(dx))} km/h ${when(dx, 'rýchlejšie', 'pomalšie')}`)}`);
+  const dr = s.rmax - r.rmax; if (Math.abs(dr) >= 150) out.push(`otáčky ${num(o.i, `${when(dr, 'vyššie', 'nižšie')} o ${fN(Math.round(Math.abs(dr) / 50) * 50)}`)}`);
+  const st2 = x => x.dn.reduce((a, q) => a + q.from - q.to, 0), so = st2(s), sr = st2(r);
+  if (so !== sr) out.push(`podradil ${num(o.i, `o ${so} ${plural(so, 'stupeň', 'stupne', 'stupňov')}`)} (zelené o ${num(0, sr)})`);
+  if (s.gmin !== r.gmin) out.push(`v zákrute na ${num(o.i, s.gmin + '.')} stupni (zelené ${num(0, r.gmin + '.')})`);
+  return out;
+}
+function renderCharts(D) {
+  const ref = D.ref, lines = [];
+  for (const o of D.laps.slice(1)) {
+    const dt = (o.lap.dur - ref.lap.dur) / 1000;
+    const top = D.segs.map((_, i) => ({ i, d: o.s[i].t - ref.s[i].t })).filter(x => Math.abs(x.d) >= 0.05).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 3);
+    lines.push(`<li>${chip(o.i)} kolo je ${num(o.i, `o ${fS(dt, 3)} s ${when(dt, 'pomalšie', 'rýchlejšie')}`)} ako zelené.${top.map(x => { const rs = reasons(D, o, x.i); return ` Sektor ${x.i + 1}: ${when(x.d, 'stratil', 'získal')} ${num(o.i, fS(x.d) + ' s')}${rs.length ? ' – ' + rs.join(', ') : ''}.`; }).join('')}</li>`);
+  }
+  $('mcHead').innerHTML = D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : `<ul class="why">${lines.join('')}</ul>`;
+  drawCharts();
+}
+function drawCharts() {
+  const D = cur; if (!D || st.tab !== 'grafy' || $('p-mychron').hidden) return;
+  const ref = D.ref.lap;
+  const S = f => D.laps.map(o => ({ a: f(o), c: LC[o.i] })).reverse();
+  chart('mcDelta', D.laps.length > 1 ? D.laps.slice(1).map(o => ({ a: o.lap.t.map((t, k) => t - ref.t[k]), c: LC[o.i] })).reverse() : [{ a: ref.t.map(() => 0), c: LC[0] }], { h: 140, zero: true, fmt: v => (v > 0 ? '+' : v < 0 ? '−' : '') + fS(v, 1) + ' s', title: 'Rozdiel času oproti zelenému kolu (hore = stráca, dole = získava)' });
+  chart('mcSpeed', S(o => o.lap.v), { h: 230, fmt: v => Math.round(v) + '', title: 'Rýchlosť (km/h) · bodky = začiatok brzdenia', brakes: true });
+  chart('mcRpm', S(o => o.lap.r), { h: 200, fmt: v => fN(v), title: 'Otáčky' });
+  chart('mcGear', D.laps.map(o => ({ a: o.lap.g, c: LC[o.i], off: -0.08 * o.i })).reverse(), { h: 120, min: 1.5, max: 4.5, ticks: [2, 3, 4], fmt: v => v + '.', title: 'Prevodový stupeň', step: true });
+  const M = mapBase($('mcMap'), D.shape); let g = M.base;
+  D.segs.forEach(([a, b], i) => { const w = D.laps.reduce((x, o) => o.s[i].t < x.s[i].t ? o : x); g += M.line(a, b, LC[w.i], 8); });
+  D.ref.s.forEach((s, i) => { const [x, y] = M.P(s.kmin); g += badge(x, y, i + 1); });
+  g += M.start + `<circle id="mcDot" r="8" cx="-20" cy="-20" fill="#fff" stroke="#000" stroke-width="3"/>`;
+  M.fin(g); D.P = M.P;
+  setCur(curK);
+}
+function chart(id, series, o) {
+  const D = cur, svg = $(id), W = Math.max(300, svg.parentElement.clientWidth), H = o.h, L = 54, R = 10, T = 22, Bm = 18;
+  let mn = o.min ?? Infinity, mx = o.max ?? -Infinity;
+  if (o.min == null) for (const s of series) for (const v of s.a) { if (v < mn) mn = v; if (v > mx) mx = v; }
+  if (o.zero) { const q = Math.max(Math.abs(mn), Math.abs(mx), 0.1); mn = -q; mx = q; }
+  else if (o.min == null) { const p = (mx - mn) * 0.06 || 1; mn -= p; mx += p; }
+  const x = k => L + (W - L - R) * k / NP, y = v => T + (H - T - Bm) * (1 - (v - mn) / (mx - mn));
+  let g = `<text x="${L}" y="14" class="ct">${esc(o.title)}</text>`;
+  D.segs.forEach(([a, b], i) => {
+    if (i % 2) g += `<rect x="${x(a)}" y="${T}" width="${x(b) - x(a)}" height="${H - T - Bm}" class="sband"/>`;
+    g += `<line x1="${x(a)}" x2="${x(a)}" y1="${T}" y2="${H - Bm}" class="sline"/><text x="${(x(a) + x(b)) / 2}" y="${H - 4}" class="sn">${i + 1}</text>`;
+  });
+  const ticks = o.ticks || [mn + (mx - mn) * 0.1, (mn + mx) / 2, mx - (mx - mn) * 0.1].map(v => o.zero ? v : Math.round(v / (mx > 1000 ? 500 : 5)) * (mx > 1000 ? 500 : 5));
+  if (o.zero) ticks.splice(1, 1, 0);
+  for (const v of ticks) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 6}" y="${y(v) + 4}" class="ax">${esc(o.fmt(v))}</text>`;
+  for (const s of series) {
+    let p = '';
+    for (let k = 0; k < NP; k++) { const v = s.a[k] + (s.off || 0); if (o.step && k) p += `${x(k).toFixed(1)},${y(s.a[k - 1] + (s.off || 0)).toFixed(1)} `; p += `${x(k).toFixed(1)},${y(v).toFixed(1)} `; }
+    g += `<polyline points="${p}" fill="none" stroke="${s.c}" stroke-width="2.4" stroke-linejoin="round"/>`;
+  }
+  if (o.brakes) for (const l of D.laps) for (const r of l.s) g += `<circle cx="${x(r.kb)}" cy="${y(l.lap.v[r.kb])}" r="5" fill="${LC[l.i]}" stroke="#fff" stroke-width="1.5"/>`;
+  g += `<line class="cur" x1="-9" x2="-9" y1="${T}" y2="${H - Bm}"/>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
+  svg.innerHTML = g; svg.dataset.l = L; svg.dataset.r = R; svg.dataset.w = W;
+}
 let curK = -1;
 function setCur(k) {
-  curK = k; if (!cmp) return;
+  curK = k; const D = cur; if (!D) return;
   for (const id of ['mcDelta', 'mcSpeed', 'mcRpm', 'mcGear']) {
     const svg = $(id), l = svg.querySelector('.cur'); if (!l) continue;
     const L = +svg.dataset.l, W = +svg.dataset.w, R = +svg.dataset.r, xx = k < 0 ? -9 : L + (W - L - R) * k / NP;
@@ -448,9 +382,9 @@ function setCur(k) {
   }
   const dot = $('mcDot'), out = $('mcRead');
   if (k < 0) { if (dot) dot.setAttribute('cx', -20); out.innerHTML = 'Prejdi myšou (alebo prstom) po grafe a uvidíš hodnoty na tom mieste trate.'; return; }
-  if (dot && cmp.P) { const [px, py] = cmp.P(k); dot.setAttribute('cx', px); dot.setAttribute('cy', py); }
-  const { LA, LB } = cmp, d = LB.t[k] - LA.t[k];
-  out.innerHTML = `<b>${Math.round(k * cmp.len / NP)} m</b> &nbsp; <span class="tag ta">A</span> ${Math.round(LA.v[k])} km/h · ${fN(LA.r[k])} ot. · ${LA.g[k]}. st. &nbsp; <span class="tag tb">B</span> ${Math.round(LB.v[k])} km/h · ${fN(LB.r[k])} ot. · ${LB.g[k]}. st. &nbsp; B ${d >= 0 ? 'stráca' : 'získava'} ${fS(d, 2)} s`;
+  if (dot && D.P) { const [px, py] = D.P(k); dot.setAttribute('cx', px); dot.setAttribute('cy', py); }
+  out.innerHTML = `<b>${D.m(k)} m</b>` + D.laps.map(o => { const L = o.lap, d = L.t[k] - D.ref.lap.t[k];
+    return `<span class="rd">${chip(o.i)} ${num(o.i, `${Math.round(L.v[k])} km/h · ${fN(L.r[k])} ot. · ${L.g[k]}. st.${o.i ? ` · ${d >= 0 ? '+' : '−'}${fS(d)} s` : ''}`)}</span>`; }).join('');
 }
 function kFromEvent(e, svg) {
   const r = svg.getBoundingClientRect(), L = +svg.dataset.l, W = +svg.dataset.w, R = +svg.dataset.r;
@@ -466,13 +400,14 @@ function init() {
   page.addEventListener('dragleave', e => { if (e.target === page) page.classList.remove('drop'); });
   page.addEventListener('drop', e => { e.preventDefault(); page.classList.remove('drop'); addFiles([...e.dataTransfer.files]); });
 
+  $('mcRuns').addEventListener('toggle', e => { const d = e.target.closest('.mrun'); if (d) { if (d.open) st.open = st.runs[+d.dataset.ri].id; else if (st.open === st.runs[+d.dataset.ri].id) st.open = null; save(); } }, true);
   $('mcRuns').addEventListener('click', e => {
     const box = e.target.closest('.mrun'); if (!box) return; const run = st.runs[+box.dataset.ri];
-    const chip = e.target.closest('.chip');
-    if (chip) { const l = run.laps[+chip.dataset.li]; l.sel = !l.sel; save(); render(); return; }
+    const c = e.target.closest('.chip');
+    if (c) { const l = run.laps[+c.dataset.li]; l.sel = !l.sel; save(); render(); return; }
     const del = e.target.closest('.mdel');
     if (del) {
-      if (del.dataset.sure) { st.runs.splice(+box.dataset.ri, 1); save(); render(); }
+      if (del.dataset.sure) { st.runs.splice(+box.dataset.ri, 1); st.pick = null; save(); render(); }
       else { del.dataset.sure = 1; del.textContent = 'Naozaj odstrániť? Ťukni ešte raz'; del.classList.add('main'); setTimeout(() => { if (del.isConnected) { delete del.dataset.sure; del.textContent = 'Odstrániť tento výjazd'; del.classList.remove('main'); } }, 4000); }
     }
   });
@@ -480,12 +415,24 @@ function init() {
     const inp = e.target.closest('input[data-f]'); if (!inp) return;
     const run = st.runs[+inp.closest('.mrun').dataset.ri]; run[inp.dataset.f] = inp.value.replace(/\D/g, '').slice(0, 3); save(); render();
   });
+  $('mcPick').addEventListener('change', e => {
+    const s = e.target.closest('select[data-i]'); if (!s) return;
+    const i = +s.dataset.i, j = st.pick.indexOf(s.value);
+    if (j >= 0 && j !== i) st.pick[j] = st.pick[i];
+    st.pick[i] = s.value; if (i === 0) st.sectors = null; save(); render();
+  });
+  $('mcPick').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const list = allLaps();
+    if (b.id === 'pkAdd') { const used = new Set(st.pick); const day = list.filter(o => !used.has(o.key)); const n = day.filter(o => o.run.date === st.day).sort((a, c) => a.lap.dur - c.lap.dur)[0] || day[0]; if (n) st.pick.push(n.key); }
+    else if (b.classList.contains('pkdel')) st.pick.splice(+b.dataset.i, 1);
+    else if (b.dataset.q) { const g = b.dataset.q === 'rec' ? fastest(list) : fastest(list.filter(o => o.run.date === st.day)); if (g) { st.pick = [g.key, ...st.pick.filter(k => k !== g.key)].slice(0, 4); st.sectors = null; } }
+    else return;
+    save(); render();
+  });
   $('mcTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.tab = b.dataset.t; save(); render(); } });
-  $('mcDay').addEventListener('change', e => { st.day = e.target.value; st.sectors = null; save(); render(); });
-  $('gRun').addEventListener('change', e => { st.grun = e.target.value; save(); render(); });
-  $('mcA').addEventListener('change', e => { st.a = e.target.value; if (st.b === st.a) st.b = null; save(); render(); });
-  $('mcB').addEventListener('change', e => { st.b = e.target.value; if (st.b === st.a) st.a = null; save(); render(); });
-  $('mcSwap').addEventListener('click', () => { [st.a, st.b] = [st.b, st.a]; save(); render(); });
+  $('mcDay').addEventListener('change', e => { st.day = e.target.value; st.sectors = null; st.pick = null; save(); render(); });
+  $('gWhich').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) { st.gmap = b.dataset.k; save(); render(); } });
   $('mcEdit').addEventListener('click', () => {
     edit = !edit; $('mcEdit').classList.toggle('main', edit);
     $('mcEdit').textContent = edit ? 'Hotovo so sektormi' : 'Upraviť sektory';
@@ -497,16 +444,15 @@ function init() {
     svg.addEventListener('pointermove', e => setCur(kFromEvent(e, svg)));
     svg.addEventListener('pointerleave', () => { if (!edit) setCur(-1); });
     svg.addEventListener('click', e => {
-      if (!edit || !cmp) return;
+      if (!edit || !cur) return;
       const k = kFromEvent(e, svg);
-      let b = cmp.segs.map(s => s[0]);
+      const b = cur.segs.map(s => s[0]);
       const near = b.findIndex(x => x && Math.abs(x - k) <= 8);
       if (near > 0) b.splice(near, 1); else if (k > 8 && k < NP - 8) b.push(k);
       st.sectors = b.sort((x, y) => x - y).map(x => x / NP); save(); render();
     });
   }
-  $('mcTable').addEventListener('click', e => { const tr = e.target.closest('tr[data-k]'); if (tr) setCur(+tr.dataset.k); });
-  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawAll, 150); });
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
   render();
 }
 
