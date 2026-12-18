@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Racing denník</title>
+<meta name="claude:search" content="Aplikácia na tréningy juniorského motocyklového pretekára. Podľa GPS rozpozná okruh, ukáže osobný rekord a cieľový čas, má veľké stopky na ručné meranie kôl a ukladá výjazdy s prevodom, tlakmi a pneumatikami. Pripomína pretekársku časomieru.">
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f1,#111214);--card:light-dark(#fff,#1c1d21);--ink:light-dark(#141414,#f1f1ee);--mute:light-dark(#62645f,#a3a59f);--line:light-dark(#dcdcd6,#33353a);--red:#c8102e;--green:#1f9d55;--orange:#e07b00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+header{background:var(--red);color:#fff;padding:14px 16px 18px}
+header .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+header h1{font-size:clamp(30px,8vw,46px)}
+#gps{font-size:14px;opacity:.9}
+main{max-width:720px;margin:0 auto;padding:16px;display:grid;gap:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+h2{font-size:24px;margin-bottom:8px}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fig span{display:block;font-size:13px;color:var(--mute)}
+.fig b{font:700 clamp(24px,7vw,34px)/1.1 "Barlow Condensed",sans-serif}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.main{background:var(--red);color:#fff;border-color:var(--red)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+#tap{width:100%;min-height:42vh;border-radius:18px;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;align-content:center;gap:4px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#tap .clock{font:700 clamp(64px,22vw,128px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+#tap .hint{font-size:16px;opacity:.75}
+#tap.run{background:#0f2f1e;color:#fff}
+.laps{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+.laps li{display:grid;grid-template-columns:3em 1fr auto;gap:8px;align-items:baseline;padding:6px 8px;border-radius:8px;background:light-dark(#f2f2ee,#25262b)}
+.laps .t{font:700 26px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.d{font:700 18px "Barlow Condensed",sans-serif}.d.plus{color:var(--red)}.d.minus{color:var(--green)}
+.best{outline:2px solid var(--green)}
+.sema{display:flex;align-items:center;gap:10px;font-weight:600}
+.sema i{width:26px;height:26px;border-radius:50%;display:inline-block}
+label{display:grid;gap:2px;font-size:14px;color:var(--mute)}
+input,select{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.form .wide{grid-column:1/-1}
+.ask{border:2px solid var(--red)}
+.hist{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.hist li{border-top:1px solid var(--line);padding-top:6px;font-size:15px}
+.mute{color:var(--mute);font-size:14px}
+svg.track{width:100%;height:170px}
+dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);width:min(92vw,520px)}
+dialog::backdrop{background:#0008}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="row"><h1 id="cname">Hľadám okruh…</h1><button id="switch" style="background:#fff2;color:#fff;border-color:#fff6">Okruh</button></div>
+  <div id="gps">Zisťujem polohu…</div>
+</header>
+<main>
+  <section id="ask" class="ask" hidden>
+    <h2>Sme na okruhu?</h2>
+    <p id="askText" class="mute">Tento okruh ešte nepoznám. Mám ho pridať?</p>
+    <div id="cands" class="btns"></div>
+    <div class="form" style="margin-top:10px">
+      <label class="wide">Názov okruhu<input id="newName" placeholder="napríklad Aspar"></label>
+    </div>
+    <div class="btns" style="margin-top:10px"><button class="main" id="addBtn">Pridať okruh</button><button id="noBtn">Nie sme na okruhu</button></div>
+  </section>
+
+  <section id="info">
+    <div class="figs">
+      <div class="fig"><span>Osobný rekord</span><b id="pb">–</b></div>
+      <div class="fig"><span>Cieľ</span><b id="goal">–</b></div>
+      <div class="fig"><span>Dnes najlepšie</span><b id="today">–</b></div>
+    </div>
+    <svg class="track" id="track" hidden></svg>
+    <p class="mute" id="trackNote"></p>
+  </section>
+
+  <button id="tap" aria-label="Stopky"><span class="clock num" id="clock">0:00,0</span><span class="hint" id="hint">Ťukni pri prejazde cieľom: štart</span></button>
+  <div class="btns"><button id="undo">Zrušiť posledné ťuknutie</button><button id="stop">Koniec výjazdu</button></div>
+
+  <section id="lapsBox" hidden>
+    <div class="sema"><i id="semaDot"></i><span id="semaText"></span></div>
+    <ol class="laps" id="laps"></ol>
+  </section>
+
+  <section id="save" hidden>
+    <h2>Uložiť výjazd</h2>
+    <div class="form">
+      <label>Výjazd<select id="f_type"><option>Tréning 1</option><option>Tréning 2</option><option>Tréning 3</option><option>Tréning 4</option><option>Kvalifikácia</option><option>Pretek</option></select></label>
+      <label>Pneumatiky<input id="f_tyre" placeholder="Pirelli nové"></label>
+      <label>Rozeta predná<input id="f_front" inputmode="numeric" placeholder="15"></label>
+      <label>Rozeta zadná<input id="f_rear" inputmode="numeric" placeholder="35"></label>
+      <label>Tlak predná (bar)<input id="f_pf" inputmode="decimal" placeholder="1,9"></label>
+      <label>Tlak zadná (bar)<input id="f_pr" inputmode="decimal" placeholder="2,0"></label>
+      <label>Teplota vzduchu (°C)<input id="f_air" inputmode="decimal"></label>
+      <label>Počasie<input id="f_wx" placeholder="sucho"></label>
+      <label class="wide">Poznámka<input id="f_note"></label>
+    </div>
+    <div class="btns" style="margin-top:10px"><button class="main" id="saveBtn">Uložiť</button><button id="discard">Zahodiť</button></div>
+  </section>
+
+  <section>
+    <h2>Výjazdy na tomto okruhu</h2>
+    <ul class="hist" id="hist"></ul>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <h2>Okruhy</h2>
+  <ul class="hist" id="clist"></ul>
+  <div class="form" style="margin-top:10px">
+    <label class="wide">Cieľový čas na tomto okruhu<input id="goalIn" placeholder="1:03,5"></label>
+  </div>
+  <div class="btns" style="margin-top:10px"><button class="main" id="goalSave">Uložiť cieľ</button><button id="dlgClose">Zavrieť</button></div>
+</dialog>
+
+<script>
+{
+const KEY = 'racing.v1';
+const PRESET = [{
+  id: 'skc', name: 'Slovakia Karting Center', lat: 48.0540, lon: 17.5702, radius: 1500,
+  length: 1172, pb: 64.326, pbNote: 'MyChron, 9. 8. 2026', goal: null, shape: [], sessions: []
+}];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let db;
+try { db = JSON.parse(localStorage.getItem(KEY)) } catch (e) {}
+if (!db || !db.circuits) db = { circuits: PRESET, current: null };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch (e) {} };
+
+let cur = null, here = null, cands = [];
+let run = { start: 0, last: 0, laps: [], on: false };
+
+const fmt = s => {
+  if (s == null || isNaN(s)) return '–';
+  const m = Math.floor(s / 60), r = s - m * 60;
+  return m + ':' + r.toFixed(s < 600 && run.on ? 1 : 3).padStart(run.on ? 4 : 6, '0').replace('.', ',');
+};
+const fmtLap = s => { const m = Math.floor(s / 60), r = (s - m * 60).toFixed(1); return m + ':' + r.padStart(4, '0').replace('.', ','); };
+const fmtPb = s => { if (s == null) return '–'; const m = Math.floor(s / 60), r = (s - m * 60).toFixed(3); return m + ':' + r.padStart(6, '0').replace('.', ','); };
+const parseTime = t => { const m = String(t).trim().replace(',', '.').match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/); return m ? (+(m[1] || 0)) * 60 + +m[2] : null; };
+const dist = (a, b, c, d) => { const R = 6371000, r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.hypot(x, y) * R; };
+
+function open(c) {
+  cur = c; db.current = c.id; save();
+  $('cname').textContent = c.name;
+  $('ask').hidden = true;
+  render();
+}
+
+function render() {
+  if (!cur) return;
+  $('pb').textContent = fmtPb(cur.pb);
+  $('goal').textContent = fmtPb(cur.goal);
+  const todayStr = new Date().toLocaleDateString('sk');
+  const todays = cur.sessions.filter(s => s.date === todayStr).flatMap(s => s.laps);
+  const all = todays.concat(run.laps);
+  $('today').textContent = all.length ? fmtLap(Math.min(...all)) : '–';
+  drawTrack();
+  $('hist').innerHTML = cur.sessions.length ? cur.sessions.slice().reverse().map(s =>
+    `<li><b>${esc(s.date)} · ${esc(s.type)}</b> · najlepšie ${fmtLap(Math.min(...s.laps))} · ${s.laps.length} kôl<br>
+     <span class="mute">${[s.front && s.rear ? 'prevod ' + esc(s.front) + '/' + esc(s.rear) : '', s.pf ? 'tlaky ' + esc(s.pf) + ' / ' + esc(s.pr) : '', esc(s.tyre), s.air ? esc(s.air) + ' °C' : '', esc(s.wx), esc(s.note)].filter(Boolean).join(' · ')}</span></li>`).join('')
+    : '<li class="mute">Zatiaľ žiadny uložený výjazd.' + (cur.pbNote ? ' Rekord je z ' + esc(cur.pbNote) + '.' : '') + '</li>';
+}
+
+function drawTrack() {
+  const svg = $('track'), pts = cur.shape || [];
+  if (pts.length < 3) { svg.hidden = true; $('trackNote').textContent = 'Tvar trate zatiaľ chýba. Doplní sa z mapy alebo z MyChronu.'; return; }
+  svg.hidden = false; $('trackNote').textContent = '';
+  const xs = pts.map(p => p[1] * Math.cos(p[0] * Math.PI / 180)), ys = pts.map(p => -p[0]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const w = svg.clientWidth || 300, h = 170, k = Math.min((w - 20) / (x1 - x0 || 1), (h - 20) / (y1 - y0 || 1));
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + (10 + (xs[i] - x0) * k).toFixed(1) + ' ' + (10 + (ys[i] - y0) * k).toFixed(1)).join('');
+  svg.innerHTML = `<path d="${d}" fill="none" stroke="var(--red)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>`;
+}
+
+// ---------- GPS ----------
+function locate() {
+  if (!navigator.geolocation) return noGps('Toto zariadenie nedáva polohu.');
+  try {
+    navigator.geolocation.getCurrentPosition(p => {
+      here = { lat: p.coords.latitude, lon: p.coords.longitude };
+      $('gps').textContent = 'Poloha ' + here.lat.toFixed(4) + ', ' + here.lon.toFixed(4) + ' (presnosť ' + Math.round(p.coords.accuracy) + ' m)';
+      const near = db.circuits.map(c => [c, dist(here.lat, here.lon, c.lat, c.lon)]).filter(([c, m]) => m <= c.radius).sort((a, b) => a[1] - b[1])[0];
+      if (near) open(near[0]); else askAdd();
+    }, e => noGps('Poloha nie je dostupná. Okruh vyber ručne tlačidlom Okruh.'), { enableHighAccuracy: true, timeout: 15000 });
+  } catch (e) { noGps('Poloha nie je dostupná.'); }
+}
+function noGps(msg) {
+  $('gps').textContent = msg;
+  open(db.circuits.find(c => c.id === db.current) || db.circuits[0]);
+}
+
+async function askAdd() {
+  $('ask').hidden = false;
+  $('cname').textContent = 'Neznáme miesto';
+  $('cands').innerHTML = '<span class="mute">Hľadám okruhy na mape…</span>';
+  try {
+    const q = `[out:json][timeout:20];(way["highway"="raceway"](around:3000,${here.lat},${here.lon});way["sport"="karting"](around:3000,${here.lat},${here.lon});way["sport"="motor"](around:3000,${here.lat},${here.lon}););out tags geom;`;
+    const r = await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q));
+    const j = await r.json();
+    const seen = {};
+    cands = j.elements.filter(e => e.tags && e.tags.name && !seen[e.tags.name] && (seen[e.tags.name] = 1)).slice(0, 5);
+    $('cands').innerHTML = cands.length ? cands.map((e, i) => `<button data-i="${i}">${esc(e.tags.name)}</button>`).join('') : '<span class="mute">Na mape som v okolí nenašiel pomenovaný okruh. Napíš názov.</span>';
+  } catch (e) {
+    $('cands').innerHTML = '<span class="mute">Mapa nie je dostupná (možno slabý signál). Napíš názov, tvar doplníme neskôr.</span>';
+  }
+}
+$('cands').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const el = cands[+b.dataset.i]; $('newName').value = el.tags.name; $('newName').dataset.i = b.dataset.i;
+});
+$('addBtn').addEventListener('click', () => {
+  const name = $('newName').value.trim(); if (!name || !here) return;
+  const el = cands[+$('newName').dataset.i];
+  const shape = el && el.tags.name === name && el.geometry ? el.geometry.map(g => [g.lat, g.lon]) : [];
+  const c = { id: 'c' + Date.now(), name, lat: here.lat, lon: here.lon, radius: 1500, pb: null, goal: null, shape, sessions: [] };
+  db.circuits.push(c); open(c);
+});
+$('noBtn').addEventListener('click', () => { $('ask').hidden = true; noGps('Nie sme na okruhu. Okruh vyber ručne.'); });
+
+// ---------- Stopky ----------
+let timer = null;
+function tick() { $('clock').textContent = fmtLap((performance.now() - run.last) / 1000); }
+$('tap').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const now = performance.now();
+  if (!run.on) { run = { start: now, last: now, laps: [], on: true }; $('tap').classList.add('run'); timer = setInterval(tick, 100); $('hint').textContent = 'Ťukni pri každom prejazde cieľom'; }
+  else { run.laps.push((now - run.last) / 1000); run.last = now; showLaps(); }
+  if (navigator.vibrate) navigator.vibrate(40);
+});
+$('undo').addEventListener('click', () => {
+  if (!run.on) return;
+  if (run.laps.length) { const l = run.laps.pop(); run.last -= l * 1000; showLaps(); }
+  else { stopRun(); run.laps = []; $('clock').textContent = '0:00,0'; }
+});
+function stopRun() { run.on = false; clearInterval(timer); $('tap').classList.remove('run'); $('hint').textContent = 'Ťukni pri prejazde cieľom: štart'; }
+$('stop').addEventListener('click', () => { if (!run.on && !run.laps.length) return; stopRun(); $('save').hidden = !run.laps.length; showLaps(); });
+
+function showLaps() {
+  const L = run.laps; $('lapsBox').hidden = !L.length; render();
+  if (!L.length) return;
+  const best = Math.min(...L), ref = cur && cur.goal ? cur.goal : cur && cur.pb;
+  $('laps').innerHTML = L.map((t, i) => {
+    const dd = ref ? t - ref : null;
+    return `<li class="${t === best ? 'best' : ''}"><span class="mute">${i + 1}.</span><span class="t">${fmtLap(t)}</span>${dd == null ? '<span></span>' : `<span class="d ${dd > 0 ? 'plus' : 'minus'}">${dd > 0 ? '+' : '−'}${Math.abs(dd).toFixed(1).replace('.', ',')}</span>`}</li>`;
+  }).reverse().join('');
+  const diffs = L.slice(1).map((t, i) => Math.abs(t - L[i]));
+  const avg = diffs.length ? diffs.reduce((a, b) => a + b, 0) / diffs.length : null;
+  const [col, txt] = avg == null ? ['var(--line)', 'Vyrovnanosť sa ukáže po 2 kolách'] : avg < 0.2 ? ['var(--green)', 'Vyrovnané kolá'] : avg <= 0.5 ? ['var(--orange)', 'Stredne vyrovnané'] : ['var(--red)', 'Kolá sa líšia'];
+  $('semaDot').style.background = col;
+  $('semaText').textContent = txt + (avg == null ? '' : ' (priemerný rozdiel ' + avg.toFixed(2).replace('.', ',') + ' s)');
+}
+
+$('saveBtn').addEventListener('click', () => {
+  if (!cur || !run.laps.length) return;
+  const f = id => $('f_' + id).value.trim();
+  const s = { date: new Date().toLocaleDateString('sk'), time: new Date().toLocaleTimeString('sk', { hour: '2-digit', minute: '2-digit' }), type: f('type'), laps: run.laps.map(t => Math.round(t * 10) / 10), tyre: f('tyre'), front: f('front'), rear: f('rear'), pf: f('pf'), pr: f('pr'), air: f('air'), wx: f('wx'), note: f('note') };
+  cur.sessions.push(s);
+  const b = Math.min(...s.laps); if (cur.pb == null || b < cur.pb) { cur.pb = b; cur.pbNote = 'stopky, ' + s.date; }
+  save(); run.laps = []; $('save').hidden = true; $('lapsBox').hidden = true; $('clock').textContent = '0:00,0'; $('f_note').value = ''; render();
+});
+$('discard').addEventListener('click', () => { run.laps = []; $('save').hidden = true; $('lapsBox').hidden = true; $('clock').textContent = '0:00,0'; render(); });
+
+// ---------- Výber okruhu ----------
+$('switch').addEventListener('click', () => {
+  $('clist').innerHTML = db.circuits.map(c => `<li><button data-id="${esc(c.id)}" style="width:100%;text-align:left">${esc(c.name)}${cur && c.id === cur.id ? ' ✓' : ''}</button></li>`).join('');
+  $('goalIn').value = cur && cur.goal ? fmtPb(cur.goal) : '';
+  $('dlg').showModal();
+});
+$('clist').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; open(db.circuits.find(c => c.id === b.dataset.id)); $('dlg').close(); });
+$('goalSave').addEventListener('click', () => { if (cur) { cur.goal = parseTime($('goalIn').value); save(); render(); } $('dlg').close(); });
+$('dlgClose').addEventListener('click', () => $('dlg').close());
+new ResizeObserver(() => cur && drawTrack()).observe(document.body);
+
+locate();
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai')) { try { navigator.serviceWorker.register('sw.js') } catch (e) {} }
+}
+</script>
+</body>
+</html>
