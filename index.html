@@ -517,7 +517,7 @@ function show(p) {
   if ((p === 'mychron' || p === 'vyjazdy') && window.MCUI) MCUI.show();
 }
 let navTouched = false; // po otvorení appky: Okruh, a keď GPS nájde známy okruh, rovno Stopky
-document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { navTouched = true; show(b.dataset.p); } });
+document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { navTouched = true; if (b.dataset.p !== 'vyjazdy' && !$('p-vyjazdy').hidden && window.MCUI && MCUI.closeDnk) MCUI.closeDnk(); show(b.dataset.p); } });
 
 function open(c) {
   cur = c; db.current = c.id; save();

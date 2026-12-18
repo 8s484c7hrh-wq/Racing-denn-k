@@ -903,6 +903,8 @@ async function sample() {
     st.runs = o.runs; st.vzorka = 1; save(); render();
   } catch (e) {}
 }
-window.MCUI = { show: () => { render(); sample(); } };
+// po odchode z Denníka cez menu sa rozbalené okruhy a dni zavrú (ostane len aktuálny okruh, dni zatvorené)
+function closeDnk() { const db = window.RD && RD.db, c = db && (db.circuits || []).find(x => x.id === db.current); st.openC = c ? c.name : null; st.openD = ''; st.editRun = null; save(); render(); }
+window.MCUI = { show: () => { render(); sample(); }, closeDnk };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
