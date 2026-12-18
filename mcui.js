@@ -125,22 +125,34 @@ function circuitOf(run) {
 
 // spojenie so stopnutým výjazdom (rovnaký deň, čas do 20 min): prevezme typ, rozety a gumy
 function linkStopky(run) {
-  let db; try { db = JSON.parse(localStorage.getItem('racing.v1')); } catch (e) {}
+  let db = window.RD && RD.db; if (!db) try { db = JSON.parse(localStorage.getItem('racing.v1')); } catch (e) {}
+  const c = db && (db.circuits || []).find(c => c.name === run.circuit); if (!c) return;
   const [y, mo, d] = run.date.split('-').map(Number), tm = run.time.split(':').map(Number), t0 = tm[0] * 60 + tm[1];
   let best = null, bd = 21;
-  for (const c of (db && db.circuits) || []) if (c.name === run.circuit) for (const s of c.sessions || []) {
+  for (const s of c.sessions || []) {
     if (s.src) continue;
     const m = String(s.date).match(/(\d+)\.\s*(\d+)\.\s*(\d{4})/), tt = String(s.time || '').match(/(\d+):(\d+)/);
     if (!m || !tt || +m[1] !== d || +m[2] !== mo || +m[3] !== y) continue;
     const diff = Math.abs(+tt[1] * 60 + +tt[2] - t0); if (diff < bd) { bd = diff; best = s; }
   }
-  if (!best) return;
-  run.link = best.time;
-  run.type = best.type === 'Kvalifikácia' ? 'Kvalifikácia' : /pretek/i.test(best.type || '') ? 'Preteky' : 'Tréning';
-  if (best.front) run.front = best.front; if (best.rear) run.rear = best.rear;
-  if (best.tyre === 'mokré' || best.tyre === 'suché') run.tyre = best.tyre;
-  if (best.brand) run.brand = best.brand;
+  const laps = run.laps.filter(l => l.sel).map(l => Math.round(l.dur) / 1000);
+  if (best) {
+    run.link = best.time;
+    run.type = best.type === 'Kvalifikácia' ? 'Kvalifikácia' : /pretek/i.test(best.type || '') ? 'Preteky' : 'Tréning';
+    if (best.front) run.front = best.front; if (best.rear) run.rear = best.rear;
+    if (best.tyre === 'mokré' || best.tyre === 'suché') run.tyre = best.tyre;
+    if (best.brand) run.brand = best.brand;
+    // v histórii platia presné časy z MyChronu
+    if (laps.length) { best.stopky = best.stopky || best.laps; best.laps = laps; best.mc = run.id; }
+  } else if (laps.length && !c.sessions.some(s => s.mc === run.id || (s.src && sortKey(s) === `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')} ${run.time}`))) {
+    c.sessions.push({ date: `${d}. ${mo}. ${y}`, time: run.time, type: run.type + ' (MyChron)', laps, front: run.front, rear: run.rear, tyre: run.tyre, mc: run.id, note: 'z MyChronu' });
+    c.sessions.sort((a, b) => sortKey(a) < sortKey(b) ? -1 : 1);
+  }
+  const bl = laps.length ? Math.min(...laps) : null;
+  if (bl && (c.pb == null || bl < c.pb)) { c.pb = bl; c.pbNote = 'MyChron, ' + `${d}. ${mo}. ${y}`; }
+  if (window.RD) RD.save(); else try { localStorage.setItem('racing.v1', JSON.stringify(db)); } catch (e) {}
 }
+function sortKey(s) { const m = String(s.date).match(/(\d+)\.\s*(\d+)\.\s*(\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')} ${s.time || ''}` : ''; }
 function defaults(list) { // len pri úplne prvom otvorení: najrýchlejšie kolo každého výjazdu posledného dňa
   const last = st.runs.length ? st.runs[st.runs.length - 1].date : null;
   return st.runs.filter(r => r.date === last).map(r => { const l = bestLap(r); return l && list.find(o => o.run === r && o.lap === l); }).filter(Boolean).sort((a, b) => a.lap.dur - b.lap.dur).slice(0, 4).map(o => o.key);

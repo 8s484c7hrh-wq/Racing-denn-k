@@ -317,6 +317,7 @@ const SKC_MC = [{"date":"9. 8. 2026","time":"09:30","type":"Tréning (MyChron)",
   for (const m of SKC_MC.slice().reverse()) if (!k.sessions.some(x => x.src === m.src)) k.sessions.unshift(m);
 } }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch (e) {} };
+window.RD = { get db() { return db; }, save: () => { save(); render(); } };
 
 let cur = null, here = null, cands = [];
 let run = { start: 0, last: 0, laps: [], at: [], wall: 0, on: false };
@@ -358,7 +359,7 @@ function render() {
   $('clist').innerHTML = db.circuits.map(c => `<li><button data-id="${esc(c.id)}" class="${c === cur ? 'on' : ''}">${esc(c.name)}${c === cur ? ' (teraz)' : ''}</button></li>`).join('');
   $('hist').innerHTML = cur.sessions.length ? cur.sessions.slice().reverse().map(s =>
     `<li><b>${esc(s.date)}${s.time ? ' o ' + esc(s.time) : ''} · ${esc(s.type)}</b> · najlepšie ${fmtLap(Math.min(...s.laps))} · ${s.laps.length} ${s.laps.length === 1 ? 'kolo' : s.laps.length < 5 ? 'kolá' : 'kôl'}<br>
-     <span class="mute">${[s.front && s.rear ? 'prevod ' + esc(s.front) + '/' + esc(s.rear) : '', s.pf ? 'tlaky ' + esc(s.pf) + ' / ' + esc(s.pr) : '', [s.brand, s.tyre, s.tcond].filter(Boolean).map(esc).join(' '), s.air ? esc(s.air) + ' °C' : '', esc(s.wx), esc(s.note)].filter(Boolean).join(' · ')}</span></li>`).join('')
+     <span class="mute">${[s.front && s.rear ? 'prevod ' + esc(s.front) + '/' + esc(s.rear) : '', s.pf ? 'tlaky ' + esc(s.pf) + ' / ' + esc(s.pr) : '', [s.brand, s.tyre, s.tcond].filter(Boolean).map(esc).join(' '), s.air ? esc(s.air) + ' °C' : '', esc(s.wx), esc(s.note), s.mc && !s.src && s.stopky ? 'časy z MyChronu' : ''].filter(Boolean).join(' · ')}</span></li>`).join('')
     : '<li class="mute">Zatiaľ žiadny uložený výjazd.</li>';
   const rv = cur.rivals || [];
   $('rivSec').hidden = !rv.length;
