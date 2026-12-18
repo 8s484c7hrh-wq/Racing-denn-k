@@ -228,6 +228,7 @@ table.gt td{color:var(--kt)}table.gt .gs{font:700 26px/1 "Barlow Condensed",sans
 .sheet{position:fixed;inset:auto 0 calc(64px + env(safe-area-inset-bottom)) 0;z-index:6;background:var(--card);border-top:3px solid var(--red);box-shadow:0 -6px 20px #0004;padding:14px 16px;display:grid;gap:10px;max-width:720px;margin:0 auto}
 .sheet .st{font:700 26px/1.1 "Barlow Condensed",sans-serif}.sheet .btns button{flex:1 1 40%}
 .drh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.drh>b{font:700 26px "Barlow Condensed",sans-serif}.drh .bt{margin-inline-start:auto;font:700 28px "Barlow Condensed",sans-serif;color:var(--green)}.drun.riv .drh .bt{color:#1f6feb}
+.cloudinfo{font-size:20px;font-weight:700;margin:4px 0}.cloudinfo.bad{color:#d32f2f}
 .src{font-size:13px;font-weight:700;border-radius:6px;padding:0 6px;background:light-dark(#e6e6e1,#2c2d32)}.src.mc{background:#141414;color:#fff}
 .dinfo{font-size:15px;color:var(--mute)}.dinfo b{color:var(--ink)}
 .dacts{display:flex;flex-wrap:wrap;gap:6px}.dacts button{min-height:40px;font-size:14px}
@@ -346,6 +347,13 @@ table.gt td{color:var(--kt)}table.gt .gs{font:700 26px/1 "Barlow Condensed",sans
         <div class="form"><label class="wide">Názov okruhu<input id="renIn"></label></div>
         <p class="mute">Ak napíšeš názov okruhu, ktorý už existuje, oba okruhy sa spoja do jedného aj s výjazdmi.</p>
         <div class="btns" style="margin-top:8px"><button id="renSave">Uložiť názov</button></div></details>
+    </section>
+    <section class="bk" id="cloud">
+      <h2>☁️ Dáta na internete</h2>
+      <p id="cloudWho" class="mute" style="margin:0"></p>
+      <p id="cloudInfo" class="cloudinfo"></p>
+      <div class="btns"><button class="main" id="cloudIn">Prihlásiť sa cez Google</button><button class="main" id="cloudNow" hidden>Synchronizovať teraz</button><button id="cloudOut" hidden>Odhlásiť</button></div>
+      <p class="mute" style="margin:0">Po prihlásení sa všetko ukladá na internet samo. Bez signálu sa ukladá v zariadení a odošle sa, keď bude signál.</p>
     </section>
     <section class="bk">
       <h2>Záloha dát</h2>
@@ -470,8 +478,8 @@ if (!db.cleaned1) {
   if (!db.bikes.includes(db.cls)) db.cls = '110';
   db.cleaned1 = 1;
 }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch (e) {} };
-window.RD = { get db() { return db; }, get cls() { return db.cls; }, save: () => { save(); render(); }, lapsList: (s, b) => lapsList(s, b), info: s => info(s), del: (k, i, c) => { const keep = cur; if (c) cur = c; delSession(k, i); cur = keep; save(); render(); }, show: p => show(p), fmtLap: t => fmtLap(t), fmtPb: t => fmtPb(t) };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch (e) {} try { dispatchEvent(new Event('rd-save')); } catch (e) {} };
+window.RD = { get db() { return db; }, get busy() { return run.on || run.laps.length > 0; }, replace: o => { for (const k of Object.keys(db)) delete db[k]; Object.assign(db, o); if (cur) cur = db.circuits.find(c => c.id === cur.id) || null; save(); render(); }, get cls() { return db.cls; }, save: () => { save(); render(); }, lapsList: (s, b) => lapsList(s, b), info: s => info(s), del: (k, i, c) => { const keep = cur; if (c) cur = c; delSession(k, i); cur = keep; save(); render(); }, show: p => show(p), fmtLap: t => fmtLap(t), fmtPb: t => fmtPb(t) };
 const PB = c => (c.pbs && c.pbs[db.cls]) || null, GOAL = c => c.goals ? c.goals[db.cls] ?? null : null;
 const mine = c => (c.sessions || []).filter(s => s.cls === db.cls);
 
@@ -897,5 +905,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.
 </script>
 <script src="mc.js"></script>
 <script src="mcui.js"></script>
+<script src="cloud.js"></script>
 </body>
 </html>

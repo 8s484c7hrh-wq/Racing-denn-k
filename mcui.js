@@ -21,7 +21,7 @@ function save() {
   if (!loaded) return false;
   clearTimeout(saveT); saveT = setTimeout(flush, 300); return true;
 }
-function flush() { return idb('readwrite', s => s.put(st, 'mc')).catch(() => note('Výjazdy sa nepodarilo uložiť – pamäť prehliadača je plná.')); }
+function flush() { try { dispatchEvent(new Event('rd-save')); } catch (e) {} return idb('readwrite', s => s.put(st, 'mc')).catch(() => note('Výjazdy sa nepodarilo uložiť – pamäť prehliadača je plná.')); }
 
 const fT = s => { const m = Math.floor(s / 60), r = (s - m * 60).toFixed(3); return m + ':' + r.padStart(6, '0').replace('.', ','); };
 const fS = (s, d = 2) => Math.abs(s).toFixed(d).replace('.', ',');
@@ -130,7 +130,7 @@ const ready = (async () => {
   st = ls && Array.isArray(ls.runs) ? ls : saved; fix(); loaded = true;
   if (ls) { try { await flush(); localStorage.removeItem(KEY); } catch (e) {} }
 })();
-window.MCDATA = { ready, get: () => st, put: async o => { await ready; st = o; fix(); await flush(); } };
+window.MCDATA = { ready, get: () => st, put: async (o, re) => { await ready; st = o; fix(); await flush(); if (re) render(); } };
 async function scanDir(pick) {
   await ready;
   let h = null;
