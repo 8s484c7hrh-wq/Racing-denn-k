@@ -5,6 +5,8 @@ const KEY = 'racing.mc', NP = MC.NP;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CA = '#c8102e', CB = '#1f6feb';
+// rozety známych výjazdov (Michal: 14/34, asi na 85 %)
+const KNOWN = { '2026-08-09 09:30:15': ['14', '34'], '2026-08-09 13:36:06': ['14', '34'] };
 
 let st;
 try { st = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
@@ -51,7 +53,10 @@ async function addFiles(files) {
     for (const l of laps) if (l.dur < bestDur && l.sel) { bestDur = l.dur; shape = l.lat.map((a, k) => [+a.toFixed(6), +l.lon[k].toFixed(6)]); }
     if (!shape) shape = laps[0].lat.map((a, k) => [+a.toFixed(6), +laps[0].lon[k].toFixed(6)]);
     for (const l of laps) { delete l.lat; delete l.lon; }
-    st.runs.push({ id, file: f.name, date, time, racer: x.meta.racer, vehicle: x.meta.vehicle, champ: x.meta.champ, front: '', rear: '', peaks, shape, laps });
+    // rozety: známe výjazdy majú zadané, inak ako posledný výjazd v ten deň
+    const known = KNOWN[id], prev = st.runs.filter(r => r.date === date && r.front).pop();
+    const front = known ? known[0] : prev ? prev.front : '', rear = known ? known[1] : prev ? prev.rear : '';
+    st.runs.push({ id, file: f.name, date, time, racer: x.meta.racer, vehicle: x.meta.vehicle, champ: x.meta.champ, front, rear, peaks, shape, laps });
     added++;
   }
   st.runs.sort((a, b) => a.id < b.id ? -1 : 1);
