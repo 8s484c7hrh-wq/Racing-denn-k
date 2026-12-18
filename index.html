@@ -20,6 +20,9 @@ h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line
 header{background:var(--red);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 12px}
 header h1{font-size:clamp(26px,7vw,38px)}
 #gps{font-size:13px;opacity:.9}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}header .hl0{min-width:0}
+.cls{display:flex;align-items:center;gap:6px;font:700 15px Barlow,sans-serif}.cls button{min-height:44px;min-width:64px;padding:0 12px;border:2px solid #fff;border-radius:10px;background:transparent;color:#fff;font:700 22px "Barlow Condensed",Barlow,sans-serif}.cls button.on{background:#fff;color:var(--red)}
+.clsb{display:inline-block;background:var(--ink);color:var(--bg);border-radius:6px;padding:0 7px;font-weight:700}
 main{max-width:720px;margin:0 auto;padding:14px 16px;display:grid;gap:14px}
 .page{display:grid;gap:14px}
 section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
@@ -183,8 +186,9 @@ body.rival .mo{display:none}
 </head>
 <body>
 <header>
-  <h1 id="cname">Racing denník</h1>
-  <div id="gps">Zisťujem polohu…</div>
+  <div class="hl0"><h1 id="cname">Racing denník</h1>
+  <div id="gps">Zisťujem polohu…</div></div>
+  <div class="cls" id="cls"></div>
 </header>
 <main>
 
@@ -214,13 +218,14 @@ body.rival .mo{display:none}
       </div>
       <div id="rec" class="voicebox" hidden>
         <p class="vq" id="recState">Počúvam… hovor</p>
-        <p class="mute" id="recHelp">Povedz len to, čo chceš zapísať, svojimi slovami, napríklad: „tréning, rozety 14 32, Pirelli suché nové, tlaky 1,9 a 2,0, sucho 18 stupňov, poznámka predok sa šmýkal“.</p>
+        <p class="mute" id="recHelp">Povedz len to, čo chceš zapísať, svojimi slovami, napríklad: „motorka 160, tréning, rozety 14 32, Pirelli suché nové, tlaky 1,9 a 2,0, sucho 18 stupňov, poznámka predok sa šmýkal“.</p>
         <textarea id="recText" rows="3" placeholder="Tu sa objaví, čo povieš. Môžeš sem aj písať alebo diktovať cez mikrofón na klávesnici."></textarea>
         <div class="btns"><button id="recAgain" type="button">🎤 Nahrať znova</button><button id="recCancel" type="button">Zrušiť</button><button class="main" id="recSave" type="button">Uložiť</button></div>
       </div>
       <ul class="vals" id="vals"></ul>
       <details class="manual"><summary>Upraviť ručne</summary>
       <div class="form" id="saveForm">
+        <label>Motorka<input id="f_bike" list="bikes" placeholder="110"><datalist id="bikes"></datalist></label>
         <label>Výjazd<select id="f_type"><option>Tréning</option><option>Kvalifikácia</option><option>Preteky</option></select></label>
         <label class="mo">Gumy – značka<input id="f_brand" list="brands" placeholder="Pirelli"><datalist id="brands"><option>Pirelli</option><option>PMT</option></datalist></label>
         <label class="mo">Gumy<select id="f_tyre"><option>suché</option><option>mokré</option></select></label>
@@ -287,7 +292,7 @@ body.rival .mo{display:none}
   <!-- MYCHRON -->
   <div class="page" id="p-mychron" hidden>
     <section>
-      <h2>Dáta z MyChronu</h2>
+      <h2>Dáta z MyChronu · motorka <span id="mcCls" class="clsb"></span></h2>
       <p>Na počítači pretiahni sem súbory <b>.xrk</b> z MyChronu, alebo ťukni na tlačidlo. Nájdeš ich v priečinku <span class="mute">C:\AIM_SPORT\RaceStudio3\user\data\</span> podľa dátumu. Dáta ostanú len v tomto zariadení.</p>
       <label class="filebtn"><input type="file" id="mcFile" accept=".xrk" multiple>Nahrať súbory z MyChronu</label>
       <p id="mcNote" class="mcnote" hidden></p>
@@ -359,8 +364,20 @@ const SKC_MC = [{"date":"9. 8. 2026","time":"09:30","type":"Tréning (MyChron)",
   if (!k.shape || k.shape.length < 3) { k.shape = SKC_SHAPE; k.shapeNote = 'presný tvar z GPS MyChronu (9. 8. 2026)'; }
   for (const m of SKC_MC.slice().reverse()) if (!k.sessions.some(x => x.src === m.src)) k.sessions.unshift(m);
 } }
+// triedy motoriek: Matias jazdí Ohvale 110 aj 160, všetko sa drží oddelene
+if (!Array.isArray(db.bikes) || !db.bikes.length) db.bikes = ['110', '160'];
+if (!db.cls) db.cls = '110';
+if (!db.bikes.includes(db.cls)) db.bikes.push(db.cls);
+for (const c of db.circuits) {
+  for (const s of c.sessions || []) if (!s.cls) s.cls = '110';
+  for (const s of c.rivals || []) if (!s.cls) s.cls = '110';
+  if (!c.pbs) { c.pbs = {}; if (c.pb != null) c.pbs['110'] = { t: c.pb, note: c.pbNote || '' }; }
+  if (!c.goals) { c.goals = {}; if (c.goal != null) c.goals['110'] = c.goal; }
+}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch (e) {} };
-window.RD = { get db() { return db; }, save: () => { save(); render(); } };
+window.RD = { get db() { return db; }, get cls() { return db.cls; }, save: () => { save(); render(); } };
+const PB = c => (c.pbs && c.pbs[db.cls]) || null, GOAL = c => c.goals ? c.goals[db.cls] ?? null : null;
+const mine = c => (c.sessions || []).filter(s => s.cls === db.cls);
 
 let cur = null, here = null, cands = [];
 let run = { start: 0, last: 0, laps: [], at: [], wall: 0, on: false };
@@ -390,14 +407,17 @@ function open(c) {
 function render() {
   if (!cur) return;
   $('cname').textContent = cur.name;
-  $('sName').textContent = cur.name; $('vName').textContent = cur.name; $('oName').textContent = cur.name;
-  $('sPb').textContent = fmtPb(cur.pb);
-  $('pb').textContent = fmtPb(cur.pb);
-  $('goal').textContent = fmtPb(cur.goal);
-  $('pbNote').textContent = cur.pbNote ? 'Rekord: ' + cur.pbNote : '';
-  $('goalIn').value = cur.goal ? fmtPb(cur.goal) : '';
+  $('cls').innerHTML = '<span>Motorka</span>' + db.bikes.map(b => `<button data-c="${esc(b)}" class="${b === db.cls ? 'on' : ''}">${esc(b)}</button>`).join('');
+  $('bikes').innerHTML = db.bikes.map(b => `<option>${esc(b)}</option>`).join('');
+  const tag = ` <span class="clsb">${esc(db.cls)}</span>`, pb = PB(cur), goal = GOAL(cur), ses = mine(cur);
+  $('sName').textContent = cur.name; $('vName').innerHTML = esc(cur.name) + tag; $('oName').innerHTML = esc(cur.name) + tag;
+  $('sPb').innerHTML = (pb ? fmtPb(pb.t) : '–') + tag;
+  $('pb').textContent = fmtPb(pb && pb.t);
+  $('goal').textContent = fmtPb(goal);
+  $('pbNote').textContent = 'Motorka ' + db.cls + (pb && pb.note ? ' · rekord: ' + pb.note : ' · zatiaľ bez rekordu');
+  $('goalIn').value = goal ? fmtPb(goal) : '';
   const todayStr = new Date().toLocaleDateString('sk');
-  const all = cur.sessions.filter(s => s.date === todayStr).flatMap(s => s.laps).concat(run.laps);
+  const all = ses.filter(s => s.date === todayStr).flatMap(s => s.laps).concat(run.laps);
   $('today').textContent = all.length ? fmtLap(Math.min(...all)) : '–';
   $('clist').innerHTML = db.circuits.map(c => `<li><button data-id="${esc(c.id)}" class="${c === cur ? 'on' : ''}">${esc(c.name)}${c === cur ? ' (teraz)' : ''}</button></li>`).join('');
   // hodnotenie kôl vo výjazde: neplatné (o viac ako 3 s pomalšie než najrýchlejšie – výjazd, depo, zjazd) preškrtnuté,
@@ -416,11 +436,11 @@ function render() {
       <p class="mute">Celé zelené = najrýchlejšie kolo, celé červené = najpomalšie. Paličky: <b class="ok">▮▮▮</b> = veľmi blízko najrýchlejšiemu, <b class="no">▮▮▮</b> = blízko najpomalšiemu. Preškrtnuté = o viac ako 3 s pomalšie (výjazd, depo, zjazd), do hodnotenia sa nerátajú. Rozdiel najrýchlejšie – najpomalšie: ${span.toFixed(2).replace('.', ',')} s.</p>`;
   };
   const info = s => [['Typ', s.type], ['Rozety', s.front && s.rear ? s.front + '/' + s.rear : ''], ['Gumy', [s.brand, s.tyre, s.tcond].filter(Boolean).join(' ')], ['Tlaky', s.pf ? s.pf + ' / ' + s.pr : ''], ['Počasie', [s.wx, s.air ? s.air + ' °C' : ''].filter(Boolean).join(', ')], ['Poznámka', s.note], ['Časy', s.mc || s.src ? 'z MyChronu' : 'stopky']].filter(x => x[1]).map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
-  $('hist').innerHTML = cur.sessions.length ? cur.sessions.slice().reverse().map(s => { const b = Math.min(...s.laps);
+  $('hist').innerHTML = ses.length ? ses.slice().reverse().map(s => { const b = Math.min(...s.laps);
     return `<li><details><summary><span class="hd">${esc(s.date)}${s.time ? ' <small>' + esc(s.time) + '</small>' : ''}</span><span class="hb">${s.mc || s.src ? fmtPb(b) : fmtLap(b)}</span><span class="hm">${esc(String(s.type || '').replace(' (MyChron)', ''))} · ${s.laps.length} ${s.laps.length === 1 ? 'kolo' : s.laps.length < 5 ? 'kolá' : 'kôl'}${s.front && s.rear ? ' · ' + esc(s.front) + '/' + esc(s.rear) : ''}</span></summary>
       <div class="hx"><div class="hi">${info(s)}</div>${lapsList(s)}</div></details></li>`; }).join('')
-    : '<li class="mute">Zatiaľ žiadny uložený výjazd.</li>';
-  const rv = cur.rivals || [];
+    : `<li class="mute">Zatiaľ žiadny uložený výjazd na motorke ${db.cls}.</li>`;
+  const rv = (cur.rivals || []).filter(s => s.cls === db.cls);
   $('rivSec').hidden = !rv.length;
   $('rivHist').innerHTML = rv.slice().reverse().map(s => `<li><b>${s.num ? '#' + esc(s.num) + ' ' : ''}${esc(s.name || 'súper')}</b> · ${esc(s.date)}${s.time ? ' o ' + esc(s.time) : ''} · ${esc(s.type)} · najlepšie ${fmtLap(Math.min(...s.laps))} · ${s.laps.length} ${s.laps.length === 1 ? 'kolo' : s.laps.length < 5 ? 'kolá' : 'kôl'}${s.note ? '<br><span class="mute">' + esc(s.note) + '</span>' : ''}</li>`).join('');
   drawTrack();
@@ -458,7 +478,14 @@ $('clist').addEventListener('click', e => {
   if (run.on || run.laps.length) { $('addInfo').textContent = 'Najprv ukonči a ulož výjazd, potom zmeň okruh.'; return; }
   open(db.circuits.find(c => c.id === b.dataset.id));
 });
-$('goalSave').addEventListener('click', () => { if (cur) { cur.goal = parseTime($('goalIn').value); save(); render(); } });
+$('goalSave').addEventListener('click', () => { if (cur) { (cur.goals = cur.goals || {})[db.cls] = parseTime($('goalIn').value); save(); render(); } });
+// prepínač motorky 110 / 160
+$('cls').addEventListener('click', e => {
+  const b = e.target.closest('button[data-c]'); if (!b || b.dataset.c === db.cls) return;
+  if (run.on || run.laps.length) { $('hint').textContent = 'Počas výjazdu sa motorka nedá zmeniť. Najprv výjazd ulož alebo zahoď.'; show('stopky'); return; }
+  db.cls = b.dataset.c; save(); render();
+  if (!$('p-mychron').hidden && window.MCUI) MCUI.show();
+});
 
 $('findBtn').addEventListener('click', () => {
   $('cands').innerHTML = '<span class="mute">Zisťujem polohu…</span>';
@@ -489,7 +516,7 @@ $('addBtn').addEventListener('click', () => {
   const name = $('newName').value.trim(); if (!name || !here) return;
   const el = cands[+$('newName').dataset.i];
   const shape = el && el.tags.name === name && el.geometry ? el.geometry.map(g => [g.lat, g.lon]) : [];
-  const c = { id: 'c' + Date.now(), name, lat: here.lat, lon: here.lon, radius: 1500, pb: null, goal: null, shape, sessions: [] };
+  const c = { id: 'c' + Date.now(), name, lat: here.lat, lon: here.lon, radius: 1500, pb: null, goal: null, pbs: {}, goals: {}, shape, sessions: [] };
   db.circuits.push(c); open(c);
   $('addForm').hidden = true; $('cands').innerHTML = `<span class="mute">Okruh ${esc(name)} je pridaný a otvorený.</span>`; $('newName').value = '';
 });
@@ -551,8 +578,8 @@ function showLast() {
 function showLaps() {
   const L = run.laps; $('lapsBox').hidden = !L.length; render();
   if (!L.length) return;
-  const best = Math.min(...L), ref = cur && cur.goal ? cur.goal : cur && cur.pb;
-  $('startInfo').textContent = (run.wall ? 'Výjazd začal o ' + clk(run.wall) + ' · ' : '') + 'najlepšie ' + fmtLap(best) + (ref ? ' · rozdiel oproti ' + (cur.goal ? 'cieľu' : 'rekordu') : '');
+  const best = Math.min(...L), g = cur && GOAL(cur), p = cur && PB(cur), ref = g || (p && p.t);
+  $('startInfo').textContent = (run.wall ? 'Výjazd začal o ' + clk(run.wall) + ' · ' : '') + 'najlepšie ' + fmtLap(best) + (ref ? ' · rozdiel oproti ' + (g ? 'cieľu' : 'rekordu') + ' (' + db.cls + ')' : '');
   $('laps').innerHTML = L.map((t, i) => {
     const dd = ref ? t - ref : null;
     return `<li class="${t === best ? 'best' : ''}"><span class="n">${i + 1}. kolo<br>${run.at[i] ? clk(run.at[i]) : ''}</span><span class="t">${fmtLap(t)}${t === best && L.length > 1 ? '<i class="dot" title="najrýchlejšie kolo"></i>' : ''}</span>${dd == null ? '<span></span>' : `<span class="d ${dd > 0 ? 'plus' : 'minus'}">${dd > 0 ? '+' : '−'}${Math.abs(dd).toFixed(1).replace('.', ',')}</span>`}</li>`;
@@ -571,33 +598,37 @@ function resetRun() {
 $('saveBtn').addEventListener('click', () => {
   if (!cur || !run.laps.length) return;
   const f = id => $('f_' + id).value.trim();
-  const base = { date: new Date(run.wall).toLocaleDateString('sk'), time: new Date(run.wall).toLocaleTimeString('sk', { hour: '2-digit', minute: '2-digit' }), type: f('type'), laps: run.laps.map(t => Math.round(t * 10) / 10), note: f('note') };
+  const bike = f('bike').replace(/\s+/g, ' ').slice(0, 20) || db.cls;
+  if (!db.bikes.includes(bike)) db.bikes.push(bike);
+  db.cls = bike;
+  const base = { date: new Date(run.wall).toLocaleDateString('sk'), time: new Date(run.wall).toLocaleTimeString('sk', { hour: '2-digit', minute: '2-digit' }), type: f('type'), cls: bike, laps: run.laps.map(t => Math.round(t * 10) / 10), note: f('note') };
   if (who === 'r') {
     (cur.rivals = cur.rivals || []).push({ ...base, num: $('r_num').value.trim(), name: $('r_name').value.trim() });
   } else {
     const s = { ...base, brand: f('brand'), tyre: f('tyre'), tcond: f('tcond'), front: f('front'), rear: f('rear'), pf: f('pf'), pr: f('pr'), air: f('air'), wx: f('wx') };
     cur.sessions.push(s);
-    const b = Math.min(...s.laps); if (cur.pb == null || b < cur.pb) { cur.pb = b; cur.pbNote = 'stopky, ' + s.date; }
+    const b = Math.min(...s.laps), pb = PB(cur); if (!pb || b < pb.t) (cur.pbs = cur.pbs || {})[db.cls] = { t: b, note: 'stopky, ' + s.date };
   }
   save(); $('f_note').value = ''; $('rec').hidden = true; resetRun();
 });
 // ---------- Údaje o jazde hlasom: jedno ťuknutie, povie všetko naraz ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const NUMW = { nula: 0, jeden: 1, jedna: 1, jedno: 1, dva: 2, dve: 2, tri: 3, 'štyri': 4, 'päť': 5, 'šesť': 6, sedem: 7, osem: 8, 'deväť': 9, 'desať': 10, 'jedenásť': 11, 'dvanásť': 12, 'trinásť': 13, 'štrnásť': 14, 'pätnásť': 15, 'šestnásť': 16, 'sedemnásť': 17, 'osemnásť': 18, 'devätnásť': 19 };
-const TENS = { 'dvadsať': 20, 'tridsať': 30, 'štyridsať': 40, 'päťdesiat': 50, 'šesťdesiat': 60 };
+const TENS = { 'dvadsať': 20, 'tridsať': 30, 'štyridsať': 40, 'päťdesiat': 50, 'šesťdesiat': 60, 'sedemdesiat': 70, 'osemdesiat': 80, 'deväťdesiat': 90 };
 function norm(text) { // slová na čísla: „štrnásť tridsaťdva“ → „14 32“, „jedna celá deväť“ → „1,9“
   const tk = text.toLowerCase().replace(/[.!?;]/g, ' ').replace(/,(?!\d)/g, ' ').split(/\s+/).filter(Boolean), out = [];
-  const val = t => { if (/^\d+$/.test(t)) return +t; if (t in NUMW) return NUMW[t]; for (const [w, n] of Object.entries(TENS)) if (t.startsWith(w)) { const r = t.slice(w.length); if (!r) return n; if (r in NUMW && NUMW[r] < 10) return n + NUMW[r]; } return null; };
+  const val = t => { if (/^\d+$/.test(t)) return +t; if (t in NUMW) return NUMW[t]; if (/^sto./.test(t)) { const r = val(t.slice(3)); return r != null && r < 100 ? 100 + r : null; } if (/^dvesto./.test(t)) { const r = val(t.slice(6)); return r != null && r < 100 ? 200 + r : null; } if (t === 'sto') return 100; for (const [w, n] of Object.entries(TENS)) if (t.startsWith(w)) { const r = t.slice(w.length); if (!r) return n; if (r in NUMW && NUMW[r] < 10) return n + NUMW[r]; } return null; };
   for (let i = 0; i < tk.length; i++) {
     let v = val(tk[i]);
-    if (v != null && v >= 20 && v % 10 === 0 && tk[i + 1] && val(tk[i + 1]) != null && val(tk[i + 1]) < 10) { v += val(tk[i + 1]); i++; }
+    if (v != null && v % 100 === 0 && v >= 100 && tk[i + 1] && val(tk[i + 1]) != null && val(tk[i + 1]) < 100) { v += val(tk[i + 1]); i++; if (v % 10 === 0 && v % 100 && tk[i + 1] && val(tk[i + 1]) != null && val(tk[i + 1]) < 10) { v += val(tk[i + 1]); i++; } }
+    if (v != null && v >= 20 && v < 100 && v % 10 === 0 && tk[i + 1] && val(tk[i + 1]) != null && val(tk[i + 1]) < 10) { v += val(tk[i + 1]); i++; }
     if (v != null) { out.push(/^\d+$/.test(tk[i]) && v === +tk[i] ? tk[i] : String(v)); continue; }
     if (/^(celá|celé|celých|čiarka)$/.test(tk[i]) && /^\d+$/.test(out[out.length - 1] || '') && tk[i + 1] && (val(tk[i + 1]) != null || /^\d+$/.test(tk[i + 1]))) { const n = val(tk[i + 1]) ?? tk[i + 1]; out.push(out.pop() + ',' + n); i++; continue; }
     out.push(tk[i]);
   }
   return out.join(' ');
 }
-const FIELDS = ['type', 'front', 'rear', 'brand', 'tyre', 'tcond', 'pf', 'pr', 'air', 'wx', 'note'];
+const FIELDS = ['bike', 'type', 'front', 'rear', 'brand', 'tyre', 'tcond', 'pf', 'pr', 'air', 'wx', 'note'];
 function parseSpeech(raw) {
   const t = norm(raw), r = {};
   if (/kval/.test(t)) r.type = 'Kvalifikácia'; else if (/pretek|závod|zavod/.test(t)) r.type = 'Preteky'; else if (/tr[eé]ning/.test(t)) r.type = 'Tréning';
@@ -605,6 +636,11 @@ function parseSpeech(raw) {
   if (/(^|\s)mokr[éeý](\s|$)|gum\S*\s*mokr|dažďov/.test(t)) r.tyre = 'mokré'; else if (/(^|\s)such[éeý](\s|$)|gum\S*\s*such|slick/.test(t)) r.tyre = 'suché';
   if (/\bnov[éeýá]/.test(t)) r.tcond = 'nové'; else if (/použit|stare|staré|ojazden|jazden/.test(t)) r.tcond = 'použité';
   let body = t.replace(/pozn[aá]mk\S*.*$/, '');
+  { // motorka: 110, 160, 190 …, pitbike, motard
+    const kind = body.match(/pit\s?b[ai]\S*|motard\S*|supermoto\S*/), num = body.match(/(?:^|\s)(?:ohvale\s*|motork\S*\s*|na\s*)?([1-9]\d[05])(?=\s|$)/);
+    const k = kind ? (/pit/.test(kind[0]) ? 'pitbike' : 'motard') : '';
+    if (k || num) { r.bike = [k, num ? num[1] : ''].filter(Boolean).join(' '); if (kind) body = body.replace(kind[0], ' '); if (num) body = body.replace(num[0], ' '); }
+  }
   const fixP = x => { if (!x) return null; let v = parseFloat(x.replace(',', '.')); if (v >= 10 && v < 40) v /= 10; return v > 0.5 && v < 4 ? (Number.isInteger(v * 10) ? v.toFixed(1) : String(Math.round(v * 100) / 100)).replace('.', ',') : null; };
   const tl = body.match(/tlak\S*\D{0,25}?(\d,\d+|\d\d|\d)(?!\d)(?:\D{0,20}?(\d,\d+|\d\d|\d)(?!\d))?/);
   if (tl) { r.pf = fixP(tl[1]); r.pr = fixP(tl[2]) || r.pf; if (!r.pf) { delete r.pf; delete r.pr; } body = body.replace(tl[0], ' '); }
@@ -621,10 +657,11 @@ const fv = id => $('f_' + id).value.trim();
 let before = {}, changed = {};
 function showVals() {
   const row = (label, keys, txt) => `<li class="${keys.some(k => changed[k]) ? 'chg' : ''}"><span>${label}</span><b>${txt || '<span class="mute">–</span>'}</b>${keys.some(k => changed[k]) ? '<em>zmenené</em>' : ''}</li>`;
-  $('vals').innerHTML = who === 'r' ? row('Typ', ['type'], esc(fv('type'))) + row('Poznámka', ['note'], esc(fv('note')))
+  const bk = row('Motorka', ['bike'], esc(fv('bike')));
+  $('vals').innerHTML = bk + (who === 'r' ? row('Typ', ['type'], esc(fv('type'))) + row('Poznámka', ['note'], esc(fv('note')))
     : row('Typ', ['type'], esc(fv('type'))) + row('Rozety', ['front', 'rear'], fv('front') && fv('rear') ? esc(fv('front') + '/' + fv('rear')) : '')
     + row('Gumy', ['brand', 'tyre', 'tcond'], esc([fv('brand'), fv('tyre'), fv('tcond')].filter(Boolean).join(' '))) + row('Tlaky', ['pf', 'pr'], fv('pf') ? esc(fv('pf') + ' / ' + fv('pr')) : '')
-    + row('Počasie', ['air', 'wx'], esc([fv('wx'), fv('air') ? fv('air') + ' °C' : ''].filter(Boolean).join(' '))) + row('Poznámka', ['note'], esc(fv('note')));
+    + row('Počasie', ['air', 'wx'], esc([fv('wx'), fv('air') ? fv('air') + ' °C' : ''].filter(Boolean).join(' '))) + row('Poznámka', ['note'], esc(fv('note'))));
 }
 function applySpeech(text) {
   for (const k of FIELDS) { $('f_' + k).value = before[k]; }
@@ -635,7 +672,8 @@ function applySpeech(text) {
 }
 // predvyplnenie z posledného výjazdu Matiasa na tomto okruhu
 function prefill() {
-  const last = cur && cur.sessions.slice().reverse().find(s => !s.src);
+  const last = cur && mine(cur).slice().reverse().find(s => !s.src);
+  $('f_bike').value = db.cls;
   if (last && who === 'm') {
     for (const k of ['brand', 'front', 'rear', 'pf', 'pr', 'tcond']) if (last[k] != null) $('f_' + k).value = last[k];
     if (last.tyre === 'mokré' || last.tyre === 'suché') $('f_tyre').value = last.tyre;

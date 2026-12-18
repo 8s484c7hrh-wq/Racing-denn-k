@@ -23,6 +23,10 @@ const fS = (s, d = 2) => Math.abs(s).toFixed(d).replace('.', ',');
 const fN = x => Math.round(x).toLocaleString('sk');
 const plural = (n, a, b, c) => n === 1 ? a : n >= 2 && n <= 4 ? b : c;
 
+// motorka (110, 160, …): MyChron ukazuje len výjazdy zvolenej motorky
+const CLS = () => (window.RD && RD.cls) || '110';
+const clsRuns = () => st.runs.filter(r => r.cls === CLS());
+function bikeOf(name) { const m = String(name || '').match(/(?:^|[^\d])([1-9]\d[05])(?!\d)/), k = /pit\s?bike/i.test(name) ? 'pitbike' : /motard|supermoto/i.test(name) ? 'motard' : ''; return [k, m ? m[1] : ''].filter(Boolean).join(' ') || CLS(); }
 function note(t) { const el = $('mcNote'); el.textContent = t; el.hidden = !t; }
 
 // ---------- nahratie súborov ----------
@@ -58,8 +62,9 @@ async function addFiles(files) {
     const known = KNOWN[id], prev = st.runs.filter(r => r.date === date && r.front).pop();
     const front = known ? known[0] : prev ? prev.front : '', rear = known ? known[1] : prev ? prev.rear : '';
     const champ = x.meta.champ || '', type = /pretek|zavod|závod|race/i.test(champ) ? 'Preteky' : 'Tréning';
-    const run = { id, file: f.name, date, time, racer: x.meta.racer, vehicle: x.meta.vehicle, champ, front, rear, type, tyre: 'suché', peaks, shape, laps };
+    const run = { id, cls: bikeOf(f.name + ' ' + (x.meta.vehicle || '')), file: f.name, date, time, racer: x.meta.racer, vehicle: x.meta.vehicle, champ, front, rear, type, tyre: 'suché', peaks, shape, laps };
     run.circuit = circuitOf(run); linkStopky(run); st.runs.push(run);
+    { const db = window.RD && RD.db; if (db && !db.bikes.includes(run.cls)) db.bikes.push(run.cls); }
     st.openC = run.circuit; st.openD = run.circuit + '|' + date;
     added++;
   }
@@ -72,7 +77,7 @@ async function addFiles(files) {
 // ---------- pomocné ----------
 function allLaps() {
   const out = [];
-  st.runs.forEach((run, ri) => run.laps.forEach(l => out.push({ key: run.id + '#' + l.n, run, ri, lap: l })));
+  st.runs.forEach((run, ri) => run.cls === CLS() && run.laps.forEach(l => out.push({ key: run.id + '#' + l.n, run, ri, lap: l })));
   return out;
 }
 const runName = (run) => `${run.time}${run.front && run.rear ? ` (${run.front}/${run.rear})` : ''}`;
@@ -130,7 +135,7 @@ function linkStopky(run) {
   const [y, mo, d] = run.date.split('-').map(Number), tm = run.time.split(':').map(Number), t0 = tm[0] * 60 + tm[1];
   let best = null, bd = 21;
   for (const s of c.sessions || []) {
-    if (s.src) continue;
+    if (s.src || (s.cls || '110') !== run.cls) continue;
     const m = String(s.date).match(/(\d+)\.\s*(\d+)\.\s*(\d{4})/), tt = String(s.time || '').match(/(\d+):(\d+)/);
     if (!m || !tt || +m[1] !== d || +m[2] !== mo || +m[3] !== y) continue;
     const diff = Math.abs(+tt[1] * 60 + +tt[2] - t0); if (diff < bd) { bd = diff; best = s; }
@@ -144,21 +149,24 @@ function linkStopky(run) {
     if (best.brand) run.brand = best.brand;
     // v histórii platia presné časy z MyChronu
     if (laps.length) { best.stopky = best.stopky || best.laps; best.laps = laps; best.mc = run.id; }
-  } else if (laps.length && !c.sessions.some(s => s.mc === run.id || (s.src && sortKey(s) === `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')} ${run.time}`))) {
-    c.sessions.push({ date: `${d}. ${mo}. ${y}`, time: run.time, type: run.type + ' (MyChron)', laps, front: run.front, rear: run.rear, tyre: run.tyre, mc: run.id, note: 'z MyChronu' });
+  } else if (laps.length && !c.sessions.some(s => s.mc === run.id || (s.src && (s.cls || '110') === run.cls && sortKey(s) === `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')} ${run.time}`))) {
+    c.sessions.push({ date: `${d}. ${mo}. ${y}`, time: run.time, type: run.type + ' (MyChron)', cls: run.cls, laps, front: run.front, rear: run.rear, tyre: run.tyre, mc: run.id, note: 'z MyChronu' });
     c.sessions.sort((a, b) => sortKey(a) < sortKey(b) ? -1 : 1);
   }
   const bl = laps.length ? Math.min(...laps) : null;
-  if (bl && (c.pb == null || bl < c.pb)) { c.pb = bl; c.pbNote = 'MyChron, ' + `${d}. ${mo}. ${y}`; }
+  c.pbs = c.pbs || {}; const pb = c.pbs[run.cls];
+  if (bl && (!pb || bl < pb.t)) c.pbs[run.cls] = { t: bl, note: 'MyChron, ' + `${d}. ${mo}. ${y}` };
   if (window.RD) RD.save(); else try { localStorage.setItem('racing.v1', JSON.stringify(db)); } catch (e) {}
 }
 function sortKey(s) { const m = String(s.date).match(/(\d+)\.\s*(\d+)\.\s*(\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')} ${s.time || ''}` : ''; }
 function defaults(list) { // len pri úplne prvom otvorení: najrýchlejšie kolo každého výjazdu posledného dňa
-  const last = st.runs.length ? st.runs[st.runs.length - 1].date : null;
-  return st.runs.filter(r => r.date === last).map(r => { const l = bestLap(r); return l && list.find(o => o.run === r && o.lap === l); }).filter(Boolean).sort((a, b) => a.lap.dur - b.lap.dur).slice(0, 4).map(o => o.key);
+  const rs = clsRuns(), last = rs.length ? rs[rs.length - 1].date : null;
+  return rs.filter(r => r.date === last).map(r => { const l = bestLap(r); return l && list.find(o => o.run === r && o.lap === l); }).filter(Boolean).sort((a, b) => a.lap.dur - b.lap.dur).slice(0, 4).map(o => o.key);
 }
 function picks() {
   const list = allLaps(), by = Object.fromEntries(list.map(o => [o.key, o]));
+  // každá motorka má vlastný výber kôl a sektory
+  if (st.pickCls !== CLS()) { st.pickBy = st.pickBy || {}; if (st.pickCls) st.pickBy[st.pickCls] = { pick: st.pick, sectors: st.sectors }; const o = st.pickBy[CLS()] || {}; st.pick = o.pick; st.sectors = o.sectors || null; st.pickCls = CLS(); }
   if (!Array.isArray(st.pick)) st.pick = defaults(list);
   st.pick = st.pick.filter((k, i) => by[k] && st.pick.indexOf(k) === i).slice(0, 4);
   return { list, laps: st.pick.map((k, i) => ({ ...by[k], i })) };
@@ -186,8 +194,10 @@ function data() {
 }
 
 function render() {
-  const runs = st.runs;
-  for (const r of runs) { if (!r.circuit) r.circuit = circuitOf(r); if (!r.type) r.type = 'Tréning'; if (!r.tyre) r.tyre = 'suché'; }
+  for (const r of st.runs) if (!r.cls) r.cls = '110';
+  const runs = clsRuns();
+  $('mcCls').textContent = CLS(); $('mcEmpty').textContent = `Zatiaľ nie je nahratý žiadny výjazd na motorke ${CLS()}.`;
+  for (const r of st.runs) { if (!r.cls) r.cls = '110'; if (!r.circuit) r.circuit = circuitOf(r); if (!r.type) r.type = 'Tréning'; if (!r.tyre) r.tyre = 'suché'; }
   $('mcEmpty').hidden = runs.length > 0;
   renderRuns();
   $('mcPick').hidden = !runs.length;
@@ -205,8 +215,9 @@ function render() {
 function renderRuns() {
   const pick = st.pick || [];
   const byC = {};
-  st.runs.forEach((run, ri) => { (byC[run.circuit] = byC[run.circuit] || []).push([run, ri]); });
-  if (!st.openD && st.runs.length) { const r = st.runs[st.runs.length - 1]; st.openC = r.circuit; st.openD = r.circuit + '|' + r.date; }
+  st.runs.forEach((run, ri) => { if (run.cls === CLS()) (byC[run.circuit] = byC[run.circuit] || []).push([run, ri]); });
+  const rs = clsRuns();
+  if (!st.openD && rs.length) { const r = rs[rs.length - 1]; st.openC = r.circuit; st.openD = r.circuit + '|' + r.date; }
   $('mcRuns').innerHTML = Object.keys(byC).sort().map(c => {
     const rs = byC[c], rec = Math.min(...rs.map(([r]) => (bestLap(r) || { dur: 1e9 }).dur));
     const days = [...new Set(rs.map(([r]) => r.date))].sort().reverse();
@@ -220,6 +231,7 @@ function renderRuns() {
             return `<div class="lrun" data-ri="${ri}">
               <div class="lrh"><b>${esc(run.time)}</b><span class="pill ${run.type === 'Preteky' ? 'race' : ''}">${esc(run.type)}</span><span>rozety <b>${run.front && run.rear ? esc(run.front) + '/' + esc(run.rear) : '<span class="no">?</span>'}</b></span><span>gumy ${esc([run.brand, run.tyre].filter(Boolean).join(' '))}</span>${run.link ? `<span class="mute">spojené so stopkami ${esc(run.link)}</span>` : ''}<button class="ledit">${ed ? 'Hotovo' : 'Upraviť'}</button></div>
               ${ed ? `<div class="mrow">
+                <label>Motorka<input data-f="cls" list="bikes" value="${esc(run.cls)}"></label>
                 <label>Typ<select data-f="type"><option${run.type === 'Tréning' ? ' selected' : ''}>Tréning</option><option${run.type === 'Kvalifikácia' ? ' selected' : ''}>Kvalifikácia</option><option${run.type === 'Preteky' ? ' selected' : ''}>Preteky</option></select></label>
                 <label>Gumy – značka<input data-f="brand" list="brands" value="${esc(run.brand || '')}" placeholder="Pirelli"></label>
                 <label>Rozeta predná<input data-f="front" inputmode="numeric" value="${esc(run.front)}" placeholder="napr. 14"></label>
@@ -493,7 +505,9 @@ function init() {
   $('mcRuns').addEventListener('change', e => {
     const inp = e.target.closest('[data-f]'); if (!inp) return;
     const run = st.runs[+inp.closest('.lrun').dataset.ri], f = inp.dataset.f;
-    run[f] = f === 'front' || f === 'rear' ? inp.value.replace(/\D/g, '').slice(0, 3) : inp.value.trim().slice(0, 30); save(); render();
+    run[f] = f === 'front' || f === 'rear' ? inp.value.replace(/\D/g, '').slice(0, 3) : inp.value.trim().slice(0, 30);
+    if (f === 'cls') { if (!run.cls) run.cls = CLS(); st.pick = (st.pick || []).filter(k => !k.startsWith(run.id + '#')); const db = window.RD && RD.db; if (db) { if (!db.bikes.includes(run.cls)) db.bikes.push(run.cls); for (const c of db.circuits) for (const x of c.sessions || []) if (x.mc === run.id) x.cls = run.cls; RD.save(); } note(`Výjazd ${run.time} je teraz pri motorke ${run.cls}.`); }
+    save(); render();
   });
   $('mcPick').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
