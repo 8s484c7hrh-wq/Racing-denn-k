@@ -529,14 +529,14 @@ function renderGears(D) {
     let best = null; for (const d of [30, 44, 60]) for (const sg of [1, -1]) { const x = ax + nx * d * sg, y = ay + ny * d * sg, f = free(x, y); if (!best || f > best.f + 4) best = { x, y, f }; }
     used.push([best.x, best.y]); const anc = best.x > ax + 6 ? 'start' : best.x < ax - 6 ? 'end' : 'middle';
     return `<line x1="${ax}" y1="${ay}" x2="${best.x}" y2="${best.y}" stroke="${c}" stroke-width="1.5"/><text class="${cls}" x="${best.x}" y="${best.y + 6}" text-anchor="${anc}" style="fill:${c}">${txt}</text>`; };
-  if (diff) D.laps.slice(1).forEach(x => runs(x).forEach(([k, e]) => { const m = (k + e) >> 1; g += label(m, `${x.lap.g[m]}. (zel. ${L.g[m]}.)`, col(x), 'gdl'); }));
+  if (diff) D.laps.slice(1).forEach(x => runs(x).forEach(([k, e]) => { const m = (k + e) >> 1; g += label(m, `${x.lap.g[m]}. <tspan style="fill:${LC[0]}">(zel. ${L.g[m]}.)</tspan>`, col(x), 'gdl'); }));
   const refSh = shifts(L); // v porovnaní: iné kolo ukáže len preradenie, ktoré je inde alebo na iný stupeň ako v zelenom
   show.forEach((x, j) => shifts(x.lap).filter(e => !j || !refSh.some(r => r.up === e.up && r.to === e.to && Math.abs(r.k - e.k) <= 10)).forEach(e => { const [px, py] = M.P(e.k), c = diff ? col(x) : '#000';
     g += `<g class="shift">${label(e.k, `${e.up ? '▲' : '▼'}${e.to}.`, c, 'gsl')}<circle cx="${px}" cy="${py}" r="6" fill="#fff" stroke="${c}" stroke-width="3"/></g>`; }));
   o.s.forEach((x, i) => { const [bx, by] = M.P(D.apexK ? D.apexK[i] : x.kmin); g += badge(bx, by, i + 1); });
   M.fin(g);
   $('gLegend').innerHTML = [2, 3, 4].map(n => `<span><i style="background:${GC[n]}"></i>${n}. stupeň</span>`).join('') + (diff
-    ? `<span>Čiara = stupne v ${chip(0)} kole. Hrubý lem vo farbe kola = tam ide toto kolo na inom stupni (nápis: jeho stupeň, v zátvorke zelené). ▲▼ čierne = kde radí zelené kolo; farebné = iné kolo radí inde alebo na iný stupeň.</span>`
+    ? `<span>Čiara = stupne v ${chip(0)} kole. Hrubý lem vo farbe kola = tam ide toto kolo na inom stupni (nápis: jeho stupeň, zelenou v zátvorke stupeň zeleného kola). ▲▼ čierne = kde radí zelené kolo; farebné = iné kolo radí inde alebo na iný stupeň.</span>`
     : `<span>Čísla v krúžkoch = zákruty. ▲ preradil hore, ▼ podradil (${chip(o.i)} kolo)</span>`);
 
   // verdikt prevodu pre každé kolo
