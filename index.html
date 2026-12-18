@@ -35,6 +35,13 @@ button.main{background:var(--red);color:#fff;border-color:var(--red)}
 #tap .clock{font:700 clamp(64px,22vw,128px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 #tap .hint{font-size:16px;opacity:.75}
 #tap.run{background:#0f2f1e;color:#fff}
+#tap .last{display:grid;justify-items:center;line-height:1}
+#tap .last small{font-size:16px;opacity:.8}
+#tap .last b{font:700 clamp(56px,18vw,104px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+#tap .last em{font:700 clamp(28px,8vw,44px)/1 "Barlow Condensed",sans-serif;font-style:normal}
+#tap .last em.plus{color:#ff6b7d}#tap .last em.minus{color:#5ee08f}
+#tap.fresh{background:#123f28}
+#tap.fresh .clock{font-size:clamp(32px,10vw,56px);opacity:.7}
 .laps{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
 .laps li{display:grid;grid-template-columns:3em 1fr auto;gap:8px;align-items:baseline;padding:6px 8px;border-radius:8px;background:light-dark(#f2f2ee,#25262b)}
 .laps .t{font:700 26px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
@@ -83,7 +90,7 @@ dialog::backdrop{background:#0008}
     <p class="mute" id="trackNote"></p>
   </section>
 
-  <button id="tap" aria-label="Stopky"><span class="clock num" id="clock">0:00,0</span><span class="hint" id="hint">Ťukni pri prejazde cieľom: štart</span></button>
+  <button id="tap" aria-label="Stopky"><span class="last" id="last" hidden></span><span class="clock num" id="clock">0:00,0</span><span class="hint" id="hint">Ťukni pri prejazde cieľom: štart</span></button>
   <div class="btns"><button id="undo">Zrušiť posledné ťuknutie</button><button id="stop">Koniec výjazdu</button></div>
 
   <section id="lapsBox" hidden>
@@ -234,15 +241,24 @@ function tick() { $('clock').textContent = fmtLap((performance.now() - run.last)
 $('tap').addEventListener('pointerdown', e => {
   e.preventDefault();
   const now = performance.now();
-  if (!run.on) { run = { start: now, last: now, laps: [], on: true }; $('tap').classList.add('run'); timer = setInterval(tick, 100); $('hint').textContent = 'Ťukni pri každom prejazde cieľom'; }
-  else { run.laps.push((now - run.last) / 1000); run.last = now; showLaps(); }
+  if (!run.on) { run = { start: now, last: now, laps: [], on: true }; $('tap').classList.add('run'); timer = setInterval(tick, 100); showLast(); $('hint').textContent = 'Ťukni pri každom prejazde cieľom'; }
+  else { run.laps.push((now - run.last) / 1000); run.last = now; showLaps(); showLast(); }
   if (navigator.vibrate) navigator.vibrate(40);
 });
 $('undo').addEventListener('click', () => {
   if (!run.on) return;
-  if (run.laps.length) { const l = run.laps.pop(); run.last -= l * 1000; showLaps(); }
+  if (run.laps.length) { const l = run.laps.pop(); run.last -= l * 1000; showLaps(); showLast(); }
   else { stopRun(); run.laps = []; $('clock').textContent = '0:00,0'; }
 });
+let freshT = null;
+function showLast() {
+  const L = run.laps, el = $('last');
+  if (!L.length) { el.hidden = true; $('tap').classList.remove('fresh'); return; }
+  const t = L[L.length - 1], ref = cur && cur.goal ? cur.goal : cur && cur.pb, dd = ref ? t - ref : null;
+  el.innerHTML = `<small>${L.length}. kolo</small><b>${fmtLap(t)}</b>` + (dd == null ? '' : `<em class="${dd > 0 ? 'plus' : 'minus'}">${dd > 0 ? '+' : '−'}${Math.abs(dd).toFixed(1).replace('.', ',')}</em>`);
+  el.hidden = false; $('tap').classList.add('fresh');
+  clearTimeout(freshT); freshT = setTimeout(() => $('tap').classList.remove('fresh'), 6000);
+}
 function stopRun() { run.on = false; clearInterval(timer); $('tap').classList.remove('run'); $('hint').textContent = 'Ťukni pri prejazde cieľom: štart'; }
 $('stop').addEventListener('click', () => { if (!run.on && !run.laps.length) return; stopRun(); $('save').hidden = !run.laps.length; showLaps(); });
 
@@ -267,9 +283,9 @@ $('saveBtn').addEventListener('click', () => {
   const s = { date: new Date().toLocaleDateString('sk'), time: new Date().toLocaleTimeString('sk', { hour: '2-digit', minute: '2-digit' }), type: f('type'), laps: run.laps.map(t => Math.round(t * 10) / 10), tyre: f('tyre'), front: f('front'), rear: f('rear'), pf: f('pf'), pr: f('pr'), air: f('air'), wx: f('wx'), note: f('note') };
   cur.sessions.push(s);
   const b = Math.min(...s.laps); if (cur.pb == null || b < cur.pb) { cur.pb = b; cur.pbNote = 'stopky, ' + s.date; }
-  save(); run.laps = []; $('save').hidden = true; $('lapsBox').hidden = true; $('clock').textContent = '0:00,0'; $('f_note').value = ''; render();
+  save(); run.laps = []; $('save').hidden = true; $('lapsBox').hidden = true; $('clock').textContent = '0:00,0'; $('f_note').value = ''; render(); showLast();
 });
-$('discard').addEventListener('click', () => { run.laps = []; $('save').hidden = true; $('lapsBox').hidden = true; $('clock').textContent = '0:00,0'; render(); });
+$('discard').addEventListener('click', () => { run.laps = []; $('save').hidden = true; $('lapsBox').hidden = true; $('clock').textContent = '0:00,0'; render(); showLast(); });
 
 // ---------- Výber okruhu ----------
 $('switch').addEventListener('click', () => {
