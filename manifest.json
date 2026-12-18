@@ -1,10 +1,10 @@
 {
-  "name": "Racing denník",
-  "short_name": "Racing",
+  "name": "LapCoach",
+  "short_name": "LapCoach",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#c8102e",
-  "theme_color": "#c8102e",
+  "background_color": "#141518",
+  "theme_color": "#141518",
   "lang": "sk",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
