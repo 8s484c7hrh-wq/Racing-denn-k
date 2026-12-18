@@ -294,7 +294,7 @@ $('addBtn').addEventListener('click', () => {
 // ---------- Stopky ----------
 const FREEZE = 3000; // ms, ako dlho stojí stopnutý čas
 let timer = null, freshT = null, frozenUntil = 0;
-function tick() { if (performance.now() < frozenUntil) return; $('clock').textContent = fmtLap((performance.now() - run.last) / 1000); }
+function tick() { const run_t = fmtLap((performance.now() - run.last) / 1000); if (performance.now() < frozenUntil) { const r = $('runSmall'); if (r) r.textContent = 'beží ' + run_t; return; } $('clock').textContent = run_t; }
 $('tap').addEventListener('pointerdown', e => {
   e.preventDefault();
   const now = performance.now();
@@ -308,7 +308,7 @@ $('tap').addEventListener('pointerdown', e => {
 });
 $('undo').addEventListener('click', () => {
   if (!run.on) return;
-  if (run.laps.length) { run.at.pop(); const l = run.laps.pop(); run.last -= l * 1000; showLaps(); showLast(); }
+  if (run.laps.length) { run.at.pop(); const l = run.laps.pop(); run.last -= l * 1000; showLaps(); clearTimeout(freshT); frozenUntil = 0; $('last').hidden = true; $('tap').classList.remove('fresh'); tick(); }
   else { stopRun(); $('clock').textContent = '0:00,0'; }
 });
 function stopRun() { run.on = false; clearInterval(timer); frozenUntil = 0; $('tap').classList.remove('run', 'fresh'); $('last').hidden = true; $('hint').textContent = run.laps.length ? 'Výjazd skončil. Ulož ho nižšie.' : 'Ťukni pri prejazde cieľom: štart'; }
@@ -322,7 +322,7 @@ function showLast() {
   clearTimeout(freshT);
   if (!L.length) { el.hidden = true; frozenUntil = 0; $('tap').classList.remove('fresh'); if (run.on) tick(); return; }
   const t = L[L.length - 1], dd = L.length > 1 ? t - L[L.length - 2] : null;
-  el.innerHTML = `<small>${L.length}. kolo</small>` + (dd == null ? '' : `<em class="${dd > 0 ? 'plus' : 'minus'}">${dd > 0 ? '+' : '−'}${Math.abs(dd).toFixed(1).replace('.', ',')}</em>`);
+  el.innerHTML = `<small>${L.length}. kolo</small>` + (dd == null ? '' : `<em class="${dd > 0 ? 'plus' : 'minus'}">${dd > 0 ? '+' : '−'}${Math.abs(dd).toFixed(1).replace('.', ',')}</em>`) + `<small id="runSmall" style="margin-top:6px">beží 0:00,0</small>`;
   el.hidden = false; $('tap').classList.add('fresh');
   frozenUntil = performance.now() + FREEZE;
   $('clock').textContent = fmtLap(t);
