@@ -63,7 +63,7 @@ const getBase = () => idb('readonly', s => s.get(BASEKEY)).then(x => x || null).
 const putBase = b => idb('readwrite', s => s.put(b, BASEKEY));
 
 // ---------- Firebase ----------
-let fb = null, auth = null, fs = null, user = null, busy = false, again = false, timer = 0, lastOk = +localStorage.getItem('racing.syncAt') || 0, lastErr = '';
+let retried = false, fb = null, auth = null, fs = null, user = null, busy = false, again = false, timer = 0, lastOk = +localStorage.getItem('racing.syncAt') || 0, lastErr = '';
 function loadSdk() {
   if (window.FB) return Promise.resolve();
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'fb.js'; s.onload = res; s.onerror = () => rej(new Error('sdk')); document.head.appendChild(s); });
@@ -162,9 +162,10 @@ async function sync() {
 
     await commit(writes, dels);
     await putBase(base);
-    lastOk = Date.now(); localStorage.setItem('racing.syncAt', lastOk);
+    lastOk = Date.now(); localStorage.setItem('racing.syncAt', lastOk); retried = false;
   } catch (e) {
     console.warn('sync', e);
+    if (/permission|insufficient/i.test(e.code || e.message) && !retried) { retried = true; busy = false; try { await user.getIdToken(true); } catch (x) {} return sync(); } // po overení e-mailu treba čerstvé prihlásenie
     lastErr = /permission|insufficient/i.test(e.code || e.message) ? 'Internet odmietol tento účet. Prihlás sa účtom, ktorý má prístup.' : 'Synchronizácia sa nepodarila, skúsim znova neskôr. (' + (e.code || e.message) + ')';
     soon(120000);
   }
