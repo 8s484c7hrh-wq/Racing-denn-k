@@ -202,6 +202,12 @@ body.rival .mo{display:none}
 .gcr .sm{display:block;color:var(--mute);font-weight:600}.gcr>div{display:grid}
 .gcard.tot{background:light-dark(#eef0ff,#22253a)}
 .why.more{margin-top:0}
+.gv{border:1px solid var(--line);border-left:6px solid var(--mute);border-radius:10px;padding:8px 12px;margin:0 0 8px;font-size:17px}.gv.good{border-left-color:#1f9d55}.gv.bad{border-left-color:#d32f2f}.gv.warn{border-left-color:#e07b00}.gv .sm{font-size:15px}
+table.gt{font-size:16px;margin-top:6px}table.gt th,table.gt td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}table.gt tbody th{font:700 22px "Barlow Condensed",sans-serif;width:56px}
+table.gt td{color:var(--kt)}table.gt .gs{font:700 26px/1 "Barlow Condensed",sans-serif}table.gt td .sm{display:block;color:var(--mute);font-size:14px;font-weight:600}
+.gdiff{background:light-dark(#ffe9c7,#4a3410)}
+.coachbox{margin-top:14px}.coachbox h3{margin:14px 0 6px;font-size:22px}.why.coach li{margin-bottom:8px}
+
 .big2{font:700 30px/1.1 "Barlow Condensed",sans-serif}
 .fig span.clsb{display:inline-block;font-size:13px;padding:0 6px;color:var(--bg)}
 .sfig{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 14px}.sfig b{font:700 clamp(30px,9vw,40px)/1.05 "Barlow Condensed",sans-serif;display:block}.sfig em{font-style:normal;display:block}
@@ -384,7 +390,7 @@ body.rival .mo{display:none}
     </section>
     <section class="mtab" id="t-zakruty" hidden>
       <h2>Prejazd zákrutami</h2>
-      <details class="info"><summary>ⓘ Ako to čítať</summary><p>Najnižšia rýchlosť v zákrute, stupeň a rýchlosť na výjazde (asi 30 m za zákrutou). Zelené pozadie = najrýchlejší prejazd, červené = najpomalší. <b>Vzor</b> = jeho najrýchlejší celý prejazd tej zákruty (vstup, stred aj výjazd) na tejto motorke: rýchlosť v strede → na výjazde. ✓ = kolo je tu rovnako rýchle ako vzor, inak koľko sekúnd stratil.</p></details>
+      <details class="info"><summary>ⓘ Ako to čítať</summary><p><b>Vrchol</b> = najnižšia rýchlosť v zákrute (apex), <b>výjazd</b> = rýchlosť asi 30 m za vrcholom. Pod tým stupeň. Zelené pozadie = najrýchlejší prejazd, červené = najpomalší. <b>Vzor</b> = jeho najrýchlejší celý prejazd tej zákruty (vstup, stred aj výjazd) na tejto motorke: rýchlosť vo vrchole a na výjazde. ✓ = kolo je tu rovnako rýchle ako vzor, inak koľko sekúnd stratil.</p></details>
       <div id="zNotes"></div>
       <div class="mgrid"><div><svg id="zMap" class="mmap"></svg></div><div id="zTable"></div></div>
     </section>
@@ -403,6 +409,7 @@ body.rival .mo{display:none}
         <div class="btns"><button id="mcEdit">Upraviť sektory</button><button id="mcAuto">Sektory automaticky</button></div>
         <p id="mcEditHint" class="mute" hidden>Klikni do grafu: na novom mieste pribudne hranica sektora, kliknutím na existujúcu hranicu ju zrušíš.</p>
       </div></div>
+      <div id="mcCoach" class="coachbox"></div>
     </section>
   </div>
 </main>

@@ -262,7 +262,7 @@ function data() {
   // (Michal: rýchly nájazd s pomalým výjazdom nie je dobrý prejazd). Cieľ = rýchlosť v strede a na výjazde z toho prejazdu.
   const target = segs.map(() => ({ t: 1e9, v: 0, e: 0, w: '' }));
   for (const run of clsRuns().filter(r => r.circuit === ref.run.circuit)) for (const l of run.laps) if (l.sel)
-    segs.forEach(([a, b], i) => { const x = stats(l, a, b); if (x.t < target[i].t) target[i] = { t: x.t, v: x.vmin, e: l.v[x.kx], w: `${skDate(run.date)} ${run.time}, ${l.n}. kolo` }; });
+    segs.forEach(([a, b], i) => { const x = stats(l, a, b); if (x.t < target[i].t) target[i] = { t: x.t, v: x.vmin, e: l.v[x.kx], s: x, lap: l, run, w: `${skDate(run.date)} ${run.time}, ${l.n}. kolo` }; });
   const len = ref.lap.len, m = k => Math.round(k * len / NP);
   return { ...P, ref, segs, len, m, shape: ref.run.shape, target };
 }
@@ -406,6 +406,28 @@ function shifts(L) { // preradenia v kole (dvojité podradenie spojené)
 const GC = { 1: '#5d4037', 2: '#9c27b0', 3: '#00bcd4', 4: '#e91e63' };
 
 // ---------- Prevody ----------
+// cieľové otáčky na konci rovinky / pri preradení (Michal: 110 → 10 900, tesne pod 11 000; nechodiť do obmedzovača)
+const rpmT = () => ((st.rpmT || {})[CLS()]) || 10900;
+function ratio(L) { // km/h na 1000 ot. na najvyššom stupni – podľa toho sa dá porovnať prevod (rozety)
+  const top = Math.max(...L.g), xs = [];
+  for (let k = 0; k < NP; k++) if (L.g[k] === top && L.r[k] > 6000) xs.push(L.v[k] / L.r[k] * 1000);
+  xs.sort((a, b) => a - b); return xs.length > 10 ? xs[xs.length >> 1] : 0;
+}
+function gearCheck(D, o) { // verdikt prevodu pre jedno kolo
+  const L = o.lap, T = rpmT(), ends = [];
+  o.s.forEach((x, i) => { let r = 0; for (let k = Math.max(0, x.kb - 4); k <= x.kb; k++) r = Math.max(r, L.r[k]); ends.push({ i, r, v: x.vmax }); });
+  const long = ends.reduce((a, e) => e.v > a.v ? e : a, ends[0]);
+  const over = ends.filter(e => e.r > T + 400);
+  const ev = shifts(L), short = [];
+  for (let j = 0; j + 1 < ev.length; j++) { const e = ev[j], f = ev[j + 1]; const dm = D.m(f.k) - D.m(e.k);
+    if (e.up && !f.up && dm < 45) short.push({ to: e.to, dm, i: o.s.findIndex((x, n) => e.k < (D.segs[n][1])) }); }
+  let verdict, cls;
+  if (long.r > T + 400) { verdict = 'krátky – pretáča'; cls = 'bad'; }
+  else if (long.r < T - 900) { verdict = 'dlhý – nedotočí'; cls = 'bad'; }
+  else if (long.r < T - 400) { verdict = 'trochu dlhý'; cls = 'warn'; }
+  else { verdict = 'sedí'; cls = 'good'; }
+  return { long, over, short, verdict, cls, T };
+}
 function renderGears(D) {
   if (!D.laps.some(o => o.key === st.gmap)) st.gmap = D.ref.key;
   const o = D.laps.find(x => x.key === st.gmap), L = o.lap, ev = shifts(L);
@@ -414,25 +436,34 @@ function renderGears(D) {
   let g = M.base;
   for (let k = 0; k < NP;) { let e = k; while (e < NP && L.g[e] === L.g[k]) e++; g += M.line(k, e, GC[L.g[k]] || '#888', 9); k = e; }
   g += M.start;
-  ev.forEach(e => { const [x, y] = M.P(e.k); g += `<g class="shift"><circle cx="${x}" cy="${y}" r="7" fill="${LC[o.i]}"/><text x="${x + 11}" y="${y - 9}">${e.up ? '▲' : '▼'}${e.to}. · ${Math.round(e.v)}</text></g>`; });
+  ev.forEach(e => { const [x, y] = M.P(e.k); g += `<g class="shift"><circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="#000" stroke-width="2"/><text x="${x + 10}" y="${y - 8}">${e.up ? '▲' : '▼'}${e.to}.</text></g>`; });
+  o.s.forEach((x, i) => { const [bx, by] = M.P(x.kmin); g += badge(bx, by, i + 1); });
   M.fin(g);
-  $('gLegend').innerHTML = [2, 3, 4].map(n => `<span><i style="background:${GC[n]}"></i>${n}. stupeň</span>`).join('') + `<span>Bodky = ${chip(o.i)} kolo: ▲ preradil hore, ▼ podradil, číslo = rýchlosť v km/h</span>`;
-  const all = [];
-  D.laps.forEach(x => shifts(x.lap).forEach(e => all.push({ ...e, i: x.i })));
-  all.sort((a, b) => a.k - b.k);
-  const groups = [];
-  for (const e of all) { const q = groups.find(q => q.up === e.up && q.to === e.to && Math.abs(q.k - e.k) <= 25 && !q.ev[e.i]); if (q) q.ev[e.i] = e; else groups.push({ k: e.k, up: e.up, to: e.to, ev: { [e.i]: e } }); }
-  groups.sort((a, b) => a.k - b.k);
-  const notes = [];
-  for (const q of groups) { const r = q.ev[0];
-    for (const x of D.laps.slice(1)) { const e = q.ev[x.i];
-      if (!r && e) notes.push(`V ${LL[x.i]} kole ${num(x.i, `${e.up ? 'preradil hore' : 'podradil'} na ${e.to}.`)} pri ${D.m(q.k)} m, v zelenom tam neradil.`);
-      else if (r && !e) notes.push(`V ${LL[x.i]} kole ${num(x.i, 'neradil')} tam, kde v zelenom ${r.up ? 'preradil hore' : 'podradil'} na ${r.to}. (${D.m(r.k)} m).`);
-      else if (r && e) { const dm = D.m(e.k) - D.m(r.k), dv = e.v - r.v; if (Math.abs(dm) >= 8 || Math.abs(dv) >= 3) notes.push(`${r.up ? 'Hore' : 'Dole'} na ${r.to}.: v ${LL[x.i]} kole ${num(x.i, Math.abs(dm) >= 8 ? `o ${Math.abs(dm)} m ${when(dm, 'neskôr', 'skôr')}` : 'na rovnakom mieste')}${Math.abs(dv) >= 3 ? `, pri rýchlosti ${num(x.i, Math.round(e.v) + ' km/h')} (zelené ${num(0, Math.round(r.v))})` : ''}.`); }
-    } }
-  $('gTable').innerHTML = `${notes.length ? `<ul class="why">${notes.map(n => `<li>${n}</li>`).join('')}</ul>` : D.laps.length > 1 ? '<p>Vo všetkých kolách radí na rovnakých miestach.</p>' : ''}
-    <div class="gcards">${groups.map(q => `<div class="gcard"><div class="gch"><b>${q.up ? '▲ hore' : '▼ dole'} na ${q.to}.</b><span>${D.m(q.k)} m od štartu</span></div>
-      ${D.laps.map(x => { const e = q.ev[x.i]; return `<div class="gcr ${kc(x.i)}"><i></i>${e ? `<b>${Math.round(e.v)} km/h</b><span>${fN(e.r)} ot.${!e.up && e.from - e.to > 1 ? ` · o ${e.from - e.to} stupne` : ''}</span>` : '<span class="mute">neradí</span>'}</div>`; }).join('')}</div>`).join('')}</div>`;
+  $('gLegend').innerHTML = [2, 3, 4].map(n => `<span><i style="background:${GC[n]}"></i>${n}. stupeň</span>`).join('') + `<span>Čísla v krúžkoch = zákruty. ▲ preradil hore, ▼ podradil (${chip(o.i)} kolo)</span>`;
+
+  // verdikt prevodu pre každé kolo
+  const r0 = ratio(D.ref.lap);
+  const verd = D.laps.map(x => { const c = gearCheck(D, x), rt = ratio(x.lap), dp = r0 && rt ? (rt / r0 - 1) * 100 : 0;
+    const roz = x.run.front && x.run.rear ? `rozety ${esc(x.run.front)}/${esc(x.run.rear)}` : '<span class="wa">rozety nezapísané</span>';
+    const parts = [`na konci najdlhšej rovinky (pred zákrutou ${c.long.i + 1}) ${num(x.i, fN(c.long.r) + ' ot.')}`];
+    if (c.over.length > 1) parts.push(`nad ${fN(c.T + 400)} ot. pred ${c.over.length} zákrutami (${c.over.map(e => e.i + 1).join(', ')})`);
+    c.short.forEach(q => parts.push(`<b class="wa">krátke preradenie</b> – za zákrutou ${q.i + 1} na ${q.to}. stupni iba ${q.dm} m a hneď späť`));
+    if (x.i && Math.abs(dp) >= 3) parts.push(`<b class="wa">iný prevod ako zelené</b> – asi o ${Math.round(Math.abs(dp))} % ${dp > 0 ? 'dlhší' : 'kratší'}`);
+    return `<div class="gv ${c.cls}">${chip(x.i)} <b>Prevod ${c.verdict}</b> <span class="mute">· ${roz}</span><br><span class="sm">${parts.join(' · ')}</span></div>`; });
+  const tip = `<p class="mute">Cieľ: na konci rovinky okolo <b>${fN(rpmT())} ot.</b> (nie do obmedzovača). Pretáča = prevod krátky, daj dlhší. Nedotočí = prevod dlhý, daj kratší. Krátke preradenie = na vyšší stupeň len na pár metrov – zvážiť prevod alebo tam neradiť. <button id="gRpm" class="sm">Zmeniť cieľ otáčok</button></p>`;
+
+  // tabuľka po zákrutách: stupeň v zákrute a kde radil
+  const rows = D.segs.map(([a, b], i) => {
+    const r = D.ref.s[i];
+    return `<tr><th>${i + 1}</th>${D.laps.map(x => { const s2 = x.s[i], up = shifts(x.lap).filter(e => e.up && e.k >= a && e.k < b);
+      const dn = s2.dn.length ? `▼ z ${s2.dn[0].from}. pri ${Math.round(x.lap.v[s2.dn[0].k - 1] || x.lap.v[s2.dn[0].k])} km/h` : '';
+      const upT = up.length ? `▲ na ${up[up.length - 1].to}. pri ${Math.round(up[up.length - 1].v)} km/h` : '';
+      const diff = x.i && s2.gmin !== r.gmin;
+      return `<td class="${kc(x.i)}${diff ? ' gdiff' : ''}"><b class="gs">${s2.gmin}.</b> <span class="n">${Math.round(s2.vmin)} km/h</span>${dn || upT ? `<span class="sm">${[dn, upT].filter(Boolean).join('<br>')}</span>` : ''}</td>`; }).join('')}</tr>`; });
+  $('gTable').innerHTML = `${verd.join('')}${tip}
+    <table class="gt"><thead><tr><th>Zákruta</th>${D.laps.map(x => `<th class="${kc(x.i)}">${chip(x.i)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>
+    <p class="mute">V políčku: stupeň a rýchlosť vo vrchole zákruty, pod tým kde podradil (▼) a kde preradil hore (▲). <span class="gdiff">Oranžové políčko</span> = iný stupeň ako v zelenom kole.</p>`;
+  const bt = $('gRpm'); if (bt) bt.onclick = () => { const v = parseInt(prompt(`Cieľové otáčky na konci rovinky pre motorku ${CLS()}:`, rpmT()), 10); if (v > 3000 && v < 20000) { st.rpmT = st.rpmT || {}; st.rpmT[CLS()] = v; save(); render(); } };
 }
 
 // ---------- Brzdné body ----------
@@ -495,8 +526,8 @@ function renderCorners(D) {
     }
     const T = D.target[i], tg = T.v, rv = ref.s[i].vmin, rt = ref.s[i].t - T.t;
     if (rt >= 0.03) notes.push({ dt: 1 + rt, t: `<b>Vzor</b> – zákruta ${i + 1}: najrýchlejší prejazd mal ${esc(T.w)}: v strede <b>${Math.round(tg)} km/h</b>, výjazd <b>${Math.round(T.e)} km/h</b>. Zelené kolo je tu o ${num(0, fS(rt) + ' s')} pomalšie (v strede ${num(0, Math.round(rv))}, výjazd ${num(0, Math.round(exitV(ref, ref.s[i])))}).` });
-    return card(`Zákruta ${i + 1}`, `vzor ${Math.round(tg)} → ${Math.round(T.e)} km/h`, D.laps.map(o => { const s = o.s[i]; const cls = D.laps.length > 1 && hi - lo >= 1 ? (s.vmin === hi ? 'good' : s.vmin === lo ? 'bad' : '') : '';
-      return crow(o.i, `${Math.round(s.vmin)} → ${Math.round(exitV(o, s))} km/h`, `${s.gmin}. stupeň · ${s.t - T.t < 0.03 ? '✓ ako vzor' : `+${fS(s.t - T.t)} s za vzorom`}`, cls); }));
+    return card(`Zákruta ${i + 1}`, `vzor: vrchol ${Math.round(tg)} · výjazd ${Math.round(T.e)} km/h`, D.laps.map(o => { const s = o.s[i]; const cls = D.laps.length > 1 && hi - lo >= 1 ? (s.vmin === hi ? 'good' : s.vmin === lo ? 'bad' : '') : '';
+      return crow(o.i, `vrchol ${Math.round(s.vmin)} · výjazd ${Math.round(exitV(o, s))}`, `${s.gmin}. stupeň · ${s.t - T.t < 0.03 ? '✓ ako vzor' : `+${fS(s.t - T.t)} s za vzorom`}`, cls); }));
   });
   notes.sort((a, b) => b.dt - a.dt);
   $('zNotes').innerHTML = whyList(notes.map(n => n.t), D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : '<p>Zákruty sú vo všetkých kolách skoro rovnako rýchle.</p>');
@@ -541,7 +572,60 @@ function renderCharts(D) {
     lines.push(`<li>${chip(o.i)} kolo je ${num(o.i, `o ${fS(dt, 3)} s ${when(dt, 'pomalšie', 'rýchlejšie')}`)} ako zelené.${top.map(x => { const rs = reasons(D, o, x.i); return ` Sektor ${x.i + 1}: ${when(x.d, 'stratil', 'získal')} ${num(o.i, fS(x.d) + ' s')}${rs.length ? ' – ' + rs.join(', ') : ''}.`; }).join('')}</li>`);
   }
   $('mcHead').innerHTML = D.laps.length < 2 ? '<p>Pridaj ďalšie kolo: hore v zozname ťukni na jeho čas.</p>' : `<ul class="why">${lines.join('')}</ul>`;
+  $('mcCoach').innerHTML = coach(D);
   drawCharts();
+}
+
+// ---------- Zhodnotenie pre Matiasa: kde bol lepší, kde horší, na čo sa zamerať ----------
+// rady vždy z jeho najrýchlejšieho prejazdu danej zákruty (aj keď bol v pomalšom kole)
+function advice(D, s, t) { // s = jeho prejazd, t = najrýchlejší prejazd (vzor); vráti krátke rady
+  const out = [], m = D.m;
+  const db = m(t.kb) - m(s.kb); if (!t.nob && db >= 3) out.push(`brzdiť neskôr – o ${db} m`);
+  const rs = m(s.kmin) - m(s.kR), rt = m(t.kmin) - m(t.kR);
+  if (!s.nob && !t.nob && rt - rs >= 4) out.push(`skôr pustiť brzdu – ${rt} m pred vrcholom, nie ${rs} m`);
+  const cs = m(s.kB) - m(s.kb), ct = m(t.kB) - m(t.kb);
+  if (!s.nob && cs >= 8 && cs - ct >= 5) out.push(`po ubratí plynu hneď brzdiť, neplachtiť ${cs} m`);
+  if (s.nob === false && t.nob) out.push('tu stačí len ubrať plyn, bez brzdy');
+  const dv = t.vmin - s.vmin; if (dv >= 1) out.push(`vziať do zákruty o ${Math.round(dv)} km/h viac (vrchol ${Math.round(t.vmin)} km/h)`);
+  if (t.gmin !== s.gmin) out.push(`v zákrute na ${t.gmin}. stupni`);
+  return out;
+}
+const thirds = n => { const a = Math.round(n / 3), b = Math.round(2 * n / 3); return [[0, a, 'začiatok kola'], [a, b, 'stred kola'], [b, n, 'koniec kola']]; };
+const zlist = arr => arr.length === 1 ? `zákrute ${arr[0]}` : `zákrutách ${arr.slice(0, -1).join(', ')} a ${arr[arr.length - 1]}`;
+function coach(D) {
+  const n = D.segs.length, best = D.segs.map((_, i) => Math.min(...D.laps.map(o => o.s[i].t)));
+  const out = [];
+  // 1) každé porovnávané kolo zvlášť
+  if (D.laps.length > 1) out.push(`<h3>Zhodnotenie kôl</h3><ul class="why">${D.laps.map(o => {
+    const loss = D.segs.map((_, i) => o.s[i].t - best[i]);
+    const wins = loss.map((d, i) => d < 0.005 ? i + 1 : 0).filter(Boolean);
+    const parts = thirds(n).map(([a, b, name]) => ({ name, a, b, d: loss.slice(a, b).reduce((x, y) => x + y, 0) }));
+    const worst = parts.reduce((x, p) => p.d > x.d ? p : x), good = parts.reduce((x, p) => p.d < x.d ? p : x);
+    const wi = loss.indexOf(Math.max(...loss)), bo = D.laps.find(x => x.s[wi].t === best[wi]);
+    const tips = bo && bo !== o ? advice(D, o.s[wi], bo.s[wi]) : [];
+    let t = `${chip(o.i)} ${num(o.i, fT(o.lap.dur / 1000))}${o.i === 0 ? ' – najrýchlejšie' : ''}. `;
+    const odd = loss.map((d, i) => d >= 1 ? i + 1 : 0).filter(Boolean);
+    if (odd.length) t += `<b class="wa">Pozor:</b> v ${zlist(odd)} stratil viac ako sekundu – asi prekážka, chyba alebo pomalé kolo, na porovnanie sa nehodí. `;
+    else {
+      if (worst.d >= 0.1) t += `Najviac času nechal ${worst.name === 'stred kola' ? 'v strede kola' : worst.name === 'začiatok kola' ? 'na začiatku kola' : 'na konci kola'} (zákruty ${worst.a + 1}–${worst.b}): ${num(o.i, fS(worst.d) + ' s')} za najlepšími úsekmi ostatných kôl. `;
+      else t += 'Vyrovnané kolo, nikde nestratil viac ako desatinu. ';
+      if (wins.length > n / 2) { const lost = D.segs.map((_, i) => i + 1).filter(z => !wins.includes(z)); t += lost.length ? `Najrýchlejší bol skoro všade, okrem ${lost.length === 1 ? 'zákruty ' + lost[0] : 'zákrut ' + lost.slice(0, -1).join(', ') + ' a ' + lost[lost.length - 1]}. ` : 'Najrýchlejší bol vo všetkých zákrutách. '; }
+      else if (wins.length) t += `Dobehol to v ${zlist(wins)}, tam bol najrýchlejší zo všetkých. `;
+      if (loss[wi] >= 0.04 && bo !== o) t += `Najviac stratil v zákrute ${wi + 1} (${num(o.i, fS(loss[wi]) + ' s')} na ${LN[bo.i]} kolo)${tips.length ? ' – ' + tips.slice(0, 2).join(', ') : ''}.`;
+    }
+    return `<li>${t}</li>`; }).join('')}</ul>`);
+  // 2) ideálne kolo a rady z jeho najrýchlejších prejazdov (všetky jeho kolá na tomto okruhu)
+  const ref = D.ref, T = D.target;
+  const ideal = T.reduce((x, q) => x + q.t, 0), idealP = best.reduce((x, y) => x + y, 0), refT = ref.lap.dur / 1000;
+  const gaps = D.segs.map((_, i) => ({ i, d: ref.s[i].t - T[i].t, q: T[i] })).filter(x => x.d >= 0.03 && x.q.s).sort((a, b) => b.d - a.d);
+  out.push(`<h3>Na čo sa zamerať</h3><div class="gcards" style="margin:0 0 8px"><div class="gcard"><span class="mute">Najrýchlejšie kolo (zelené)</span><b class="big2">${fT(refT)}</b></div>
+    ${D.laps.length > 1 ? `<div class="gcard"><span class="mute">Ideálne kolo z porovnávaných kôl</span><b class="big2">${fT(idealP)}</b><span class="sm">o ${fS(refT - idealP)} s rýchlejšie</span></div>` : ''}
+    <div class="gcard"><span class="mute">Ideálne kolo z jeho najlepších prejazdov (všetky kolá na okruhu)</span><b class="big2">${fT(ideal)}</b><span class="sm">o ${fS(refT - ideal)} s rýchlejšie – toto už vie</span></div></div>`);
+  if (!gaps.length) out.push('<p>Zelené kolo má vo všetkých zákrutách jeho najlepší prejazd. Ďalší čas už len novou technikou (neskoršie brzdenie, vyššia rýchlosť v zákrute).</p>');
+  else out.push(`<ol class="why coach">${gaps.slice(0, 3).map(x => { const tips = advice(D, ref.s[x.i], x.q.s);
+    return `<li><b>Zákruta ${x.i + 1}</b> – tu je ${num(0, fS(x.d) + ' s')}. Najrýchlejšie ju prešiel ${esc(x.q.w)}: vrchol <b>${Math.round(x.q.v)}</b> · výjazd <b>${Math.round(x.q.e)} km/h</b> (v zelenom vrchol ${num(0, Math.round(ref.s[x.i].vmin))} · výjazd ${num(0, Math.round(ref.lap.v[ref.s[x.i].kx]))}).<br>👉 ${tips.length ? tips.join(', ') : 'rozdiel je v stope a v plynulosti – skúsiť stopu z toho prejazdu'}.</li>`; }).join('')}</ol>
+    ${gaps.length > 3 ? `<p class="mute">Ďalšie zákruty s rezervou: ${gaps.slice(3).map(x => `${x.i + 1} (${fS(x.d)} s)`).join(', ')}.</p>` : ''}`);
+  return out.join('');
 }
 function drawCharts() {
   const D = cur; if (!D || st.tab !== 'grafy' || $('p-mychron').hidden) return;
