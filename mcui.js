@@ -38,6 +38,7 @@ function note(t) { const el = $('mcNote'); el.textContent = t; el.hidden = !t; }
 function isoDate(d) { const m = String(d).match(/^(\d\d)\/(\d\d)\/(\d{4})$/); return m ? `${m[3]}-${m[1]}-${m[2]}` : d; }
 function skDate(iso) { const m = String(iso).match(/^(\d{4})-(\d\d)-(\d\d)$/); return m ? `${+m[3]}. ${+m[2]}. ${m[1]}` : iso; }
 
+function skip(f, date, why) { st.skip = st.skip || {}; st.skip[f.name] = { date: date || '', why }; }
 const okLap = (dur, len) => dur >= 15000 && len >= 200; // kratšie „kolá“ sú chyba záznamu (napr. 5 s)
 async function addFiles(files, quiet) {
   await ready;
@@ -46,8 +47,8 @@ async function addFiles(files, quiet) {
     if (!/\.xrk$/i.test(f.name)) { msgs.push(`${f.name} nie je súbor z MyChronu (má končiť .xrk).`); continue; }
     note('Čítam ' + f.name + ' …');
     let x;
-    try { x = MC.parse(await f.arrayBuffer()); } catch (e) { msgs.push(`${f.name} sa nedá prečítať.`); continue; }
-    if (!x.laps.length || x.gps.length < 100) { msgs.push(`V súbore ${f.name} nie sú kolá s GPS.`); continue; }
+    try { x = MC.parse(await f.arrayBuffer()); } catch (e) { skip(f, '', 'súbor sa nedá prečítať'); msgs.push(`${f.name} sa nedá prečítať.`); continue; }
+    if (!x.laps.length || x.gps.length < 100) { skip(f, isoDate(x.meta.date), !x.laps.length ? 'žiadne kolá' : 'bez GPS (MyChron nemal signál alebo GPS)'); msgs.push(`V súbore ${f.name} nie sú kolá s GPS.`); continue; }
     const date = isoDate(x.meta.date), time = (x.meta.time || '').slice(0, 5), id = date + ' ' + (x.meta.time || f.name);
     const old = st.runs.find(r => r.id === id);
     if (old && old.laps.every(l => l.p)) { if (!quiet) msgs.push(`Výjazd ${skDate(date)} ${time} už je nahratý.`); continue; }
@@ -62,7 +63,7 @@ async function addFiles(files, quiet) {
       if (!d || !okLap(l.dur, d.len)) continue;
       laps.push({ n: l.n, dur: l.dur, len: Math.round(d.len), t: d.t.map(v => +v.toFixed(3)), v: d.v.map(v => +v.toFixed(1)), r: d.r, lat: d.lat, lon: d.lon });
     }
-    if (laps.length < 2) { msgs.push(`${f.name}: menej ako 2 platné kolá – vynechaný.`); continue; }
+    if (laps.length < 2) { skip(f, date, `menej ako 2 platné kolá (v súbore ${x.laps.length} ${plural(x.laps.length, 'kolo', 'kolá', 'kôl')}, kratšie ako 15 s sa nerátajú)`); msgs.push(`${f.name}: menej ako 2 platné kolá – vynechaný.`); continue; }
     const peaks = MC.gears(laps);
     // predvolený výber: bez výjazdového a zjazdového kola a bez kôl pomalších o viac ako 7 %
     const mid = laps.slice(1, -1), best = Math.min(...(mid.length ? mid : laps).map(l => l.dur));
@@ -95,6 +96,17 @@ function tidy() {
   let ch = false;
   for (const r of st.runs) { const n0 = r.laps.length; r.laps = r.laps.filter(l => okLap(l.dur, l.len)); if (r.laps.length !== n0) ch = true; }
   const n0 = st.runs.length; st.runs = st.runs.filter(r => r.laps.length >= 2); if (st.runs.length !== n0) ch = true;
+  const ids = new Set(st.runs.map(r => r.id));
+  for (const c of db.circuits) { // denník: chybné kolá z MyChronu preč, aj rekord z nich
+    const ss = c.sessions || [], n1 = ss.length;
+    for (const x of ss) if (x.mc && x.laps) { const k = x.laps.length; x.laps = x.laps.filter(t => t >= 15); if (x.laps.length !== k) ch = true; }
+    c.sessions = ss.filter(x => !x.mc || (ids.has(x.mc) && x.laps.length) || (x.stopky && x.stopky.length));
+    if (c.sessions.length !== n1) ch = true;
+    for (const k of Object.keys(c.pbs || {})) if (c.pbs[k] && c.pbs[k].t < 15) {
+      const ls = c.sessions.filter(x => (x.cls || '110') === k).flatMap(x => x.laps || []).filter(t => t >= 15);
+      if (ls.length) c.pbs[k] = { t: Math.min(...ls), note: 'MyChron' }; else delete c.pbs[k]; ch = true;
+    }
+  }
   const isMc = c => /MyChron/.test(c.shapeNote || '');
   const dist = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180));
   for (const c of db.circuits.slice()) {
@@ -126,10 +138,10 @@ async function scanDir(pick) {
   if (!h) { h = await window.showDirectoryPicker({ id: 'mychron', mode: 'read' }); try { await idb('readwrite', s => s.put(h, 'dir')); } catch (e) {} }
   if ((await h.queryPermission({ mode: 'read' })) !== 'granted' && (await h.requestPermission({ mode: 'read' })) !== 'granted') { note('Bez povolenia sa priečinok nedá prečítať.'); return; }
   note('Hľadám nové výjazdy v priečinku ' + h.name + ' …');
-  const seen = new Set(st.seen || []), found = [], noLine = new Set(st.runs.filter(r => r.file && !r.laps.every(l => l.p)).map(r => r.file));
+  const seen = new Set(st.seen || []), found = [], noLine = new Set(st.runs.filter(r => r.file && !r.laps.every(l => l.p)).map(r => r.file)), have = new Set(st.runs.map(r => r.file)), sk = st.skip || {};
   const walk = async (d, path, depth) => { for await (const [n, e] of d.entries()) {
     if (e.kind === 'directory' && depth < 5) await walk(e, path + n + '/', depth + 1);
-    else if (e.kind === 'file' && /\.xrk$/i.test(n) && (!seen.has(path + n) || noLine.has(n))) found.push({ key: path + n, e });
+    else if (e.kind === 'file' && /\.xrk$/i.test(n) && (!seen.has(path + n) || noLine.has(n) || (!have.has(n) && !sk[n]))) found.push({ key: path + n, e });
   } };
   await walk(h, '', 0);
   if (!found.length) { note(`Žiadne nové výjazdy. (Priečinok: ${h.name})`); return; }
@@ -402,7 +414,13 @@ function dnkRun(it, c, ci, rec) {
     <div class="dacts">${run ? `<button class="ledit">${ed ? 'Hotovo' : 'Upraviť údaje'}</button>` : ''}<button class="ddel">Vymazať výjazd</button></div>
   </div>`;
 }
+function renderSkip() {
+  const el = $('mcSkip'), list = Object.entries(st.skip || {}).sort((a, b) => (b[1].date || '').localeCompare(a[1].date || ''));
+  el.hidden = !list.length; if (!list.length) return;
+  el.innerHTML = `<summary>Vynechané súbory z MyChronu (${list.length})</summary><ul class="skl">${list.map(([n, o]) => `<li><b>${esc(o.date ? skDate(o.date) : '')}</b> ${esc(n)}<br><span class="mute">${esc(o.why)}</span></li>`).join('')}</ul>`;
+}
 function renderRuns() {
+  renderSkip();
   const db = window.RD && RD.db; if (!db) return;
   const cls = CLS(), names = db.circuits.map(c => c.name);
   const circs = db.circuits.map((c, ci) => ({ c, ci })).concat([...new Set(st.runs.filter(r => r.cls === cls && !names.includes(r.circuit)).map(r => r.circuit))].map(n => ({ c: { name: n, sessions: [], rivals: [] }, ci: -1 })));
