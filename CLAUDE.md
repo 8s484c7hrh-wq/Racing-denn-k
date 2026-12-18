@@ -7,7 +7,7 @@ zle číta malé písmo → veľké písmo, silný kontrast, kroky po jednom (�
 PWA na GitHub Pages: https://8s484c7hrh-wq.github.io/Racing-denn-k/ (vetva main = produkcia, nasadí sa samo ~1 min).
 Matias jazdí Ohvale 110 (a 160). Domáci okruh SKC (Slovakia Karting Center), rekord 1:04,326, cieľ 1:02.
 Tlačidlá motorky 110–190: logo Ohvale (ohvale.png, z Michalovej fotky; pri zdieľaní appky iným odstrániť – ochranná známka).
-Farba appky (--red): vínová #9e2a3a (Michal 18.12., silná červená ťahala oči).
+Farba appky (--red): oranžová #e8892b (Michal 18.12.; silná červená ťahala oči, vínová zastaralá).
 Appka: stopky na okruhu, denník výjazdov, rozbor dát z MyChronu (.xrk), synchronizácia cez Firebase.
 
 ## Súbory (šetri tokeny: NEčítaj celé, hľadaj grep-om)
