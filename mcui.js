@@ -532,17 +532,22 @@ function renderGears(D) {
     return `<div class="gv ${c.cls}">${chip(x.i)} <b>Prevod ${c.verdict}</b> <span class="mute">· ${roz}</span><br><span class="sm">${parts.join(' · ')}</span></div>`; });
   const tip = `<p class="mute">Cieľ: na konci rovinky okolo <b>${fN(rpmT())} ot.</b> (nie do obmedzovača). Pretáča = prevod krátky, daj dlhší. Nedotočí = prevod dlhý, daj kratší. Krátke preradenie = na vyšší stupeň len na pár metrov – zvážiť prevod alebo tam neradiť. <button id="gRpm" class="sm">Zmeniť cieľ otáčok</button></p>`;
 
-  // tabuľka po zákrutách: stupeň v zákrute a kde radil
-  const rows = D.segs.map(([a, b], i) => {
+  // tabuľka: riadok pre každú zákrutu (stupeň vo vrchole) a medzi zákrutami riadok „4 / 5“ s preradením (veľká šípka)
+  const n = D.segs.length, apex = x => x.s.map(q => q.kmin);
+  const between = (x, i) => { const A = apex(x), a = A[i], b = A[(i + 1) % n];
+    const ev = shifts(x.lap); return i < n - 1 ? ev.filter(e => e.k > a && e.k <= b) : ev.filter(e => e.k > a).concat(ev.filter(e => e.k <= b)); }; // za poslednou zákrutou cez cieľ
+  const arrow = e => `<span class="ga ${e.up ? 'up' : 'dn'}"><b>${e.up ? '▲' : '▼'}</b> <span class="gn">${e.from}. → ${e.to}.</span></span> <span class="n gv2">${Math.round(e.v)} km/h</span>`;
+  const rows = [];
+  for (let i = 0; i < n; i++) {
     const r = D.ref.s[i];
-    return `<tr><th>${i + 1}</th>${D.laps.map(x => { const s2 = x.s[i], up = shifts(x.lap).filter(e => e.up && e.k >= a && e.k < b);
-      const dn = s2.dn.length ? `▼ z ${s2.dn[0].from}. pri ${Math.round(x.lap.v[s2.dn[0].k - 1] || x.lap.v[s2.dn[0].k])} km/h` : '';
-      const upT = up.length ? `▲ na ${up[up.length - 1].to}. pri ${Math.round(up[up.length - 1].v)} km/h` : '';
-      const diff = x.i && s2.gmin !== r.gmin;
-      return `<td class="${kc(x.i)}${diff ? ' gdiff' : ''}"><b class="gs">${s2.gmin}.</b> <span class="n">${Math.round(s2.vmin)} km/h</span>${dn || upT ? `<span class="sm">${[dn, upT].filter(Boolean).join('<br>')}</span>` : ''}</td>`; }).join('')}</tr>`; });
+    rows.push(`<tr><th>${i + 1}</th>${D.laps.map(x => { const s2 = x.s[i], diff = x.i && s2.gmin !== r.gmin;
+      return `<td class="${kc(x.i)}${diff ? ' gdiff' : ''}"><b class="gs">${s2.gmin}.</b> <span class="n gv2">${Math.round(s2.vmin)} km/h</span></td>`; }).join('')}</tr>`);
+    const sh = D.laps.map(x => between(x, i));
+    if (sh.some(q => q.length)) rows.push(`<tr class="gshift"><th>${i + 1} / ${(i + 1) % n + 1}</th>${D.laps.map((x, j) => `<td class="${kc(x.i)}">${sh[j].map(arrow).join('<br>') || '<span class="mute">–</span>'}</td>`).join('')}</tr>`);
+  }
   $('gTable').innerHTML = `${verd.join('')}${tip}
     <table class="gt"><thead><tr><th>Zákruta</th>${D.laps.map(x => `<th class="${kc(x.i)}">${chip(x.i)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>
-    <p class="mute">V políčku: stupeň a rýchlosť vo vrchole zákruty, pod tým kde podradil (▼) a kde preradil hore (▲). <span class="gdiff">Oranžové políčko</span> = iný stupeň ako v zelenom kole.</p>`;
+    <p class="mute">Riadok so zákrutou: stupeň a rýchlosť vo vrchole zákruty. Riadok „4 / 5“ = medzi zákrutou 4 a 5 radí: <span class="ga up"><b>▲</b></span> hore, <span class="ga dn"><b>▼</b></span> dole. <span class="gdiff">Oranžové políčko</span> = iný stupeň ako v zelenom kole.</p>`;
   const bt = $('gRpm'); if (bt) bt.onclick = () => { const v = parseInt(prompt(`Cieľové otáčky na konci rovinky pre motorku ${CLS()}:`, rpmT()), 10); if (v > 3000 && v < 20000) { st.rpmT = st.rpmT || {}; st.rpmT[CLS()] = v; save(); render(); } };
 }
 
