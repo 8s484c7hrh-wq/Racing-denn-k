@@ -36,12 +36,11 @@ button.main{background:var(--red);color:#fff;border-color:var(--red)}
 #tap .hint{font-size:16px;opacity:.75}
 #tap.run{background:#0f2f1e;color:#fff}
 #tap .last{display:grid;justify-items:center;line-height:1}
-#tap .last small{font-size:16px;opacity:.8}
-#tap .last b{font:700 clamp(56px,18vw,104px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+#tap .last small{font-size:18px;opacity:.85}
 #tap .last em{font:700 clamp(28px,8vw,44px)/1 "Barlow Condensed",sans-serif;font-style:normal}
 #tap .last em.plus{color:#ff6b7d}#tap .last em.minus{color:#5ee08f}
 #tap.fresh{background:#123f28}
-#tap.fresh .clock{font-size:clamp(32px,10vw,56px);opacity:.7}
+#tap .last{order:2}
 .laps{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
 .laps li{display:grid;grid-template-columns:3em 1fr auto;gap:8px;align-items:baseline;padding:6px 8px;border-radius:8px;background:light-dark(#f2f2ee,#25262b)}
 .laps .t{font:700 26px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
@@ -239,7 +238,7 @@ $('noBtn').addEventListener('click', () => { $('ask').hidden = true; noGps('Nie 
 
 // ---------- Stopky ----------
 let timer = null;
-function tick() { $('clock').textContent = fmtLap((performance.now() - run.last) / 1000); }
+function tick() { if (performance.now() < frozenUntil) return; $('clock').textContent = fmtLap((performance.now() - run.last) / 1000); }
 $('tap').addEventListener('pointerdown', e => {
   e.preventDefault();
   const now = performance.now();
@@ -252,14 +251,18 @@ $('undo').addEventListener('click', () => {
   if (run.laps.length) { run.at && run.at.pop(); const l = run.laps.pop(); run.last -= l * 1000; showLaps(); showLast(); }
   else { stopRun(); run.laps = []; $('clock').textContent = '0:00,0'; }
 });
-let freshT = null;
+const FREEZE = 3000; // ms, ako dlho stojí stopnutý čas
+let freshT = null, frozenUntil = 0;
 function showLast() {
   const L = run.laps, el = $('last');
-  if (!L.length) { el.hidden = true; $('tap').classList.remove('fresh'); return; }
+  clearTimeout(freshT);
+  if (!L.length) { el.hidden = true; frozenUntil = 0; $('tap').classList.remove('fresh'); if (run.on) tick(); return; }
   const t = L[L.length - 1], dd = L.length > 1 ? t - L[L.length - 2] : null;
-  el.innerHTML = `<small>${L.length}. kolo</small><b>${fmtLap(t)}</b>` + (dd == null ? '' : `<em class="${dd > 0 ? 'plus' : 'minus'}">${dd > 0 ? '+' : '−'}${Math.abs(dd).toFixed(1).replace('.', ',')}</em>`);
+  el.innerHTML = `<small>${L.length}. kolo</small>` + (dd == null ? '' : `<em class="${dd > 0 ? 'plus' : 'minus'}">${dd > 0 ? '+' : '−'}${Math.abs(dd).toFixed(1).replace('.', ',')}</em>`);
   el.hidden = false; $('tap').classList.add('fresh');
-  clearTimeout(freshT); freshT = setTimeout(() => $('tap').classList.remove('fresh'), 6000);
+  frozenUntil = performance.now() + FREEZE;
+  $('clock').textContent = fmtLap(t);
+  freshT = setTimeout(() => { el.hidden = true; $('tap').classList.remove('fresh'); }, FREEZE);
 }
 function stopRun() { run.on = false; clearInterval(timer); $('tap').classList.remove('run'); $('hint').textContent = 'Ťukni pri prejazde cieľom: štart'; }
 $('stop').addEventListener('click', () => { if (!run.on && !run.laps.length) return; stopRun(); $('save').hidden = !run.laps.length; showLaps(); });
