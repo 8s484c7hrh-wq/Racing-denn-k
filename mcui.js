@@ -194,7 +194,8 @@ function renderPick(P) {
     ${laps.length ? `<div class="picks">${laps.map(o => `<div class="pk ${kc(o.i)}"><b class="pkn"><i></i>${LN[o.i][0].toUpperCase() + LN[o.i].slice(1)}${o.i === 0 && laps.length > 1 ? ' (najrýchlejšie)' : o.i === 3 ? ' (najpomalšie)' : ''}</b>
       <span class="pkt">${lapTxt(o)}</span>
       <span class="pkq"><button class="pkdel" data-k="${esc(o.key)}" aria-label="Vyhodiť ${LN[o.i]} kolo">✕</button></span></div>`).join('')}</div>` : ''}
-    <p class="mute">${laps.length < 4 ? 'Kolo pridáš ťuknutím na jeho čas v zozname hore.' : 'Porovnávaš 4 kolá, viac sa nedá. Ak chceš iné, jedno vyhoď.'} Farby idú podľa času: najrýchlejšie zelené, potom modré, oranžové a najpomalšie vždy červené. Zelené je vzor, s ktorým sa porovnáva.</p>`;
+    ${laps.length < 4 ? '<button id="pkAdd" class="main">＋ Pridať kolo (ťukneš na jeho čas v zozname)</button>' : ''}
+    <p class="mute">${laps.length < 4 ? 'Ťukni hore na čas kola, ktoré chceš pridať. Ťuknutím znova ho vyhodíš.' : 'Porovnávaš 4 kolá, viac sa nedá. Ak chceš iné, jedno vyhoď.'} Farby idú podľa času: najrýchlejšie zelené, potom modré, oranžové a najpomalšie vždy červené. Zelené je vzor, s ktorým sa porovnáva.</p>`;
 }
 
 // ---------- dáta pre záložky ----------
@@ -447,7 +448,7 @@ function renderCharts(D) {
     const top = D.segs.map((_, i) => ({ i, d: o.s[i].t - ref.s[i].t })).filter(x => Math.abs(x.d) >= 0.05).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 3);
     lines.push(`<li>${chip(o.i)} kolo je ${num(o.i, `o ${fS(dt, 3)} s ${when(dt, 'pomalšie', 'rýchlejšie')}`)} ako zelené.${top.map(x => { const rs = reasons(D, o, x.i); return ` Sektor ${x.i + 1}: ${when(x.d, 'stratil', 'získal')} ${num(o.i, fS(x.d) + ' s')}${rs.length ? ' – ' + rs.join(', ') : ''}.`; }).join('')}</li>`);
   }
-  $('mcHead').innerHTML = D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : `<ul class="why">${lines.join('')}</ul>`;
+  $('mcHead').innerHTML = D.laps.length < 2 ? '<p>Pridaj ďalšie kolo: hore v zozname ťukni na jeho čas.</p>' : `<ul class="why">${lines.join('')}</ul>`;
   drawCharts();
 }
 function drawCharts() {
@@ -550,6 +551,7 @@ function init() {
   });
   $('mcPick').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'pkAdd') { const d = document.querySelector('#mcRuns details.lday[open]') || $('mcRuns'); d.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (b.classList.contains('pkdel')) { const i = st.pick.indexOf(b.dataset.k); if (i >= 0) st.pick.splice(i, 1); }
     else return;
     save(); render();
