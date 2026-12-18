@@ -112,7 +112,8 @@ function defaults(list) {
   const day = list.filter(o => o.run.date === st.day), g = fastest(day);
   if (!g) return [];
   const out = [g.key];
-  for (const run of st.runs.filter(r => r.date === st.day && r !== g.run)) { const b = fastest(day.filter(o => o.run === run)); if (b && out.length < 4) out.push(b.key); }
+  const others = st.runs.filter(r => r.date === st.day && r !== g.run).map(run => fastest(day.filter(o => o.run === run))).filter(Boolean).sort((a, b) => a.lap.dur - b.lap.dur);
+  for (const b of others) if (out.length < 4) out.push(b.key);
   if (out.length < 2) { const s = day.filter(o => o !== g).sort((a, b) => a.lap.dur - b.lap.dur)[0]; if (s) out.push(s.key); }
   return out;
 }
