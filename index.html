@@ -147,6 +147,10 @@ td.txt{min-width:16em}
 .hi{display:grid;gap:2px}.hi div{display:grid;grid-template-columns:6em 1fr;gap:8px}.hi span{color:var(--mute);font-size:14px}.hi b{font-size:17px}
 .hl{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px}
 .hl li{display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:8px;background:light-dark(#f2f2ee,#25262b)}.hl li span{color:var(--mute);font-size:14px;min-width:1.8em}.hl li b{font:700 22px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.hl li.bad{opacity:.55}.hl li.bad b{text-decoration:line-through;text-decoration-thickness:2px}
+.hl li em.sig i{width:7px;border-radius:2px}
+.sig{display:flex!important;align-items:flex-end;gap:3px;margin-inline-start:auto;padding-inline-start:6px}.sig i{width:7px;border-radius:2px;background:light-dark(#d5d5cf,#45474d);display:block}
+.sig.g i.on{background:var(--green)}.sig.r i.on{background:var(--red)}
 .hl li.worst{background:var(--red);color:#fff}.hl li.worst span,.hl li.worst small{color:#fff}
 .hl li em{display:flex;gap:3px;margin-inline-start:auto;padding-inline-start:4px}.hl li em i{width:10px;height:10px;border-radius:50%;display:block}.hl li em i.g{background:var(--green)}.hl li em i.r{background:var(--red)}
 .hl li small{margin-inline-start:auto;font-size:11px;line-height:1.1}
@@ -396,14 +400,20 @@ function render() {
   const all = cur.sessions.filter(s => s.date === todayStr).flatMap(s => s.laps).concat(run.laps);
   $('today').textContent = all.length ? fmtLap(Math.min(...all)) : '–';
   $('clist').innerHTML = db.circuits.map(c => `<li><button data-id="${esc(c.id)}" class="${c === cur ? 'on' : ''}">${esc(c.name)}${c === cur ? ' (teraz)' : ''}</button></li>`).join('');
-  // hodnotenie kôl vo výjazde: najrýchlejšie celé zelené, najpomalšie celé červené, medzi tým 3–1 zelené a 1–3 červené bodky podľa pomeru
+  // hodnotenie kôl vo výjazde: neplatné (o viac ako 3 s pomalšie než najrýchlejšie – výjazd, depo, zjazd) preškrtnuté,
+  // najrýchlejšie celé zelené, len jedno najpomalšie celé červené, ostatné 1–3 zelené alebo červené paličky ako signál
   const lapsList = s => {
-    const b = Math.min(...s.laps), norm = s.laps.filter(t => t <= b * 1.03), w = Math.max(...norm), span = w - b;
-    const grade = t => { if (t === b) return ['g', '']; if (t > b * 1.03) return ['r', '']; if (t === w) return ['r', ''];
-      const f = span > 0 ? (t - b) / span : 0, lvl = Math.min(5, Math.floor(f * 6)); return ['', ['ggg', 'gg', 'g', 'r', 'rr', 'rrr'][lvl]]; };
-    return `<ol class="hl">${s.laps.map((t, i) => { const [cls, d] = grade(t), dots = cls ? (d ? `<small>${d}</small>` : '') : `<em>${[...d].map(c => `<i class="${c}"></i>`).join('')}</em>`;
-      return `<li class="${cls === 'g' ? 'best' : cls === 'r' ? 'worst' : ''}"><span>${i + 1}.</span><b>${s.mc || s.src ? fmtPb(t) : fmtLap(t)}</b>${dots}</li>`; }).join('')}</ol>
-      <p class="mute">Celé zelené = najrýchlejšie kolo. Celé červené = najpomalšie kolo alebo kolo pomalšie o viac ako 3 % (prerušené, premávka). Bodky: <b class="ok">●●●</b> = veľmi blízko najrýchlejšiemu, <b class="no">●●●</b> = blízko najpomalšiemu. Rozdiel medzi najrýchlejším a najpomalším bežným kolom: ${span.toFixed(2).replace('.', ',')} s.</p>`;
+    const b = Math.min(...s.laps), ok = t => t <= b + 3, norm = s.laps.filter(ok), w = Math.max(...norm), span = w - b;
+    let wDone = false;
+    const bars = (n, c) => `<em class="sig ${c}">${[1, 2, 3].map(k => `<i class="${k <= n ? 'on' : ''}" style="height:${k * 6 + 4}px"></i>`).join('')}</em>`;
+    return `<ol class="hl">${s.laps.map((t, i) => {
+      let cls = '', mark = '';
+      if (!ok(t)) cls = 'bad';
+      else if (t === b) cls = 'best';
+      else if (t === w && !wDone && span > 0) { cls = 'worst'; wDone = true; }
+      else { const lvl = Math.min(5, Math.floor((span > 0 ? (t - b) / span : 0) * 6)); mark = lvl < 3 ? bars(3 - lvl, 'g') : bars(lvl - 2, 'r'); }
+      return `<li class="${cls}"><span>${i + 1}.</span><b>${s.mc || s.src ? fmtPb(t) : fmtLap(t)}</b>${mark}</li>`; }).join('')}</ol>
+      <p class="mute">Celé zelené = najrýchlejšie kolo, celé červené = najpomalšie. Paličky: <b class="ok">▮▮▮</b> = veľmi blízko najrýchlejšiemu, <b class="no">▮▮▮</b> = blízko najpomalšiemu. Preškrtnuté = o viac ako 3 s pomalšie (výjazd, depo, zjazd), do hodnotenia sa nerátajú. Rozdiel najrýchlejšie – najpomalšie: ${span.toFixed(2).replace('.', ',')} s.</p>`;
   };
   const info = s => [['Typ', s.type], ['Rozety', s.front && s.rear ? s.front + '/' + s.rear : ''], ['Gumy', [s.brand, s.tyre, s.tcond].filter(Boolean).join(' ')], ['Tlaky', s.pf ? s.pf + ' / ' + s.pr : ''], ['Počasie', [s.wx, s.air ? s.air + ' °C' : ''].filter(Boolean).join(', ')], ['Poznámka', s.note], ['Časy', s.mc || s.src ? 'z MyChronu' : 'stopky']].filter(x => x[1]).map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
   $('hist').innerHTML = cur.sessions.length ? cur.sessions.slice().reverse().map(s => { const b = Math.min(...s.laps);
