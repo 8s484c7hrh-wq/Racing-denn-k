@@ -12,7 +12,7 @@ const KNOWN = { '2026-08-09 09:30:15': ['14', '34'], '2026-08-09 13:36:06': ['14
 // pevné číslovanie zákrut (vrcholy v metroch od cieľa / dĺžka kola), podľa Michala: SKC má 11 zákrut
 // 1–5, 6 ľavý vracák, 7 rýchla ľavá, 8, 9 pravá, 10 rýchla pravá, 11 ľavá na cieľovú rovinku
 const CORNERS = { 'Slovakia Karting Center': [124, 199, 315, 435, 613, 664, 770, 829, 880, 925, 984].map(m => m / 1103) };
-let st;
+let st, lastN = -1;
 try { st = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!st || !Array.isArray(st.runs)) st = { runs: [], a: null, b: null, sectors: null };
 if (!['prevody', 'brzdy', 'zakruty', 'sektory', 'grafy'].includes(st.tab)) st.tab = 'prevody';
@@ -217,7 +217,7 @@ function data() {
 function render() {
   for (const r of st.runs) if (!r.cls) r.cls = '110';
   const runs = clsRuns();
-  $('mcCls').textContent = CLS(); $('mcEmpty').textContent = `Zatiaľ nie je nahratý žiadny výjazd na motorke ${CLS()}.`;
+  $('mcCls').textContent = CLS(); if (st.runs.length !== lastN) { lastN = st.runs.length; $('mcHelp').open = !lastN; } $('mcEmpty').textContent = `Zatiaľ nie je nahratý žiadny výjazd na motorke ${CLS()}.`;
   for (const r of st.runs) { if (!r.cls) r.cls = '110'; if (!r.circuit) r.circuit = circuitOf(r); if (!r.type) r.type = 'Tréning'; if (!r.tyre) r.tyre = 'suché'; }
   $('mcEmpty').hidden = runs.length > 0;
   renderRuns();
@@ -294,6 +294,11 @@ function cornerMap(svgId, D, marks, colorSeg) {
 const head = D => `<thead><tr><th>Zákruta</th>${D.laps.map(o => `<th class="${kc(o.i)}">${chip(o.i)}<br><span class="mute">${lapTxt(o)}</span></th>`).join('')}</tr></thead>`;
 const num = (i, t) => `<span class="${kc(i)} n">${t}</span>`;
 const when = (d, a, b) => d > 0 ? a : b;
+// najdôležitejšie zistenia: 4 hore, zvyšok schovaný
+const whyList = (arr, empty) => !arr.length ? empty : `<ul class="why">${arr.slice(0, 4).map(n => `<li>${n}</li>`).join('')}</ul>${arr.length > 4 ? `<details class="info"><summary>Ďalšie zistenia (${arr.length - 4})</summary><ul class="why more">${arr.slice(4, 12).map(n => `<li>${n}</li>`).join('')}</ul></details>` : ''}`;
+// karta zákruty: hlavička + riadok pre každé kolo vo farbe kola
+const card = (h, sub, rows, attr = '') => `<div class="gcard"${attr}><div class="gch"><b>${h}</b><span>${sub}</span></div>${rows.join('')}</div>`;
+const crow = (i, main, sm, cls = '') => `<div class="gcr ${kc(i)} ${cls}"><i></i><div><b>${main}</b>${sm ? `<span class="sm">${sm}</span>` : ''}</div></div>`;
 function shifts(L) { // preradenia v kole (dvojité podradenie spojené)
   const out = [];
   for (let k = 4; k < NP - 4; k++) if (L.g[k] !== L.g[k - 1]) {
@@ -342,23 +347,24 @@ function renderBrakes(D) {
   const ref = D.ref, notes = [];
   cornerMap('bMap', D, M => D.laps.slice().reverse().map(o => o.s.map(s => { const [x, y] = M.P(s.kb); return `<circle cx="${x}" cy="${y}" r="${o.i ? 6 : 8}" fill="${LC[o.i]}" stroke="#fff" stroke-width="2"/>`; }).join('')).join(''));
   let maxI = 0, maxD = -1;
-  const rows = D.segs.map((_, i) => `<tr data-z="${i}" class="${st.zoom === i ? 'zsel' : ''}"><td><b>${i + 1}</b><br><span class="mute">detail</span></td>${D.laps.map(o => {
-    const s = o.s[i], r = ref.s[i];
-    const ex = x => `<br><span class="sm">${x.nob ? 'len ubral plyn, bez brzdy' : `plachtí ${D.m(x.kB) - D.m(x.kb)} m · pustí ${D.m(x.kmin) - D.m(x.kR)} m pred vrch.`}</span>`;
-    if (!o.i) return `<td>${num(0, `${D.m(r.kb)} m<br>${Math.round(r.vmax)} km/h${ex(r)}`)}</td>`;
-    const dm = D.m(s.kb) - D.m(r.kb), dt = s.t - r.t, cls = brakeCls(dm);
-    if (Math.abs(dm) > maxD) { maxD = Math.abs(dm); maxI = i; }
-    if (Math.abs(dm) >= 3) notes.push({ w: Math.abs(dm) * 10 + Math.abs(dt), t: `${Math.abs(dm) >= 4 ? '<b class="no">Iný brzdný bod</b>' : '<b class="wa">Pozor</b>'} – zákruta ${i + 1}: v ${LL[o.i]} kole brzdil ${num(o.i, `o ${Math.abs(dm)} m ${when(dm, 'neskôr', 'skôr')}`)}${Math.abs(dt) >= 0.02 ? ` a ${when(dt, 'stratil', 'získal')} ${num(o.i, fS(dt) + ' s')}` : ''}.` });
-    return `<td class="${cls}">${num(o.i, `${Math.abs(dm) <= 2 ? 'rovnako' : `o ${Math.abs(dm)} m ${when(dm, 'neskôr', 'skôr')}`}<br>${Math.round(s.vmax)} km/h${ex(s)}`)}</td>`;
-  }).join('')}</tr>`).join('');
+  const ex = x => x.nob ? 'len ubral plyn, bez brzdy' : `plachtí ${D.m(x.kB) - D.m(x.kb)} m · pustí ${D.m(x.kmin) - D.m(x.kR)} m pred vrcholom`;
+  const cards = D.segs.map((_, i) => { const r = ref.s[i];
+    return card(`Zákruta ${i + 1}`, `brzdí na ${D.m(r.kb)} m`, D.laps.map(o => {
+      const s = o.s[i];
+      if (!o.i) return crow(0, `${D.m(r.kb)} m · ${Math.round(r.vmax)} km/h`, ex(r));
+      const dm = D.m(s.kb) - D.m(r.kb), dt = s.t - r.t;
+      if (Math.abs(dm) > maxD) { maxD = Math.abs(dm); maxI = i; }
+      if (Math.abs(dm) >= 3) notes.push({ w: Math.abs(dm) * 10 + Math.abs(dt), t: `${Math.abs(dm) >= 4 ? '<b class="no">Iný brzdný bod</b>' : '<b class="wa">Pozor</b>'} – zákruta ${i + 1}: v ${LL[o.i]} kole brzdil ${num(o.i, `o ${Math.abs(dm)} m ${when(dm, 'neskôr', 'skôr')}`)}${Math.abs(dt) >= 0.02 ? ` a ${when(dt, 'stratil', 'získal')} ${num(o.i, fS(dt) + ' s')}` : ''}.` });
+      return crow(o.i, `${Math.abs(dm) <= 2 ? 'rovnako' : `o ${Math.abs(dm)} m ${when(dm, 'neskôr', 'skôr')}`} · ${Math.round(s.vmax)} km/h`, ex(s), brakeCls(dm));
+    }), ` data-z="${i}"`); });
   D.segs.forEach((_, i) => D.laps.forEach(o => { const s = o.s[i], r = ref.s[i], cm = D.m(s.kB) - D.m(s.kb), rel = D.m(s.kmin) - D.m(s.kR), rr = D.m(r.kmin) - D.m(r.kR);
     if (!s.nob && cm >= 8 && s.coastT >= 0.25) notes.push({ w: 25 + cm, t: `<b class="wa">Plachtí</b> – zákruta ${i + 1}: v ${LL[o.i]} kole po ubratí plynu ${num(o.i, `${cm} m (${fS(s.coastT, 1)} s)`)} bez brzdy. Ideálne je brzdiť hneď.` });
     if (o.i && !s.nob && !r.nob && rr - rel >= 4) notes.push({ w: 25 + rr - rel, t: `<b class="no">Dobrzďuje</b> – zákruta ${i + 1}: v ${LL[o.i]} kole pustil brzdu až ${num(o.i, rel + ' m')} pred vrcholom (v zelenom ${num(0, rr + ' m')}) a v zákrute mal ${num(o.i, Math.round(s.vmin) + ' km/h')} (zelené ${num(0, Math.round(r.vmin))}).` });
   }));
   notes.sort((a, b) => b.w - a.w);
-  $('bNotes').innerHTML = D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : notes.length ? `<ul class="why">${notes.slice(0, 8).map(n => `<li>${n.t}</li>`).join('')}</ul>` : '<p>Brzdné body sú vo všetkých kolách na rovnakom mieste (rozdiel do 2 m, to je presnosť GPS).</p>';
+  $('bNotes').innerHTML = whyList(notes.map(n => n.t), D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : '<p>Brzdné body sú vo všetkých kolách na rovnakom mieste (rozdiel do 2 m, to je presnosť GPS).</p>');
   if (st.zoom == null || st.zoom >= D.segs.length) st.zoom = maxI;
-  $('bTable').innerHTML = `<table>${head(D)}<tbody>${rows.replace(`data-z="${st.zoom}" class=""`, `data-z="${st.zoom}" class="zsel"`)}</tbody></table>`;
+  $('bTable').innerHTML = `<div class="gcards">${cards.map((c, i) => i === st.zoom ? c.replace('class="gcard"', 'class="gcard zsel"') : c).join('')}</div>`;
   brakeZoom(D, st.zoom);
 }
 function brakeZoom(D, i) {
@@ -377,7 +383,7 @@ function brakeZoom(D, i) {
   const mpp = D.len / NP, n = Math.min(pts.length - 1, 4), p0 = M.P(0), p1 = M.P(n), px = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / (n * mpp) * 5;
   g += `<g transform="translate(16 ${M.H - 18})"><line x1="0" x2="${px}" y1="0" y2="0" stroke="var(--ink)" stroke-width="4"/><line x1="0" x2="0" y1="-6" y2="6" stroke="var(--ink)" stroke-width="2"/><line x1="${px}" x2="${px}" y1="-6" y2="6" stroke="var(--ink)" stroke-width="2"/><text x="${px + 8}" y="5" class="ax" text-anchor="start">5 m</text></g>`;
   M.fin(g);
-  $('bZoomTitle').innerHTML = `Detail zákruty ${i + 1} <span class="mute">– ťukni na inú zákrutu v tabuľke</span>`;
+  $('bZoomTitle').innerHTML = `Detail zákruty ${i + 1} <span class="mute">– ťukni na inú zákrutu nižšie</span>`;
   $('bZoomLeg').innerHTML = D.laps.map(o => { const s = o.s[i], dm = D.m(s.kb) - D.m(r.kb); return `<li>${chip(o.i)} ${num(o.i, o.i ? (Math.abs(dm) <= 2 ? 'brzdí na rovnakom mieste' : `brzdí o ${Math.abs(dm)} m ${dm < 0 ? 'skôr' : 'neskôr'}`) : `brzdí ${D.m(r.kmin) - D.m(s.kb)} m pred vrcholom zákruty`)}, ${Math.round(s.vmax)} km/h → v zákrute ${Math.round(s.vmin)} km/h<br><span class="sm">${s.nob ? 'tu len ubral plyn, bez brzdy' : `po ubratí plynu plachtí ${num(o.i, (D.m(s.kB) - D.m(s.kb)) + ' m')}, brzdu pustí ${num(o.i, (D.m(s.kmin) - D.m(s.kR)) + ' m')} pred vrcholom`}</span></li>`; }).join('')
     + `<li class="sm">Vzor v tejto zákrute (najrýchlejší celý prejazd, ${esc(D.target[i].w)}): v strede <b>${Math.round(D.target[i].v)} km/h</b>, výjazd <b>${Math.round(D.target[i].e)} km/h</b></li>`;
 }
@@ -394,12 +400,12 @@ function renderCorners(D) {
     }
     const T = D.target[i], tg = T.v, rv = ref.s[i].vmin, rt = ref.s[i].t - T.t;
     if (rt >= 0.03) notes.push({ dt: 1 + rt, t: `<b>Vzor</b> – zákruta ${i + 1}: najrýchlejší prejazd mal ${esc(T.w)}: v strede <b>${Math.round(tg)} km/h</b>, výjazd <b>${Math.round(T.e)} km/h</b>. Zelené kolo je tu o ${num(0, fS(rt) + ' s')} pomalšie (v strede ${num(0, Math.round(rv))}, výjazd ${num(0, Math.round(exitV(ref, ref.s[i])))}).` });
-    return `<tr><td><b>${i + 1}</b><br><span class="sm">vzor <b>${Math.round(tg)}</b> → ${Math.round(T.e)}</span></td>${D.laps.map(o => { const s = o.s[i]; const cls = D.laps.length > 1 && hi - lo >= 1 ? (s.vmin === hi ? 'good' : s.vmin === lo ? 'bad' : '') : '';
-      return `<td class="${cls}">${num(o.i, `<b>${Math.round(s.vmin)} km/h</b>${s.t - T.t < 0.03 ? ' ✓' : ` <span class="sm">(+${fS(s.t - T.t)} s)</span>`}<br>${s.gmin}. stupeň<br>výjazd ${Math.round(exitV(o, s))} km/h`)}</td>`; }).join('')}</tr>`;
-  }).join('');
+    return card(`Zákruta ${i + 1}`, `vzor ${Math.round(tg)} → ${Math.round(T.e)} km/h`, D.laps.map(o => { const s = o.s[i]; const cls = D.laps.length > 1 && hi - lo >= 1 ? (s.vmin === hi ? 'good' : s.vmin === lo ? 'bad' : '') : '';
+      return crow(o.i, `${Math.round(s.vmin)} → ${Math.round(exitV(o, s))} km/h`, `${s.gmin}. stupeň · ${s.t - T.t < 0.03 ? '✓ ako vzor' : `+${fS(s.t - T.t)} s za vzorom`}`, cls); }));
+  });
   notes.sort((a, b) => b.dt - a.dt);
-  $('zNotes').innerHTML = !notes.length && D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : notes.length ? `<ul class="why">${notes.slice(0, 8).map(n => `<li>${n.t}</li>`).join('')}</ul>` : '<p>Zákruty sú vo všetkých kolách skoro rovnako rýchle.</p>';
-  $('zTable').innerHTML = `<table>${head(D)}<tbody>${rows}</tbody></table>`;
+  $('zNotes').innerHTML = whyList(notes.map(n => n.t), D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : '<p>Zákruty sú vo všetkých kolách skoro rovnako rýchle.</p>');
+  $('zTable').innerHTML = `<div class="gcards">${rows.join('')}</div>`;
 }
 
 // ---------- Sektory ----------
@@ -408,16 +414,16 @@ function renderSectors(D) {
   const fastestIn = i => D.laps.reduce((x, o) => o.s[i].t < x.s[i].t ? o : x);
   cornerMap('sMap', D, null, i => LC[fastestIn(i).i]);
   const rows = D.segs.map(([a, b], i) => { const w = fastestIn(i);
-    return `<tr><td><b>${i + 1}</b><br><span class="mute">${D.m(a)}–${D.m(b)} m</span></td>${D.laps.map(o => { const t = o.s[i].t, d = t - ref.s[i].t;
-      return `<td class="${D.laps.length > 1 && o === w ? 'good' : ''}">${num(o.i, `<b>${fS(t)}</b>${o.i ? `<br>${Math.abs(d) < 0.005 ? 'rovnako' : (d > 0 ? '+' : '−') + fS(d)}` : ''}`)}</td>`; }).join('')}</tr>`; }).join('');
-  const foot = `<tr class="ideal"><td><b>Celé kolo</b></td>${D.laps.map(o => { const d = (o.lap.dur - ref.lap.dur) / 1000; const dl = o.lap.len - ref.lap.len; return `<td>${num(o.i, `<b>${fT(o.lap.dur / 1000)}</b>${o.i ? `<br>${(d > 0 ? '+' : '−') + fS(d, 3)}` : ''}<br>stopa ${fN(o.lap.len)} m${o.i && dl ? ` (${dl > 0 ? '+' : '−'}${Math.abs(dl)} m)` : ''}`)}</td>`; }).join('')}</tr>`;
+    return card(`Úsek ${i + 1}`, `${D.m(a)}–${D.m(b)} m`, D.laps.map(o => { const t = o.s[i].t, d = t - ref.s[i].t;
+      return crow(o.i, `${fS(t)} s`, o.i ? (Math.abs(d) < 0.005 ? 'rovnako' : (d > 0 ? '+' : '−') + fS(d) + ' s') : '', D.laps.length > 1 && o === w ? 'good' : ''); })); });
+  const foot = `<div class="gcard tot"><div class="gch"><b>Celé kolo</b><span>stopa = dĺžka podľa GPS</span></div>${D.laps.map(o => { const d = (o.lap.dur - ref.lap.dur) / 1000, dl = o.lap.len - ref.lap.len;
+    return crow(o.i, fT(o.lap.dur / 1000), `${o.i ? (d > 0 ? '+' : '−') + fS(d, 3) + ' s · ' : ''}stopa ${fN(o.lap.len)} m${o.i && dl ? ` (${dl > 0 ? '+' : '−'}${Math.abs(dl)} m)` : ''}`); }).join('')}</div>`;
   // ideálne kolo dňa zo všetkých vybraných kôl dňa
   const day = D.list.filter(o => o.run.date === D.ref.run.date && o.run.circuit === D.ref.run.circuit && o.lap.sel);
   const ideal = D.segs.reduce((sum, [a, b]) => sum + Math.min(...day.map(o => tAt(o.lap, b) - tAt(o.lap, a))), 0);
   const bestDay = fastest(day);
-  $('sNotes').innerHTML = `<p>Farba úseku na mape = ktoré kolo tam bolo najrýchlejšie. „Stopa“ = koľko metrov prešiel za kolo podľa GPS (kratšia stopa = viac skracoval; GPS má presnosť asi ±2 m).</p>
-    <p>Ideálne kolo dňa (najlepšie sektory zo všetkých ${day.length} kôl v rozbore) je <b>${fT(ideal)}</b>. Najlepšie odjazdené kolo dňa je ${fT(bestDay.lap.dur / 1000)}, rezerva <b>${fS(bestDay.lap.dur / 1000 - ideal)} s</b>.</p>`;
-  $('sTable').innerHTML = `<table>${head(D).replace('Zákruta', 'Sektor')}<tbody>${rows}${foot}</tbody></table>`;
+  $('sNotes').innerHTML = `<div class="gcards" style="margin:0 0 10px"><div class="gcard"><span class="mute">Ideálne kolo dňa (najlepšie úseky z ${day.length} kôl)</span><b class="big2">${fT(ideal)}</b></div><div class="gcard"><span class="mute">Najlepšie odjazdené kolo dňa</span><b class="big2">${fT(bestDay.lap.dur / 1000)}</b><span class="sm">rezerva ${fS(bestDay.lap.dur / 1000 - ideal)} s</span></div></div>`;
+  $('sTable').innerHTML = `<div class="gcards">${rows.join('')}${foot}</div>`;
 }
 
 // ---------- Grafy ----------
@@ -548,7 +554,7 @@ function init() {
     save(); render();
   });
   $('mcTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.tab = b.dataset.t; save(); render(); } });
-  $('bTable').addEventListener('click', e => { const tr = e.target.closest('tr[data-z]'); if (tr) { st.zoom = +tr.dataset.z; save(); render(); } });
+  $('bTable').addEventListener('click', e => { const c = e.target.closest('[data-z]'); if (c) { st.zoom = +c.dataset.z; save(); render(); $('bZoomTitle').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
   $('gWhich').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) { st.gmap = b.dataset.k; save(); render(); } });
   $('mcEdit').addEventListener('click', () => {
     edit = !edit; $('mcEdit').classList.toggle('main', edit);
