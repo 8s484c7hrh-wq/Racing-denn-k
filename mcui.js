@@ -366,12 +366,12 @@ let sel = null, added = false;
 function sheet() {
   const el = $('dnkBar'); if (!sel) { el.hidden = true; return; }
   const run = st.runs.find(r => r.id === sel.rid), l = run && run.laps[sel.li]; if (!l) { sel = null; el.hidden = true; return; }
-  const k = run.id + '#' + l.n, inA = st.pick.includes(k), np = st.pick.length;
+  const k = run.id + '#' + l.n, inA = st.pick.includes(k), circ = x => (st.runs.find(r => r.id === x.split('#')[0]) || {}).circuit, other = st.pick.some(x => circ(x) !== run.circuit), np = st.pick.filter(x => circ(x) === run.circuit).length;
   el.hidden = false;
   el.innerHTML = added
     ? `<span class="st">✓ Pridané do Analýzy</span><span class="mute">V Analýze ${plural(np, 'je', 'sú', 'je')} ${np} ${plural(np, 'kolo', 'kolá', 'kôl')} na porovnanie (najviac 4).</span><div class="btns"><button class="main" data-a="open">Otvoriť Analýzu</button><button data-a="close">Pridať ďalšie</button></div>`
     : `<span class="st">${esc(skDate(run.date))} ${esc(run.time)} · ${l.n}. kolo · ${fT(l.dur / 1000)}</span>
-      ${inA ? '<span class="mute">Toto kolo už je v Analýze.</span>' : np >= 4 ? '<span class="mute">V Analýze sú už 4 kolá. Najprv jedno vyhoď v Analýze.</span>' : ''}
+      ${inA ? '<span class="mute">Toto kolo už je v Analýze.</span>' : other && !np ? '<span class="mute">V Analýze sú kolá z iného okruhu – po pridaní sa z porovnania vyhodia (v Denníku ostanú).</span>' : np >= 4 ? '<span class="mute">V Analýze sú už 4 kolá. Najprv jedno vyhoď v Analýze.</span>' : ''}
       <div class="btns">${inA ? '<button data-a="rem">Vyhodiť z Analýzy</button><button class="main" data-a="open">Otvoriť Analýzu</button>' : np >= 4 ? '<button class="main" data-a="open">Otvoriť Analýzu</button>' : '<button class="main" data-a="add">Pridať do Analýzy</button>'}<button data-a="close">Zrušiť</button></div>`;
 }
 // ---------- Denník: okruh → (rekord) → dni → výjazdy (stopky aj MyChron, Matias aj súperi) → kolá ----------
