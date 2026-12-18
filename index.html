@@ -34,7 +34,7 @@ button{font:600 16px Barlow,sans-serif;min-height:48px;padding:0 16px;border-rad
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 button.main{background:var(--red);color:#fff;border-color:var(--red)}
 .btns{display:flex;flex-wrap:wrap;gap:8px}.btns>button{flex:1 1 auto}
-#tap{width:100%;flex:1;min-height:46vh;border-radius:18px;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;align-content:center;gap:6px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#tap{width:100%;flex:1;min-height:46vh;border-radius:18px;border:0;background:#141414;color:#fff;display:grid;place-items:center;align-content:center;gap:6px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #tap .clock{font:700 clamp(64px,22vw,128px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 #tap .hint{font-size:16px;opacity:.75}
 #tap.run{background:#0f2f1e;color:#fff}
@@ -203,6 +203,9 @@ body.rival .mo{display:none}
 .gcard.tot{background:light-dark(#eef0ff,#22253a)}
 .why.more{margin-top:0}
 .big2{font:700 30px/1.1 "Barlow Condensed",sans-serif}
+.fig span.clsb{display:inline-block;font-size:13px;padding:0 6px;color:var(--bg)}
+.sfig{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 14px}.sfig b{font:700 clamp(30px,9vw,40px)/1.05 "Barlow Condensed",sans-serif;display:block}.sfig em{font-style:normal;display:block}
+#saveBtn{display:none}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -217,8 +220,10 @@ body.rival .mo{display:none}
 
   <!-- STOPKY -->
   <div class="page" id="p-stopky">
-    <div class="where"><span>Okruh: <b id="sName">–</b></span><span class="mute">rekord <b id="sPb" style="font-size:18px">–</b></span></div>
-    <div class="today" id="sToday" hidden><span>Dnes najlepšie <b id="sTodayT"></b></span><span id="sTodayD" class="d"></span></div>
+    <section class="sfig"><span id="sName" hidden></span>
+      <div class="fig"><span>Rekord <span id="sCls" class="clsb"></span></span><b id="sPb">–</b></div>
+      <div class="fig"><span>Dnes najlepšie</span><b id="sTodayT">–</b><em id="sTodayD" class="d"></em></div>
+    </section>
     <div class="who" id="who"><span>Stopujem:</span><button data-w="m" class="on">Matias</button><button data-w="r">Súper</button>
       <span id="rivalBox" hidden><input id="r_num" inputmode="numeric" placeholder="číslo" aria-label="Štartové číslo súpera"><input id="r_name" placeholder="meno" aria-label="Meno súpera"></span></div>
     <div class="tapwrap">
@@ -241,7 +246,7 @@ body.rival .mo{display:none}
         <p class="mute" style="margin:0">Modrý výjazd súpera uvidíš medzi našimi a porovnáš. Keď ho už nepotrebuješ, vymažeš ho.</p></div>
       <div id="ask" class="ask">
         <p class="vq">Nahrať údaje o jazde?</p>
-        <div class="btns"><button class="main voice" id="recBtn" type="button">🎤 Nahrať údaje</button><button id="skipBtn" type="button">Preskočiť – uložiť</button></div>
+        <div class="btns"><button class="main voice" id="recBtn" type="button">🎤 Nahrať údaje</button><button id="skipBtn" type="button">Uložiť bez diktovania</button></div>
       </div>
       <div id="rec" class="voicebox" hidden>
         <p class="vq" id="recState">Počúvam… hovor</p>
@@ -265,8 +270,9 @@ body.rival .mo{display:none}
         <label class="mo">Počasie<input id="f_wx" placeholder="sucho"></label>
         <label class="wide">Poznámka<input id="f_note"></label>
       </div>
+      <div class="btns" style="margin-top:8px"><button class="main" type="button" id="manSave">Uložiť s týmito údajmi</button></div>
       </details>
-      <div class="btns" style="margin-top:10px"><button class="main" id="saveBtn">Uložiť</button><button id="discard">Zahodiť</button></div>
+      <div class="btns" style="margin-top:10px"><button class="main" id="saveBtn">Uložiť</button><button id="discard">Zahodiť výjazd</button></div>
       <p class="mute" id="discardNote" hidden>Ťukni „Zahodiť“ ešte raz, kolá sa vymažú.</p>
     </section>
   </div>
@@ -447,7 +453,7 @@ function render() {
   $('bikes').innerHTML = db.bikes.map(b => `<option>${esc(b)}</option>`).join('');
   const tag = ` <span class="clsb">${esc(db.cls)}</span>`, pb = PB(cur), goal = GOAL(cur), ses = mine(cur);
   $('sName').textContent = cur.name; $('vName').innerHTML = esc(cur.name) + tag; $('oName').innerHTML = esc(cur.name) + tag;
-  $('sPb').innerHTML = (pb ? fmtPb(pb.t) : '–') + tag;
+  $('sPb').textContent = pb ? fmtPb(pb.t) : '–'; $('sCls').textContent = db.cls;
   $('pb').textContent = fmtPb(pb && pb.t);
   $('goal').textContent = fmtPb(goal);
   $('pbNote').textContent = 'Motorka ' + db.cls + (pb && pb.note ? ' · rekord: ' + pb.note : ' · zatiaľ bez rekordu');
@@ -455,8 +461,8 @@ function render() {
   const todayStr = new Date().toLocaleDateString('sk');
   const all = ses.filter(s => s.date === todayStr).flatMap(s => s.laps).concat(run.laps);
   $('today').textContent = all.length ? fmtLap(Math.min(...all)) : '–';
-  $('sToday').hidden = !all.length;
-  if (all.length) { const tb = Math.min(...all), dd = pb ? tb - pb.t : null; $('sTodayT').textContent = fmtLap(tb); $('sTodayD').className = 'd ' + (dd > 0 ? 'plus' : 'minus'); $('sTodayD').textContent = dd == null ? '' : (dd > 0 ? '+' : '−') + Math.abs(dd).toFixed(1).replace('.', ',') + ' od rekordu'; }
+  $('sTodayT').textContent = '–'; $('sTodayD').textContent = '';
+  if (all.length) { const tb = Math.min(...all), dd = pb ? tb - pb.t : null; $('sTodayT').textContent = fmtLap(tb); $('sTodayD').className = 'd ' + (dd > 0 ? 'plus' : 'minus'); $('sTodayD').textContent = dd == null ? '' : (dd > 0 ? '+' : '−') + Math.abs(dd).toFixed(1).replace('.', ',') + ' s od rekordu'; }
   $('clist').innerHTML = db.circuits.map(c => `<li><button data-id="${esc(c.id)}" class="${c === cur ? 'on' : ''}">${esc(c.name)}${c === cur ? ' (teraz)' : ''}</button></li>`).join('');
   // hodnotenie kôl vo výjazde: neplatné (o viac ako 3 s pomalšie než najrýchlejšie – výjazd, depo, zjazd) preškrtnuté,
   // najrýchlejšie celé zelené, len jedno najpomalšie celé červené, ostatné 1–3 zelené alebo červené paličky ako signál
@@ -733,7 +739,7 @@ function prefill() {
     if (last.date === new Date().toLocaleDateString('sk')) { if (['Tréning', 'Kvalifikácia', 'Preteky'].includes(last.type)) $('f_type').value = last.type; if (last.air) $('f_air').value = last.air; if (last.wx) $('f_wx').value = last.wx; }
   }
   changed = {}; $('ask').hidden = false; $('rec').hidden = true; $('rq').hidden = who !== 'r';
-  $('skipBtn').textContent = last ? 'Preskočiť – ako minule' : 'Preskočiť – uložiť';
+  $('skipBtn').textContent = last ? 'Uložiť – údaje ako minule' : 'Uložiť bez diktovania';
   showVals();
 }
 document.getElementById('saveForm').addEventListener('input', () => showVals());
@@ -763,6 +769,7 @@ $('recAgain').addEventListener('click', () => { stopRec(); for (const k of FIELD
 $('recCancel').addEventListener('click', () => { stopRec(); for (const k of FIELDS) $('f_' + k).value = before[k]; changed = {}; $('rec').hidden = true; $('ask').hidden = false; showVals(); });
 $('recSave').addEventListener('click', () => { stopRec(); $('saveBtn').click(); });
 $('skipBtn').addEventListener('click', () => $('saveBtn').click());
+$('manSave').addEventListener('click', () => $('saveBtn').click());
 
 // súper: kam zaradiť
 let rivCmp = true;
