@@ -6,6 +6,7 @@ zle číta malé písmo → veľké písmo, silný kontrast, kroky po jednom (�
 ## Čo to je
 PWA na GitHub Pages: https://8s484c7hrh-wq.github.io/Racing-denn-k/ (vetva main = produkcia, nasadí sa samo ~1 min).
 Matias jazdí Ohvale 110 (a 160). Domáci okruh SKC (Slovakia Karting Center), rekord 1:04,326, cieľ 1:02.
+Tlačidlá motorky 110–190: logo Ohvale (ohvale.png, z Michalovej fotky; pri zdieľaní appky iným odstrániť – ochranná známka).
 Farba appky (--red): vínová #9e2a3a (Michal 18.12., silná červená ťahala oči).
 Appka: stopky na okruhu, denník výjazdov, rozbor dát z MyChronu (.xrk), synchronizácia cez Firebase.
 
@@ -16,7 +17,7 @@ Appka: stopky na okruhu, denník výjazdov, rozbor dát z MyChronu (.xrk), synch
 - `cloud.js` (~16 KB) – Firebase prihlásenie + synchronizácia (`window.CLOUD`).
 - `fb.js` (220 KB, NEČÍTAŤ) – zabalené Firebase SDK (esbuild IIFE `window.FB`; gstatic je pre Clauda blokovaný). Zdroj na prebalenie: npm firebase + esbuild, exporty auth (email/heslo) a firestore/lite.
 - `mc-vzorka.json` (356 KB, NEČÍTAŤ) – vzorka 2 výjazdov SKC 9. 8. 2026 (načíta sa, keď nie sú žiadne dáta).
-- `sw.js` – offline cache. **Pri každej zmene zvýš `CACHE` ('racing-vNN') a over `wc -c sw.js` (~1068 B, raz sa omylom vyprázdnil).**
+- `sw.js` – offline cache. **Pri každej zmene zvýš `CACHE` ('racing-vNN') a over `wc -c sw.js` (~1082 B, raz sa omylom vyprázdnil).**
 - `manifest.json`, `icon.svg`, `icon-180/192/512.png` – meno LapCoach, ikona = čierne stopky s gombíkmi, zelený stúpajúci graf, červený bod.
 
 ## Dáta
