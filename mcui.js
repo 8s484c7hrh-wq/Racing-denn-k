@@ -225,7 +225,7 @@ function renderRuns() {
       ${days.map(d => {
         const dr = rs.filter(([r]) => r.date === d), key = c + '|' + d, types = [...new Set(dr.map(([r]) => r.type))].join(', ');
         const best = Math.min(...dr.map(([r]) => (bestLap(r) || { dur: 1e9 }).dur));
-        return `<details class="lday" data-d="${esc(key)}"${st.openD === key ? ' open' : ''}><summary><b>${esc(skDate(d))}</b> · ${esc(types)} · ${dr.length} ${plural(dr.length, 'výjazd', 'výjazdy', 'výjazdov')} · najlepšie ${best < 1e9 ? fT(best / 1000) : '–'}</summary>
+        return `<details class="lday" data-d="${esc(key)}"${st.openD === key ? ' open' : ''}><summary><span class="ldd"><b>${esc(skDate(d))}</b><em>${best < 1e9 ? fT(best / 1000) : '–'}</em></span><span class="mute">${esc(types)} · ${dr.length} ${plural(dr.length, 'výjazd', 'výjazdy', 'výjazdov')}</span></summary>
           ${dr.map(([run, ri]) => {
             const bl = bestLap(run), ed = st.editRun === run.id;
             return `<div class="lrun" data-ri="${ri}">
@@ -310,7 +310,8 @@ function renderGears(D) {
       else if (r && e) { const dm = D.m(e.k) - D.m(r.k), dv = e.v - r.v; if (Math.abs(dm) >= 8 || Math.abs(dv) >= 3) notes.push(`${r.up ? 'Hore' : 'Dole'} na ${r.to}.: v ${LL[x.i]} kole ${num(x.i, Math.abs(dm) >= 8 ? `o ${Math.abs(dm)} m ${when(dm, 'neskôr', 'skôr')}` : 'na rovnakom mieste')}${Math.abs(dv) >= 3 ? `, pri rýchlosti ${num(x.i, Math.round(e.v) + ' km/h')} (zelené ${num(0, Math.round(r.v))})` : ''}.`); }
     } }
   $('gTable').innerHTML = `${notes.length ? `<ul class="why">${notes.map(n => `<li>${n}</li>`).join('')}</ul>` : D.laps.length > 1 ? '<p>Vo všetkých kolách radí na rovnakých miestach.</p>' : ''}
-    <table>${head(D).replace('Zákruta', 'Kde radí')}<tbody>${groups.map(q => `<tr><td><b>${q.up ? '▲ hore' : '▼ dole'} na ${q.to}.</b><br><span class="mute">${D.m(q.k)} m od štartu</span></td>${D.laps.map(x => { const e = q.ev[x.i]; return `<td>${e ? num(x.i, `${!e.up && e.from - e.to > 1 ? `o ${e.from - e.to} stupne<br>` : ''}${Math.round(e.v)} km/h<br>${fN(e.r)} ot.`) : '<span class="mute">neradí</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
+    <div class="gcards">${groups.map(q => `<div class="gcard"><div class="gch"><b>${q.up ? '▲ hore' : '▼ dole'} na ${q.to}.</b><span>${D.m(q.k)} m od štartu</span></div>
+      ${D.laps.map(x => { const e = q.ev[x.i]; return `<div class="gcr ${kc(x.i)}"><i></i>${e ? `<b>${Math.round(e.v)} km/h</b><span>${fN(e.r)} ot.${!e.up && e.from - e.to > 1 ? ` · o ${e.from - e.to} stupne` : ''}</span>` : '<span class="mute">neradí</span>'}</div>`; }).join('')}</div>`).join('')}</div>`;
 }
 
 // ---------- Brzdné body ----------
