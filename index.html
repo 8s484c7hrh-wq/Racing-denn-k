@@ -349,6 +349,20 @@ table.gt td{color:var(--kt)}table.gt .gs{font:700 26px/1 "Barlow Condensed",sans
         <p class="mute">Ak napíšeš názov okruhu, ktorý už existuje, oba okruhy sa spoja do jedného aj s výjazdmi.</p>
         <div class="btns" style="margin-top:8px"><button id="renSave">Uložiť názov</button></div></details>
     </section>
+    <section>
+      <h2>Zmeniť okruh</h2>
+      <ul class="hist clist" id="clist"></ul>
+    </section>
+    <section>
+      <h2>Nový okruh</h2>
+      <p class="mute" id="addInfo">Použi len vtedy, keď stojíš na novom okruhu. Aplikácia nájde okruhy v okolí na mape.</p>
+      <div class="btns"><button id="findBtn">Hľadať okruh tu na mape</button></div>
+      <div id="cands" class="btns" style="margin-top:8px"></div>
+      <div id="addForm" hidden>
+        <div class="form" style="margin-top:8px"><label class="wide">Názov okruhu<input id="newName" placeholder="napríklad Aspar"></label></div>
+        <div class="btns" style="margin-top:8px"><button class="main" id="addBtn">Pridať okruh</button></div>
+      </div>
+    </section>
     <section class="bk" id="cloud">
       <h2>☁️ Dáta na internete</h2>
       <p id="cloudWho" class="mute" style="margin:0"></p>
@@ -368,20 +382,6 @@ table.gt td{color:var(--kt)}table.gt .gs{font:700 26px/1 "Barlow Condensed",sans
       <p class="mute" id="bkInfo" style="margin:0"></p>
       <div class="btns"><button class="main" id="bkSave">Uložiť zálohu</button><label class="filebtn" style="background:var(--card);color:var(--ink);border:1px solid var(--line)"><input type="file" id="bkLoad" accept=".json,application/json">Načítať zálohu</label></div>
       <p class="mute" id="bkNote" style="margin:0"></p>
-    </section>
-    <section>
-      <h2>Zmeniť okruh</h2>
-      <ul class="hist clist" id="clist"></ul>
-    </section>
-    <section>
-      <h2>Nový okruh</h2>
-      <p class="mute" id="addInfo">Použi len vtedy, keď stojíš na novom okruhu. Aplikácia nájde okruhy v okolí na mape.</p>
-      <div class="btns"><button id="findBtn">Hľadať okruh tu na mape</button></div>
-      <div id="cands" class="btns" style="margin-top:8px"></div>
-      <div id="addForm" hidden>
-        <div class="form" style="margin-top:8px"><label class="wide">Názov okruhu<input id="newName" placeholder="napríklad Aspar"></label></div>
-        <div class="btns" style="margin-top:8px"><button class="main" id="addBtn">Pridať okruh</button></div>
-      </div>
     </section>
   </div>
 
@@ -606,7 +606,7 @@ function locate() {
 $('clist').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (run.on || run.laps.length) { $('addInfo').textContent = 'Najprv ukonči a ulož výjazd, potom zmeň okruh.'; return; }
-  open(db.circuits.find(c => c.id === b.dataset.id));
+  open(db.circuits.find(c => c.id === b.dataset.id)); scrollTo({ top: 0, behavior: 'smooth' }); // vybraný okruh je hore aj s premenovaním
 });
 $('renSave').addEventListener('click', () => {
   const n = $('renIn').value.trim().slice(0, 40); if (!cur || !n || n === cur.name) return;
