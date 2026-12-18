@@ -558,7 +558,7 @@ function renderGears(D) {
     if (sh.some(q => q.length)) rows.push(`<tr class="gshift"><th>${i + 1} / ${(i + 1) % n + 1}</th>${D.laps.map((x, j) => `<td class="${kc(x.i)}">${sh[j].map(arrow).join('<br>') || '<span class="mute">–</span>'}</td>`).join('')}</tr>`);
   }
   $('gTable').innerHTML = `${verd.join('')}${tip}
-    <table class="gt"><thead><tr><th>Zákruta</th>${D.laps.map(x => `<th class="${kc(x.i)}">${chip(x.i)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>
+    <table class="gt"><thead><tr><th>Zákruta</th>${D.laps.map(x => `<th class="${kc(x.i)}"><b class="gtt">${fT(x.lap.dur / 1000)}</b><br><span class="sm">${esc(skDate(x.run.date))}, ${x.lap.n}. kolo</span></th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>
     <p class="mute">Riadok so zákrutou: stupeň a rýchlosť vo vrchole zákruty. Riadok „4 / 5“ = medzi zákrutou 4 a 5 radí: <span class="ga up"><b>▲</b></span> hore, <span class="ga dn"><b>▼</b></span> dole. <span class="gdiff">Oranžové políčko</span> = iný stupeň ako v zelenom kole.</p>`;
   const bt = $('gRpm'); if (bt) bt.onclick = () => { const v = parseInt(prompt(`Cieľové otáčky na konci rovinky pre motorku ${CLS()}:`, rpmT()), 10); if (v > 3000 && v < 20000) { st.rpmT = st.rpmT || {}; st.rpmT[CLS()] = v; save(); render(); } };
 }
