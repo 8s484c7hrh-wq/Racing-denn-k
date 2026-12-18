@@ -38,6 +38,7 @@ function note(t) { const el = $('mcNote'); el.textContent = t; el.hidden = !t; }
 function isoDate(d) { const m = String(d).match(/^(\d\d)\/(\d\d)\/(\d{4})$/); return m ? `${m[3]}-${m[1]}-${m[2]}` : d; }
 function skDate(iso) { const m = String(iso).match(/^(\d{4})-(\d\d)-(\d\d)$/); return m ? `${+m[3]}. ${+m[2]}. ${m[1]}` : iso; }
 
+const okLap = (dur, len) => dur >= 15000 && len >= 200; // kratšie „kolá“ sú chyba záznamu (napr. 5 s)
 async function addFiles(files, quiet) {
   await ready;
   let added = 0, fixed = 0; const msgs = [];
@@ -58,10 +59,10 @@ async function addFiles(files, quiet) {
     let shape = null, bestDur = 1e12;
     for (const l of x.laps) {
       const d = MC.lapData(x, l);
-      if (!d) continue;
+      if (!d || !okLap(l.dur, d.len)) continue;
       laps.push({ n: l.n, dur: l.dur, len: Math.round(d.len), t: d.t.map(v => +v.toFixed(3)), v: d.v.map(v => +v.toFixed(1)), r: d.r, lat: d.lat, lon: d.lon });
     }
-    if (laps.length < 2) { msgs.push(`V súbore ${f.name} je málo kôl.`); continue; }
+    if (laps.length < 2) { msgs.push(`${f.name}: menej ako 2 platné kolá – vynechaný.`); continue; }
     const peaks = MC.gears(laps);
     // predvolený výber: bez výjazdového a zjazdového kola a bez kôl pomalších o viac ako 7 %
     const mid = laps.slice(1, -1), best = Math.min(...(mid.length ? mid : laps).map(l => l.dur));
@@ -82,11 +83,32 @@ async function addFiles(files, quiet) {
     added++;
   }
   st.runs.sort((a, b) => a.id < b.id ? -1 : 1);
-  save();
+  tidy(); save();
   note(msgs.join(' ') + (added ? ` Nahraté: ${added} ${plural(added, 'výjazd', 'výjazdy', 'výjazdov')}.` : '') + (fixed ? ` Doplnená stopa (metre v zákrutách) pri ${fixed} ${plural(fixed, 'výjazde', 'výjazdoch', 'výjazdoch')}.` : ''));
   render();
 }
 
+
+// upratanie: chybné záznamy (kolá pod 15 s) a ten istý okruh vytvorený viackrát („Pánov 2“, „Pánov 3“ …)
+function tidy() {
+  const db = window.RD && RD.db; if (!db) return;
+  let ch = false;
+  for (const r of st.runs) { const n0 = r.laps.length; r.laps = r.laps.filter(l => okLap(l.dur, l.len)); if (r.laps.length !== n0) ch = true; }
+  const n0 = st.runs.length; st.runs = st.runs.filter(r => r.laps.length >= 2); if (st.runs.length !== n0) ch = true;
+  const isMc = c => /MyChron/.test(c.shapeNote || '');
+  const dist = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180));
+  for (const c of db.circuits.slice()) {
+    if (!isMc(c) || !db.circuits.includes(c)) continue;
+    const base = (c.name.match(/^(.*\S) \d+$/) || [])[1];
+    const into = db.circuits.find(o => o.name === base) || db.circuits.slice(0, db.circuits.indexOf(c)).find(o => dist(o, c) < 1000);
+    if (!into) continue;
+    into.sessions = [...(into.sessions || []), ...(c.sessions || [])]; into.rivals = [...(into.rivals || []), ...(c.rivals || [])];
+    for (const r of st.runs) if (r.circuit === c.name) r.circuit = into.name;
+    db.circuits.splice(db.circuits.indexOf(c), 1); ch = true;
+  }
+  for (const c of db.circuits.slice()) if (isMc(c) && !(c.sessions || []).length && !(c.rivals || []).length && !st.runs.some(r => r.circuit === c.name)) { db.circuits.splice(db.circuits.indexOf(c), 1); ch = true; }
+  if (ch) { const keys = new Set(st.runs.flatMap(r => r.laps.map(l => r.id + '#' + l.n))); st.pick = (st.pick || []).filter(k => keys.has(k)); save(); RD.save(); }
+}
 // ---------- priečinok MyChronu: vyberie sa raz, potom „Načítať nové“ nahrá všetko nové ----------
 const idb = (mode, fn) => new Promise((res, rej) => { const o = indexedDB.open('racing', 1); o.onupgradeneeded = () => o.result.createObjectStore('kv'); o.onerror = () => rej(o.error);
   o.onsuccess = () => { const t = o.result.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }; });
@@ -207,7 +229,7 @@ const bestLap = run => run.laps.filter(l => l.sel).reduce((x, l) => !x || l.dur 
 function circuitOf(run) {
   let db = window.RD && RD.db; if (!db) try { db = JSON.parse(localStorage.getItem('racing.v1')); } catch (e) {}
   const p = run.shape && run.shape[0]; if (!p) return 'Neznámy okruh';
-  let best = null, bd = 3000;
+  let best = null, bd = 1500;
   for (const c of (db && db.circuits) || [{ name: 'Slovakia Karting Center', lat: 48.0494, lon: 17.5684 }]) {
     const d = Math.hypot((c.lat - p[0]) * 111320, (c.lon - p[1]) * 111320 * Math.cos(p[0] * Math.PI / 180));
     if (d < bd) { bd = d; best = c.name; }
@@ -225,7 +247,8 @@ async function newCircuit(run, fname) {
     const e = j.elements.find(e => e.tags && e.tags.name); if (e) name = e.tags.name;
   } catch (e) {}
   if (!name) { const seg = String(fname).replace(/\.xrk$/i, '').split('_').map(x => x.trim()).filter(Boolean); name = seg.length >= 3 ? seg[2] : 'Okruh ' + skDate(run.date); }
-  let n = name, k = 2; while (db.circuits.some(c => c.name === n)) n = name + ' ' + k++;
+  if (db.circuits.some(c => c.name === name)) return name; // rovnaký názov = ten istý okruh
+  const n = name;
   db.circuits.push({ id: 'c' + Date.now() + Math.floor(Math.random() * 1000), name: n, lat: p[0], lon: p[1], radius: 1500, pb: null, goal: null, pbs: {}, goals: {}, shape: run.shape, shapeNote: 'presný tvar z GPS MyChronu (' + skDate(run.date) + ')', sessions: [], rivals: [] });
   RD.save();
   return n;
@@ -818,7 +841,7 @@ function init() {
     });
   }
   let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
-  render(); ready.then(() => { render(); sample(); });
+  render(); ready.then(() => { tidy(); render(); sample(); });
 }
 
 // prvé otvorenie: nahrá sa vzorka z 9. 8. 2026 (2 výjazdy), aby bolo čo pozerať aj v telefóne

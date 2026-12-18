@@ -340,8 +340,9 @@ table.gt td{color:var(--kt)}table.gt .gs{font:700 26px/1 "Barlow Condensed",sans
         <label class="wide">Cieľový čas na tomto okruhu<input id="goalIn" placeholder="napríklad 1:03,5"></label>
       </div>
       <div class="btns" style="margin-top:8px"><button id="goalSave">Uložiť cieľ</button></div>
-      <details class="info" style="margin-top:8px"><summary>Premenovať okruh</summary>
+      <details class="info" style="margin-top:8px"><summary>Premenovať alebo spojiť okruh</summary>
         <div class="form"><label class="wide">Názov okruhu<input id="renIn"></label></div>
+        <p class="mute">Ak napíšeš názov okruhu, ktorý už existuje, oba okruhy sa spoja do jedného aj s výjazdmi.</p>
         <div class="btns" style="margin-top:8px"><button id="renSave">Uložiť názov</button></div></details>
     </section>
     <section class="bk">
@@ -591,8 +592,13 @@ $('clist').addEventListener('click', e => {
 });
 $('renSave').addEventListener('click', () => {
   const n = $('renIn').value.trim().slice(0, 40); if (!cur || !n || n === cur.name) return;
-  if (db.circuits.some(c => c.name === n)) { $('renIn').value = ''; $('renIn').placeholder = 'Taký okruh už existuje'; return; }
-  const old = cur.name; cur.name = n; save();
+  const into = db.circuits.find(c => c.name === n), old = cur.name;
+  if (into) { // rovnaký názov = spojiť do jedného okruhu
+    into.sessions = [...(into.sessions || []), ...(cur.sessions || [])]; into.rivals = [...(into.rivals || []), ...(cur.rivals || [])];
+    into.pbs = into.pbs || {}; for (const k of Object.keys(cur.pbs || {})) if (!into.pbs[k] || (cur.pbs[k] && cur.pbs[k].t < into.pbs[k].t)) into.pbs[k] = cur.pbs[k];
+    db.circuits.splice(db.circuits.indexOf(cur), 1); cur = into;
+  } else cur.name = n;
+  save();
   (async () => { try { await MCDATA.ready; const mc = MCDATA.get(); for (const r of mc.runs) if (r.circuit === old) r.circuit = n; await MCDATA.put(mc); } catch (e) {} location.reload(); })();
 });
 $('goalSave').addEventListener('click', () => { if (cur) { (cur.goals = cur.goals || {})[db.cls] = parseTime($('goalIn').value); save(); render(); } });
