@@ -13,14 +13,15 @@ const KNOWN = { '2026-08-09 09:30:15': ['14', '34'], '2026-08-09 13:36:06': ['14
 // pevné číslovanie zákrut (vrcholy v metroch od cieľa / dĺžka kola), podľa Michala: SKC má 11 zákrut
 // 1–5, 6 ľavý vracák, 7 rýchla ľavá, 8, 9 pravá, 10 rýchla pravá, 11 ľavá na cieľovú rovinku
 const CORNERS = { 'Slovakia Karting Center': [124, 199, 315, 435, 613, 664, 770, 829, 880, 925, 984].map(m => m / 1103) };
-let st, lastN = -1;
-try { st = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-if (!st || !Array.isArray(st.runs)) st = { runs: [], a: null, b: null, sectors: null };
-if (!['prevody', 'brzdy', 'zakruty', 'sektory', 'grafy'].includes(st.tab)) st.tab = 'prevody';
+// dáta MyChronu sú v IndexedDB (stovky MB); staré z localStorage (max ~5 MB) sa presunú pri prvom spustení
+let st = { runs: [], a: null, b: null, sectors: null }, lastN = -1, loaded = false, saveT = 0;
+const fix = () => { if (!st || !Array.isArray(st.runs)) st = { runs: [], a: null, b: null, sectors: null }; if (!['prevody', 'brzdy', 'zakruty', 'sektory', 'grafy'].includes(st.tab)) st.tab = 'prevody'; };
+fix();
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(st)); return true; }
-  catch (e) { note('Pamäť prehliadača je plná. Odstráň starší výjazd a skús znova.'); return false; }
+  if (!loaded) return false;
+  clearTimeout(saveT); saveT = setTimeout(flush, 300); return true;
 }
+function flush() { return idb('readwrite', s => s.put(st, 'mc')).catch(() => note('Výjazdy sa nepodarilo uložiť – pamäť prehliadača je plná.')); }
 
 const fT = s => { const m = Math.floor(s / 60), r = (s - m * 60).toFixed(3); return m + ':' + r.padStart(6, '0').replace('.', ','); };
 const fS = (s, d = 2) => Math.abs(s).toFixed(d).replace('.', ',');
@@ -38,6 +39,7 @@ function isoDate(d) { const m = String(d).match(/^(\d\d)\/(\d\d)\/(\d{4})$/); re
 function skDate(iso) { const m = String(iso).match(/^(\d{4})-(\d\d)-(\d\d)$/); return m ? `${+m[3]}. ${+m[2]}. ${m[1]}` : iso; }
 
 async function addFiles(files, quiet) {
+  await ready;
   let added = 0; const msgs = [];
   for (const f of files) {
     if (!/\.xrk$/i.test(f.name)) { msgs.push(`${f.name} nie je súbor z MyChronu (má končiť .xrk).`); continue; }
@@ -83,7 +85,15 @@ async function addFiles(files, quiet) {
 // ---------- priečinok MyChronu: vyberie sa raz, potom „Načítať nové“ nahrá všetko nové ----------
 const idb = (mode, fn) => new Promise((res, rej) => { const o = indexedDB.open('racing', 1); o.onupgradeneeded = () => o.result.createObjectStore('kv'); o.onerror = () => rej(o.error);
   o.onsuccess = () => { const t = o.result.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }; });
+const ready = (async () => {
+  let ls = null; try { ls = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  let saved = null; try { saved = await idb('readonly', s => s.get('mc')); } catch (e) {}
+  st = ls && Array.isArray(ls.runs) ? ls : saved; fix(); loaded = true;
+  if (ls) { try { await flush(); localStorage.removeItem(KEY); } catch (e) {} }
+})();
+window.MCDATA = { ready, get: () => st, put: async o => { await ready; st = o; fix(); await flush(); } };
 async function scanDir(pick) {
+  await ready;
   let h = null;
   try { h = pick ? null : await idb('readonly', s => s.get('dir')); } catch (e) {}
   if (!h) { h = await window.showDirectoryPicker({ id: 'mychron', mode: 'read' }); try { await idb('readwrite', s => s.put(h, 'dir')); } catch (e) {} }
@@ -97,7 +107,7 @@ async function scanDir(pick) {
   await walk(h, '', 0);
   if (!found.length) { note(`Žiadne nové výjazdy. (Priečinok: ${h.name})`); return; }
   found.sort((a, b) => a.key < b.key ? 1 : -1); // najnovšie dátumy prvé
-  const batch = found.slice(0, 10), files = [];
+  const batch = found.slice(0, 40), files = [];
   for (const x of batch) { try { files.push(await x.e.getFile()); } catch (e) {} }
   await addFiles(files, true);
   st.seen = [...seen, ...batch.map(x => x.key)]; save();
@@ -672,12 +682,12 @@ function init() {
     });
   }
   let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
-  render();
+  render(); ready.then(() => { render(); sample(); });
 }
 
 // prvé otvorenie: nahrá sa vzorka z 9. 8. 2026 (2 výjazdy), aby bolo čo pozerať aj v telefóne
 async function sample() {
-  if (st.vzorka || st.runs.length) return;
+  if (!loaded || st.vzorka || st.runs.length) return;
   try {
     const r = await fetch('mc-vzorka.json', { cache: 'no-cache' }); const o = await r.json();
     if (st.runs.length) return;

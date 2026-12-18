@@ -585,8 +585,8 @@ $('clist').addEventListener('click', e => {
 $('renSave').addEventListener('click', () => {
   const n = $('renIn').value.trim().slice(0, 40); if (!cur || !n || n === cur.name) return;
   if (db.circuits.some(c => c.name === n)) { $('renIn').value = ''; $('renIn').placeholder = 'Taký okruh už existuje'; return; }
-  try { const mc = JSON.parse(localStorage.getItem('racing.mc')); if (mc && mc.runs) { for (const r of mc.runs) if (r.circuit === cur.name) r.circuit = n; localStorage.setItem('racing.mc', JSON.stringify(mc)); } } catch (e) {}
-  cur.name = n; save(); location.reload();
+  const old = cur.name; cur.name = n; save();
+  (async () => { try { await MCDATA.ready; const mc = MCDATA.get(); for (const r of mc.runs) if (r.circuit === old) r.circuit = n; await MCDATA.put(mc); } catch (e) {} location.reload(); })();
 });
 $('goalSave').addEventListener('click', () => { if (cur) { (cur.goals = cur.goals || {})[db.cls] = parseTime($('goalIn').value); save(); render(); } });
 // prepínač motorky 110 / 160
@@ -851,7 +851,7 @@ function bkInfo() {
   $('bkInfo').textContent = (t ? 'Posledná záloha: ' + new Date(t).toLocaleString('sk', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Záloha ešte nebola uložená.') + ' · uložených výjazdov: ' + n + '.';
 }
 $('bkSave').addEventListener('click', async () => {
-  const data = JSON.stringify({ app: 'racing-dennik', at: new Date().toISOString(), v1: db, mc: JSON.parse(localStorage.getItem('racing.mc') || 'null') });
+  const data = JSON.stringify({ app: 'racing-dennik', at: new Date().toISOString(), v1: db, mc: window.MCDATA ? (await MCDATA.ready, MCDATA.get()) : null });
   const name = 'racing-zaloha-' + new Date().toISOString().slice(0, 10) + '.json', file = new File([data], name, { type: 'application/json' });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'Záloha Racing denník' });
@@ -864,7 +864,7 @@ $('bkLoad').addEventListener('change', async e => {
   try {
     const o = JSON.parse(await f.text()); if (o.app !== 'racing-dennik' || !o.v1 || !o.v1.circuits) throw 0;
     if (run.on || run.laps.length) { $('bkNote').textContent = 'Najprv ulož alebo zahoď výjazd na stopkách.'; return; }
-    localStorage.setItem(KEY, JSON.stringify(o.v1)); if (o.mc) localStorage.setItem('racing.mc', JSON.stringify(o.mc));
+    localStorage.setItem(KEY, JSON.stringify(o.v1)); if (o.mc && window.MCDATA) await MCDATA.put(o.mc);
     $('bkNote').textContent = 'Záloha načítaná, aplikácia sa obnoví…'; setTimeout(() => location.reload(), 800);
   } catch (err) { $('bkNote').textContent = 'Tento súbor nie je záloha Racing denníka.'; }
 });
