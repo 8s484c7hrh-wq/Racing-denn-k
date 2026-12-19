@@ -602,16 +602,19 @@ function mapBase(svg, pts, maxH = 520, pad = 60) {
   const fin = g => { svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H); svg.innerHTML = g; };
   // číslo zákruty VEDĽA trate (Michal 19.12.: krúžok v strede zákruty zakrýval farbu plyn/brzda) – miesto, kde je najďalej od trate
   // a od ostatných čísel, čo najbližšie k zákrute, s tenkou čiarkou k vrcholu
-  const TP = []; for (let k = 0; k < pts.length; k += 2) TP.push(P(k)); const placed = [];
+  const TP = []; for (let k = 0; k < pts.length; k += 2) TP.push([...P(k), k]); const placed = [];
   const lab = (k, t, cs = '', ts = '') => { const [x, y] = P(k); let best = null;
-    for (const r of [24, 30, 38, 48, 60]) for (let a = 0; a < 16; a++) { const cx = x + r * Math.cos(a * Math.PI / 8), cy = y + r * Math.sin(a * Math.PI / 8);
+    for (const r of [20, 26, 32, 40, 50, 62]) for (let a = 0; a < 16; a++) { const cx = x + r * Math.cos(a * Math.PI / 8), cy = y + r * Math.sin(a * Math.PI / 8);
       if (cx < 15 || cy < 15 || cx > W - 15 || cy > H - 15) continue;
       let dT = 1e9; for (const [px, py] of TP) { const d = Math.hypot(px - cx, py - cy); if (d < dT) dT = d; }
       let dB = 1e9; for (const [px, py] of placed) dB = Math.min(dB, Math.hypot(px - cx, py - cy));
-      const clear = Math.min(dT - 20, dB - 29), sc = clear >= 0 ? 1000 - r : clear;
+      // čiarka k zákrute nesmie križovať inú časť trate (Michal 19.12. SKC 4 a 8: nebolo jasné, ku ktorej zákrute patrí)
+      let cross = 0; const n = pts.length; for (const [px, py, j] of TP) { const dj = Math.min(Math.abs(j - k), n - Math.abs(j - k)); if (dj < 3) continue;
+        const vx = cx - x, vy = cy - y, L2 = vx * vx + vy * vy || 1, u = Math.max(0, Math.min(1, ((px - x) * vx + (py - y) * vy) / L2)); if (u * Math.sqrt(L2) > 10 && Math.hypot(x + u * vx - px, y + u * vy - py) < 7) { cross = 1; break; } }
+      const clear = Math.min(dT - 16, dB - 23), sc = !cross && clear >= 0 ? 1000 - r : !cross && clear >= -8 ? 700 - r + clear * 5 : clear >= 0 ? 500 - r : clear;
       if (!best || sc > best.sc) best = { sc, cx, cy }; }
     const { cx, cy } = best || { cx: x, cy: y }; placed.push([cx, cy]); const dl = Math.hypot(cx - x, cy - y) || 1, ux = (cx - x) / dl, uy = (cy - y) / dl; M.lastLab = [cx, cy, ux, uy];
-    return `<line x1="${(x + ux * 6).toFixed(1)}" y1="${(y + uy * 6).toFixed(1)}" x2="${(cx - ux * 13).toFixed(1)}" y2="${(cy - uy * 13).toFixed(1)}" stroke="#1b2a4a" stroke-width="2"/><g class="mlab"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="13"${cs ? ` style="${cs}"` : ''}/><text x="${cx.toFixed(1)}" y="${(cy + 5).toFixed(1)}"${ts ? ` style="${ts}"` : ''}>${t}</text></g>`; };
+    return `<line x1="${(x + ux * 6).toFixed(1)}" y1="${(y + uy * 6).toFixed(1)}" x2="${(cx - ux * 10).toFixed(1)}" y2="${(cy - uy * 10).toFixed(1)}" stroke="#1b2a4a" stroke-width="2"/><g class="mlab"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="10"${cs ? ` style="${cs}"` : ''}/><text x="${cx.toFixed(1)}" y="${(cy + 4).toFixed(1)}"${ts ? ` style="${ts}"` : ''}>${t}</text></g>`; };
   const M = { P, line, start, gate, fin, W, H, lab, base: `<polyline points="${pts.map((_, k) => P(k).join(',')).join(' ')} ${P(0).join(',')}" fill="none" class="mbase"/>` }; return M;
 }
 function cornerMap(svgId, D, marks, colorSeg) {
