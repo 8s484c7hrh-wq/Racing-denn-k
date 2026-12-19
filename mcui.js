@@ -77,7 +77,7 @@ async function addFiles(files, quiet) {
     const champ = x.meta.champ || '', type = /pretek|zavod|závod|race/i.test(champ) ? 'Preteky' : 'Tréning';
     const run = { id, o: run0.o, cls: bikeOf(f.name + ' ' + (x.meta.vehicle || '')), file: f.name, date, time, racer: x.meta.racer, vehicle: x.meta.vehicle, champ, front, rear, type, tyre: 'suché', peaks, gv, shape, laps };
     run.circuit = circuitOf(run);
-    if (run.circuit === 'Neznámy okruh') { run.circuit = await newCircuit(run, f.name); msgs.push(`Nový okruh „${run.circuit}“ je pridaný aj s tvarom trate z GPS. Názov môžeš zmeniť na strane Okruh.`); }
+    if (run.circuit === 'Neznámy okruh') { run.circuit = await newCircuit(run, f.name); msgs.push(`Nový okruh „${run.circuit}“ je pridaný aj s tvarom trate z GPS. Vlastný názov a štát môžeš doplniť na strane Okruh.`); }
     linkStopky(run); st.runs.push(run);
     { const db = window.RD && RD.db; if (db && !db.bikes.includes(run.cls)) db.bikes.push(run.cls); }
     st.openC = run.circuit; st.openD = run.circuit + '|' + date;
@@ -610,12 +610,10 @@ function cornerMap(svgId, D, marks, colorSeg) {
   D.ref.s.forEach((s, i) => { const [x, y] = M.P(D.apexK ? D.apexK[i] : s.kmin); g += badge(x, y, i + 1); });
   M.fin(g); return M;
 }
-const head = D => `<thead><tr><th>Zákruta</th>${D.laps.map(o => `<th class="${kc(o.i)}">${chip(o.i)}<br><span class="mute">${lapTxt(o)}</span></th>`).join('')}</tr></thead>`;
 const num = (i, t) => `<span class="${kc(i)} n">${t}</span>`;
 const when = (d, a, b) => d > 0 ? a : b;
 // najdôležitejšie zistenia: 4 hore, zvyšok schovaný
 // karta zákruty: hlavička + riadok pre každé kolo vo farbe kola
-const card = (h, sub, rows, attr = '') => `<div class="gcard"${attr}><div class="gch"><b>${h}</b><span>${sub}</span></div>${rows.join('')}</div>`;
 const crow = (i, main, sm, cls = '') => `<div class="gcr ${kc(i)} ${cls}"><i></i><div><b>${main}</b>${sm ? `<span class="sm">${sm}</span>` : ''}</div></div>`;
 function shifts(L) { // preradenia v kole (dvojité podradenie spojené)
   const out = [];
