@@ -530,7 +530,7 @@ function ratio(L) { // km/h na 1000 ot. na najvyššom stupni – podľa toho sa
 function gearCheck(D, o) { // verdikt prevodu pre jedno kolo
   const L = o.lap, T = rpmT(), ends = [];
   o.s.forEach((x, i) => { let r = 0; for (let k = Math.max(0, x.kb - 4); k <= x.kb; k++) r = Math.max(r, L.r[k]); ends.push({ i, r, v: x.vmax }); });
-  const long = ends.reduce((a, e) => e.v > a.v ? e : a, ends[0]);
+  const li = D.ref.s.reduce((a, x, i) => x.vmax > D.ref.s[a].vmax ? i : a, 0), long = ends[li]; // najdlhšia rovinka podľa zeleného kola
   const over = ends.filter(e => e.r > T + 400);
   const ev = shifts(L), short = [];
   for (let j = 0; j + 1 < ev.length; j++) { const e = ev[j], f = ev[j + 1]; const dm = D.m(f.k) - D.m(e.k);
@@ -609,33 +609,34 @@ function renderGears(D) {
     : hold ? `<span class="gexp"><b>Ako to čítať:</b> mapa ukazuje jedno kolo (hore jeho čas a farba). Farba trate = stupeň, na ktorom tam išiel. ▲ = tu preradil hore, ▼ = tu podradil. Čísla v krúžkoch = zákruty.</span>`
     : `<span class="gexp"><b>Ako to čítať:</b> každá mapka je jedno kolo (čas a farba kola hore). Farba trate = stupeň, na ktorom tam išiel. ▲ = tu preradil hore, ▼ = tu podradil. Čísla v krúžkoch = zákruty.</span>`);
 
-  // verdikt prevodu pre každé kolo
+  // Michal 19.12.: bez tabuľky – pre každé kolo jedna veta o prevode (rozety) + 2–3 najdôležitejšie rozdiely v radení
   const r0 = ratio(D.ref.lap);
   const verd = D.laps.map(x => { const c = gearCheck(D, x), rt = ratio(x.lap), dp = r0 && rt ? (rt / r0 - 1) * 100 : 0;
-    const roz = x.run.front && x.run.rear ? `rozety ${esc(x.run.front)}/${esc(x.run.rear)}` : '<span class="wa">rozety nezapísané</span>';
-    const parts = [`na konci najdlhšej rovinky (pred zákrutou ${c.long.i + 1}) ${num(x.i, fN(c.long.r) + ' ot.')}`];
-    if (c.over.length > 1) parts.push(`nad ${fN(c.T + 400)} ot. pred ${c.over.length} zákrutami (${c.over.map(e => e.i + 1).join(', ')})`);
-    c.short.forEach(q => parts.push(`<b class="wa">krátke preradenie</b> – za zákrutou ${q.i + 1} na ${q.to}. stupni iba ${q.dm} m a hneď späť`));
-    if (x.i && Math.abs(dp) >= 3) parts.push(`<b class="wa">iný prevod ako zelené</b> – asi o ${Math.round(Math.abs(dp))} % ${dp > 0 ? 'dlhší' : 'kratší'}`);
-    return `<div class="gv ${c.cls}">${chip(x.i)} <b>Prevod ${c.verdict}</b> <span class="mute">· ${roz}</span><br><span class="sm">${parts.join(' · ')}</span></div>`; });
-  const tip = `<p class="mute">Cieľ: na konci rovinky okolo <b>${fN(rpmT())} ot.</b> (nie do obmedzovača). Pretáča = prevod krátky, daj dlhší. Nedotočí = prevod dlhý, daj kratší. Krátke preradenie = na vyšší stupeň len na pár metrov – zvážiť prevod alebo tam neradiť. <button id="gRpm" class="sm">Zmeniť cieľ otáčok</button></p>`;
-
-  // tabuľka: riadok pre každú zákrutu (stupeň vo vrchole) a medzi zákrutami riadok „4 / 5“ s preradením (veľká šípka)
-  const n = D.segs.length, apex = x => D.apexK || x.s.map(q => q.kmin);
-  const between = (x, i) => { const A = apex(x), a = A[i], b = A[(i + 1) % n];
-    const ev = shifts(x.lap); return i < n - 1 ? ev.filter(e => e.k > a && e.k <= b) : ev.filter(e => e.k > a).concat(ev.filter(e => e.k <= b)); }; // za poslednou zákrutou cez cieľ
-  const arrow = e => `<span class="ga ${e.up ? 'up' : 'dn'}"><b>${e.up ? '▲' : '▼'}</b> <span class="gn">${e.from}. → ${e.to}.</span></span> <span class="n gv2">${Math.round(e.v)} km/h</span>`;
-  const rows = [];
-  for (let i = 0; i < n; i++) {
-    const r = D.ref.s[i];
-    rows.push(`<tr><th>${i + 1}</th>${D.laps.map(x => { const s2 = x.s[i], diff = x.i && s2.gmin !== r.gmin;
-      return `<td class="${kc(x.i)}${diff ? ' gdiff' : ''}"><b class="gs">${s2.gmin}.</b> <span class="n gv2">${Math.round(s2.vmin)} km/h</span></td>`; }).join('')}</tr>`);
-    const sh = D.laps.map(x => between(x, i));
-    if (sh.some(q => q.length)) rows.push(`<tr class="gshift"><th>${i + 1} / ${(i + 1) % n + 1}</th>${D.laps.map((x, j) => `<td class="${kc(x.i)}">${sh[j].map(arrow).join('<br>') || '<span class="mute">–</span>'}</td>`).join('')}</tr>`);
+    const roz = x.run.front && x.run.rear ? `Rozety ${esc(x.run.front)}/${esc(x.run.rear)}` : 'Rozety nezapísané';
+    const extra = [];
+    if (c.over.length > 1) extra.push(`nad ${fN(c.T + 400)} ot. až pred ${c.over.length} zákrutami (${c.over.map(e => e.i + 1).join(', ')})`);
+    c.short.forEach(q => extra.push(`<b class="wa">zbytočné preradenie</b> za ${q.i + 1}. zákrutou: na ${q.to}. stupni iba ${q.dm} m a hneď späť`));
+    if (x.i && Math.abs(dp) >= 3) extra.push(`<b class="wa">iný prevod ako zelené</b>, asi o ${Math.round(Math.abs(dp))} % ${dp > 0 ? 'dlhší' : 'kratší'}`);
+    // prevod (rozety) sa hodnotí podľa najrýchlejšieho kola; ostatné kolá len ak majú niečo navyše (iný prevod, zbytočné preradenie)
+    const gl = x.lap.g[Math.max(0, x.s[c.long.i].kb - 8)]; // pred brzdením (pri brzdení je už podradené)
+    if (x.i && !extra.length) return '';
+    return `<div class="gv ${x.i ? 'warn' : c.cls}"><span class="gvt">${chip(x.i)} <b>${x.i ? `${LN[x.i][0].toUpperCase() + LN[x.i].slice(1)} kolo` : `${roz}: prevod ${c.verdict}`}</b></span>${x.i ? '' : `<br>na konci najdlhšej rovinky (pred ${c.long.i + 1}. zákrutou) ${num(x.i, fN(c.long.r) + ' ot.')} na ${gl}. stupni`}${extra.length ? '<br>' + extra.join('<br>') : ''}</div>`; });
+  const tip = `<p class="mute">Cieľ: na konci rovinky okolo <b>${fN(rpmT())} ot.</b> (nie do obmedzovača). Viac = prevod krátky (pretáča), daj dlhší. Menej = prevod dlhý (nedotočí), daj kratší. <button id="gRpm" class="sm">Zmeniť cieľ otáčok</button></p>`;
+  // najdôležitejšie rozdiely v radení oproti zelenému kolu, zoradené podľa straty času
+  const n = D.segs.length, A = D.apexK || D.ref.s.map(q => q.kmin), notes = [];
+  const topG = (L, a, b) => { let g = 0; for (let k = a; k !== b; k = (k + 1) % NP) g = Math.max(g, L.g[k]); return g; };
+  const dT = (L, a, b) => b > a ? tAt(L, b) - tAt(L, a) : (tAt(L, NP) - tAt(L, a)) + tAt(L, b);
+  for (const x of D.laps.slice(1)) for (let i = 0; i < n; i++) {
+    const r = D.ref.s[i], q = x.s[i], a = A[i], b = A[(i + 1) % n];
+    if (q.gmin !== r.gmin) { const dt = q.t - r.t, dv = q.vmin - r.vmin;
+      notes.push({ w: dt, t: `${i + 1}. zákruta: ${num(x.i, `${LN[x.i]} kolo na ${q.gmin}. stupni`)}, ${num(0, `zelené na ${r.gmin}.`)}${Math.abs(dv) >= 1 ? ` – ${LN[x.i]} tu ${num(x.i, `o ${Math.round(Math.abs(dv))} km/h ${dv > 0 ? 'rýchlejšie' : 'pomalšie'}`)}` : ''}${Math.abs(dt) >= 0.02 ? `, ${dt > 0 ? 'stratilo' : 'získalo'} ${num(x.i, fS(dt) + ' s')}` : ''}.` }); }
+    const go = topG(x.lap, a, b), gr = topG(D.ref.lap, a, b);
+    if (go !== gr) { const dt = dT(x.lap, a, b) - dT(D.ref.lap, a, b), w = i < n - 1 ? `Medzi ${i + 1}. a ${i + 2}. zákrutou` : `Na cieľovej rovinke (za ${n}. zákrutou)`;
+      notes.push({ w: dt, t: `${w}: ${go < gr ? `${num(x.i, `${LN[x.i]} kolo nepreradilo na ${gr}.`)}, ${num(0, 'zelené áno')}` : `${num(x.i, `${LN[x.i]} kolo preradilo až na ${go}.`)}, ${num(0, `zelené len na ${gr}.`)}`}${Math.abs(dt) >= 0.02 ? ` – ${LN[x.i]} tu ${dt > 0 ? 'stratilo' : 'získalo'} ${num(x.i, fS(dt) + ' s')}` : ''}.` }); }
   }
-  $('gTable').innerHTML = `${verd.join('')}${tip}
-    <table class="gt"><thead><tr><th>Zákruta</th>${D.laps.map(x => `<th class="${kc(x.i)}"><b class="gtt">${fT(x.lap.dur / 1000)}</b><br><span class="sm">${esc(skDate(x.run.date))}, ${x.lap.n}. kolo</span></th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>
-    <p class="mute">Riadok so zákrutou: stupeň a rýchlosť vo vrchole zákruty. Riadok „4 / 5“ = medzi zákrutou 4 a 5 radí: <span class="ga up"><b>▲</b></span> hore, <span class="ga dn"><b>▼</b></span> dole. <span class="gdiff">Oranžové políčko</span> = iný stupeň ako v zelenom kole.</p>`;
+  notes.sort((p, q) => q.w - p.w);
+  const find = !many ? '' : `<h3 class="gfh">Najdôležitejšie rozdiely v radení</h3>${notes.length ? `<ul class="why gfl">${notes.slice(0, 3).map(q => `<li>${q.t}</li>`).join('')}</ul>${notes.length > 3 ? `<p class="mute">Ďalšie rozdiely ukáže mapa hore (podrž tlačidlo kola).</p>` : ''}` : '<p>Všetky kolá radili rovnako ako zelené.</p>'}`;
+  $('gTable').innerHTML = `${verd.join('')}${tip}${find}`;
   const bt = $('gRpm'); if (bt) bt.onclick = () => { const v = parseInt(prompt(`Cieľové otáčky na konci rovinky pre motorku ${CLS()}:`, rpmT()), 10); if (v > 3000 && v < 20000) { st.rpmT = st.rpmT || {}; st.rpmT[CLS()] = v; save(); render(); } };
 }
 
