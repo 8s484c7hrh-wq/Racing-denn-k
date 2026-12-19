@@ -692,7 +692,7 @@ function renderBrakes(D) {
   show1(0);
   let maxI = 0, maxD = -1;
   // Michal 19.12.: každý údaj na vlastný riadok, všade rovnako
-  const vyj = x => x.fm == null ? 'Plný plyn: nedal pred ďalšou zákrutou' : `Plný plyn: ${x.fm} m za vrcholom` + (x.pm >= 5 ? `<br>Potom ubral plyn: ${x.pm} m` : '');
+  const vyj = x => x.fm == null ? 'Plný plyn: nedal pred ďalšou zákrutou' : `Plný plyn: ${x.fm} m za vrcholom` + (x.pm >= 5 ? `<br>Prerušil zrýchľovanie: ${x.pm} m` : '');
   const ex = x => (x.flat ? 'V plnom, bez ubratia plynu' : x.nob ? 'Len ubral plyn, bez brzdy' : `Plachtí: ${D.m(x.kB) - D.m(x.kb)} m<br>Púšťa brzdu: ${D.m(x.kmin) - D.m(x.kR)} m pred vrcholom`) + '<br>' + vyj(x);
   const cards = D.segs.map((_, i) => { const r = ref.s[i];
     const allFlat = D.laps.every(o => o.s[i].flat); // rýchla zákruta v plnom: brzdný bod nemá zmysel
@@ -713,7 +713,7 @@ function renderBrakes(D) {
   D.segs.forEach((_, i) => { const nx = i + 1 < D.segs.length ? `za ${i + 1}. zákrutou (pred ${i + 2}.)` : `za ${i + 1}. zákrutou (cieľová rovinka)`, r = ref.s[i];
     D.laps.forEach(o => { const s = o.s[i];
       if (o.i && s.fm != null && r.fm != null && s.fm - r.fm >= 5) notes.push({ w: 28 + 3 * (s.fm - r.fm), t: `<b class="wa">Neskôr plný plyn</b> – ${nx}: v ${LL[o.i]} kole naplno až ${num(o.i, s.fm + ' m')} za vrcholom, v zelenom už ${num(0, r.fm + ' m')}.` });
-      if (s.pm >= (o.i ? 5 : 8) && (!o.i || (r.fm != null && s.pm - r.pm >= 5))) notes.push({ w: 30 + 3 * s.pm, t: `<b class="wa">Ubral plyn</b> – ${nx}: v ${LL[o.i]} kole už išiel naplno a potom ${num(o.i, `${s.pm} m nešiel naplno (${fS(s.pt, 1)} s)`)}${o.i ? `, v zelenom ${num(0, r.pm + ' m')}` : ''}. Tu sa dá držať plný plyn.` }); }); });
+      if (s.pm >= (o.i ? 5 : 8) && (!o.i || (r.fm != null && s.pm - r.pm >= 5))) notes.push({ w: 30 + 3 * s.pm, t: `<b class="wa">Prerušil zrýchľovanie</b> – ${nx}: v ${LL[o.i]} kole ${num(o.i, `${s.pm} m (${fS(s.pt, 1)} s)`)}${o.i ? `, v zelenom ${num(0, r.pm + ' m')}` : ''}. Tu sa dá držať plný plyn.` }); }); });
   notes.sort((a, b) => b.w - a.w);
   $('bNotes').innerHTML = whyList(notes.map(n => n.t), D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : '<p>Brzdné body sú vo všetkých kolách na rovnakom mieste (rozdiel do 2 m, to je presnosť GPS).</p>');
   if (st.zoom == null || st.zoom >= D.segs.length) st.zoom = maxI;
