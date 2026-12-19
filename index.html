@@ -65,7 +65,7 @@ input,select{font:16px Barlow,sans-serif;min-height:48px;padding:0 10px;border-r
 .mute{color:var(--mute);font-size:14px}
 svg.track{width:100%;height:220px}
 .clist button{width:100%;text-align:start}
-.csub{font-size:.7em;font-weight:600;color:var(--mute)}
+.csub{font-size:inherit;font-weight:inherit;color:inherit}
 .clist button.on{border:2px solid var(--red);font-weight:700}
 nav{position:fixed;inset:auto 0 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav button{border:0;border-radius:0;background:none;min-height:64px;font:600 15px Barlow,sans-serif;color:var(--mute);display:grid;place-items:center;gap:0;padding:6px 2px}
@@ -571,7 +571,7 @@ const info = s => [['Typ', s.type], ['Rozety', s.front && s.rear ? s.front + '/'
 const csub = c => { const t = [c.own, c.cc].filter(Boolean).join(' · '); return t ? ` <small class="csub">· ${esc(t)}</small>` : ''; };
 function render() {
   if (!cur) return;
-  $('cname').textContent = cur.name + (cur.cc ? ' · ' + cur.cc : '');
+  $('cname').textContent = [cur.name, cur.own, cur.cc].filter(Boolean).join(' · ');
   $('cls').innerHTML = '<span>Motorka</span>' + db.bikes.map(b => `<button data-c="${esc(b)}" class="${b === db.cls ? 'on' : ''}">${/^1[1-9]0$/.test(b) ? '<img class="brand" src="ohvale.png" alt="Ohvale"> ' : ''}${esc(b)}</button>`).join('');
   $('bikes').innerHTML = db.bikes.map(b => `<option>${esc(b)}</option>`).join('');
   const tag = ` <span class="clsb">${esc(db.cls)}</span>`, pb = PB(cur), goal = GOAL(cur), ses = mine(cur);
