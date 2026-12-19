@@ -381,16 +381,25 @@ function locEnvelope(run, L) {
   if (A.length >= 5) for (let k = 0; k < n; k++) { const x = []; for (const a of A) for (let j = Math.max(0, k - 2); j <= Math.min(n - 1, k + 2); j++) if (a[j] != null) x.push(a[j]); x.sort((u, v) => u - v); out[k] = x[Math.floor(x.length * 0.9)]; }
   return (locCache[key] = out);
 }
-function partThrottle(run, L) { const E = envelope(run), EL = locEnvelope(run, L), a = accelOf(L);
+// zrýchlenie pre „plyn / nie naplno“ (Michal 19.12. Aprilia: rovinka blikala zelená/svetlomodrá): GPS zrýchlenie vyhladené na ±2 body
+// a k tomu zrýchlenie z rastu otáčok na tom istom stupni (≥7000 ot., spojka zopnutá) – berie sa väčšie; samotné GPS na rovinke kolíše 0,03–0,2 g
+function accelBest(L) { const a = accelOf(L), n = a.length, out = new Array(n);
+  for (let k = 0; k < n; k++) { let s = 0, c = 0; for (let j = Math.max(0, k - 2); j <= Math.min(n - 1, k + 2); j++) { s += a[j]; c++; } let x = s / c;
+    const p = Math.max(0, k - 3), q = Math.min(n - 1, k + 3);
+    if (L.g && L.r && L.g[p] === L.g[k] && L.g[q] === L.g[k] && L.r[p] >= 7000) { const dt = tAt(L, q) - tAt(L, p); if (dt > 0) x = Math.max(x, (L.r[q] / L.r[p] - 1) * (L.v[k] / 3.6) / dt / 9.81); }
+    out[k] = x; } return out; }
+function partThrottle(run, L) { const E = envelope(run), EL = locEnvelope(run, L), a = accelBest(L);
   return L.v.map((v, k) => { let e = E[L.g[k] + '_' + Math.round(v / 3)]; if (e && EL[k] != null) e = Math.min(e, EL[k]); return e && e >= 0.08 && a[k] > -0.2 && a[k] < 0.5 * e ? 1 : 0; }); }
 // fáza v každom bode kola: 0 = plyn (zrýchľuje), 1 = nezrýchľuje (plachtí / drží / jemne uberá), 2 = brzdí (≥0,2 g)
 const PHC = ['#1f9d55', '#4fc3f7', '#8b1a2b'];
-function phases(o) { const L = o.lap, a = accelOf(L), p = partThrottle(o.run, L), n = L.v.length;
+function phases(o) { const L = o.lap, a = accelOf(L), ab = accelBest(L), p = partThrottle(o.run, L), n = L.v.length;
   const EL = locEnvelope(o.run, L), rmx = Math.max(...L.r);
+  // obmedzovač (Michal 19.12. Aprilia medzi 7 a 8): otáčky pri maxime kola skáču a GPS ukáže krátko 0 g – plyn je otvorený
+  const lim = k => { for (let j = Math.max(0, k - 4); j <= Math.min(n - 1, k + 4); j++) if (L.r[j] >= 0.95 * rmx) return true; return false; };
   // plyn = zrýchľuje (≥0,03 g, alebo do kopca / na konci rovinky aspoň polovicu toho, čo na tom mieste v najlepších kolách),
   // alebo drží vysoké otáčky bez spomaľovania (koniec rovinky pri obmedzovači)
-  const gas = (x, k) => !p[k] && (x >= 0.03 || (x > 0.005 && EL[k] != null && x >= 0.5 * EL[k]) || (x > -0.03 && L.r[k] >= 0.95 * rmx));
-  const ph = a.map((x, k) => x <= -0.3 ? 2 : gas(x, k) ? 0 : 1); // pod 0,3 g to môže byť aj samotné ubratie plynu (vzor BRK)
+  const gas = (x, k) => (!p[k] && (x >= 0.03 || (x > 0.005 && EL[k] != null && x >= 0.5 * EL[k]))) || (a[k] > -0.15 && lim(k));
+  const ph = a.map((x, k) => x <= -0.3 ? 2 : gas(ab[k], k) ? 0 : 1); // pod 0,3 g to môže byť aj samotné ubratie plynu (vzor BRK)
   // zákruta, kde len ubral plyn (priemer < BRK), je celá svetlomodrá – nie bordová (Michal 19.12. DlhaK 3, 5, 6, 11)
   // brzdová zákruta: brzda je jeden súvislý úsek od začiatku brzdenia po pustenie brzdy (Michal 19.12. Aprilia 1: „brzda, uber, brzda“ – GPS šum)
   for (const s of o.s || []) {
@@ -1221,6 +1230,6 @@ function selfCheck() {
     for (const l of r.laps || []) { out.laps++; if (!l.t || !l.t.length || !l.v || !l.v.length) out.issues.push(`kolo bez dát: ${r.circuit} ${r.date} ${r.time} kolo ${l.n}`); } }
   return out;
 }
-window.MCUI = { show: () => { render(); sample(); }, closeDnk, test: { st: () => st, render, check: selfCheck, data: () => data() } };
+window.MCUI = { show: () => { render(); sample(); }, closeDnk, test: { st: () => st, render, check: selfCheck, data: () => data(), fn: { phases, partThrottle, accelOf, accelBest, locEnvelope, envelope } } };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
