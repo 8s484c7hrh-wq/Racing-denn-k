@@ -875,8 +875,8 @@ function renderSectors(D) {
     const [x, y] = M.P(mid);
     return `${n ? M.gate(g.a).svg : ''}<rect x="${x - 20}" y="${y - 14}" width="40" height="28" rx="8" fill="#e8892b" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y + 6}" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">S${n + 1}</text>`; }).join(''), i => LC[fastestIn(G[gOf(i)]).i]);
   const rows = G.map((g, n) => { const w = fastestIn(g), rt = tS(ref, g), rl = lS(ref, g);
-    return card(`Sektor ${n + 1}`, `zákruty ${g.f + 1}–${g.t + 1}`, D.laps.map(o => { const t = tS(o, g), d = t - rt, l = lS(o, g);
-      return crow(o.i, `${fS(t)} s${o.i ? ` · ${Math.abs(d) < 0.005 ? 'rovnako' : (d > 0 ? '+' : '−') + fS(d)}` : ''}`, l != null ? `stopa ${Math.round(l)} m${o.i && rl != null ? ` (${lineTxt(l - rl)})` : ''}` : '', D.laps.length > 1 && o === w ? 'good' : ''); })); });
+    return [`zákruty ${g.f + 1}–${g.t + 1}${D.laps.length > 1 ? ` · najrýchlejšie: <span class="${kc(w.i)}">${LN[w.i]}</span>` : ''}`, D.laps.slice().sort((u, v) => tS(u, g) - tS(v, g)).map((o, r) => { const t = tS(o, g), d = t - tS(w, g), l = lS(o, g);
+      return crow(o.i, `${r + 1}.  ${fS(t)} s${r ? ` · +${fS(d)}` : ''}`, `${LN[o.i]} kolo${l != null ? ` · stopa ${Math.round(l)} m${o.i && rl != null ? ` (${lineTxt(l - rl)} ako zelené)` : ''}` : ''}`, D.laps.length > 1 && !r ? 'good' : ''); })]; });
   const foot = `<div class="gcard tot"><div class="gch"><b>Celé kolo</b><span>stopa = dĺžka podľa GPS</span></div>${D.laps.map(o => { const d = (o.lap.dur - ref.lap.dur) / 1000, dl = o.lap.len - ref.lap.len;
     return crow(o.i, fT(o.lap.dur / 1000), `${o.i ? (d > 0 ? '+' : '−') + fS(d, 3) + ' s · ' : ''}stopa ${fN(o.lap.len)} m${o.i && dl ? ` (${dl > 0 ? '+' : '−'}${Math.abs(dl)} m)` : ''}`); }).join('')}</div>`;
   // ideálne kolo dňa = súčet najlepších sektorov zo všetkých vybraných kôl dňa
@@ -895,7 +895,10 @@ function renderSectors(D) {
   $('sNotes').innerHTML = `<div class="idl2"><button class="idl idlA${st.ideal ? ' on' : ''}" id="idlBtn"><span>Ideálne kolo dňa</span><b>${fT(ideal)}</b><small>najlepšie zákruty z ${day.length} kôl · ${st.ideal ? 'ťukni = späť ▲' : 'ťukni = ukáž na mape ▼'}</small></button><div class="idl idlB"><span>Najrýchlejšie kolo dňa</span><b>${fT(bestDay.lap.dur / 1000)}</b><small>rezerva ${fS(bestDay.lap.dur / 1000 - ideal)} s</small></div></div>`;
   const idl = `${st.ideal ? `<div class="gcard idlist"><b>Ideálne kolo je poskladané z týchto kôl:</b>${src.map((x, i) => { const c = cmpOf(x.o); return `<div class="${c ? kc(c.i) : ''}">Zákruta ${i + 1}: <b>${lapLbl(x.o)}</b> · ${fS(x.t)} s</div>`; }).join('')}<span class="sm">Farba = porovnávané kolo. Sivomodrá s číslom = iné kolo z toho dňa.</span></div>` : ''}`;
   $('idlBtn').onclick = () => { st.ideal = !st.ideal; render(); };
-  $('sTable').innerHTML = `${idl}<div class="gcards">${rows.join('')}${foot}</div>`;
+  if (st.ss != null && st.ss >= G.length) st.ss = null;
+  $('sTable').innerHTML = `${idl}<h3 class="zlh">Sektory – ťukni na sektor</h3><div class="zlist">${rows.map(([sub, rr], n) => `<div class="zitem${n === st.ss ? ' zon' : ''}"><button class="zbtn" data-ss="${n}"><b>Sektor ${n + 1}</b><span>${sub}</span><i>${n === st.ss ? '▲' : '▼'}</i></button>${n === st.ss ? `<div class="gcard"><svg id="ssMap" class="mmap"></svg>${rr.join('')}</div>` : ''}</div>`).join('')}</div><div class="gcards">${foot}</div>`;
+  if (st.ss != null && $('ssMap')) { const g = G[st.ss], w = fastestIn(g), M = mapBase($('ssMap'), D.shape, 300); let h = M.base + M.line(g.a, g.b, LC[w.i], 10) + M.start + G.map((q, n) => n ? M.gate(q.a).svg : '').join('');
+    for (let i = g.f; i <= g.t; i++) { const [x, y] = M.P(bd[i]); h += badge(x, y, i + 1); } M.fin(h); }
 }
 
 // ---------- Grafy ----------
@@ -1092,6 +1095,7 @@ function init() {
     save(); render();
   });
   $('mcTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.tab = b.dataset.t; save(); render(); } });
+  $('sTable').addEventListener('click', e => { const c = e.target.closest('button[data-ss]'); if (c) { const z = +c.dataset.ss; st.ss = st.ss === z ? null : z; render(); const b = $('sTable').querySelector(`button[data-ss="${z}"]`); if (b) window.scrollTo({ top: b.getBoundingClientRect().top + window.scrollY - 190, behavior: 'smooth' }); } });
   $('zTable').addEventListener('click', e => { const c = e.target.closest('button[data-zz]'); if (c) { const z = +c.dataset.zz; st.zz = st.zz === z ? null : z; save(); render(); const b = $('zTable').querySelector(`button[data-zz="${z}"]`); if (b) window.scrollTo({ top: b.getBoundingClientRect().top + window.scrollY - 190, behavior: 'smooth' }); } });
   $('bTable').addEventListener('click', e => { const c = e.target.closest('button[data-z]'); if (c) { const z = +c.dataset.z; st.zoom = st.zoom === z ? null : z; save(); render(); const b = $('bTable').querySelector(`button[data-z="${z}"]`); if (b) window.scrollTo({ top: b.getBoundingClientRect().top + window.scrollY - 190, behavior: 'smooth' }); } });
   $('gWhich').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) { st.gmap = b.dataset.k; save(); render(); } });
