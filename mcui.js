@@ -586,7 +586,7 @@ function mapBase(svg, pts, maxH = 520, pad = 60) {
   const W = Math.max(260, svg.parentElement.clientWidth), H = Math.min(Math.max(maxH, innerWidth < 700 && maxH >= 520 ? 640 : 0), Math.max(Math.round(W * 0.75), Math.round((W - pad) * (y1 - y0) / (x1 - x0) + pad)));
   const s = Math.min((W - pad) / (x1 - x0), (H - pad) / (y1 - y0)), ox = (W - (x1 - x0) * s) / 2, oy = (H - (y1 - y0) * s) / 2;
   const P = k => { k = Math.min(pts.length - 1, Math.max(0, k)); return [ox + (xs[k] - x0) * s, oy + (ys[k] - y0) * s]; };
-  const line = (a, b, col, w) => { const ps = []; for (let k = a; k <= Math.min(b, pts.length - 1); k++) ps.push(P(k).map(v => v.toFixed(1)).join(',')); if (b >= NP) ps.push(P(0).join(',')); return `<polyline points="${ps.join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`; };
+  const line = (a, b, col, w, cap = 'round') => { const ps = []; for (let k = a; k <= Math.min(b, pts.length - 1); k++) ps.push(P(k).map(v => v.toFixed(1)).join(',')); if (b >= NP) ps.push(P(0).join(',')); return `<polyline points="${ps.join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="${cap}" stroke-linejoin="round"/>`; };
   const [sx, sy] = P(0);
   // priečna čiara cez trať v bode k (štart, hranica sektora)
   const gate = (k, h = 14) => { const n = pts.length, [x1, y1] = P((k - 3 + n) % n), [x2, y2] = P((k + 3) % n), [x, y] = P(k), tl = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / tl * h, ny = (x2 - x1) / tl * h;
@@ -771,7 +771,7 @@ function renderBrakes(D) {
   // Michal 19.12.: mapa plyn/brzda – zelená = zrýchľuje (plyn), svetlomodrá = nezrýchľuje (plachtí, drží, jemne uberá), bordová = brzdí.
   // Ukazuje zelené kolo; podržaním času iného kola sa ukáže to kolo (ako v Prevodoch).
   const sv = $('bMap'), pics = D.laps.map(o => { const M = mapBase(sv, D.ref.run.shape, 440, 90), ph = phases(o); let g = M.base;
-    for (let k = 0; k < NP;) { let e = k; while (e < NP && ph[e] === ph[k]) e++; g += M.line(k, e, PHC[ph[k]], 9); k = e; }
+    for (let k = 0; k < NP;) { let e = k; while (e < NP && ph[e] === ph[k]) e++; g += M.line(k, e, PHC[ph[k]], 9, 'butt'); k = e; } // rovné konce: krátke úseky (2 m) boli guľky nakopené na sebe (Michal 19.12.)
     g += M.start; D.ref.s.forEach((s, i) => { g += M.lab(D.apexK ? D.apexK[i] : s.kmin, i + 1); }); M.fin(g); return sv.innerHTML; });
   const show1 = j => { sv.innerHTML = pics[j]; const x = D.laps[j]; $('bHoldT').innerHTML = `<span class="${kc(x.i)}"><b class="gmh"><i></i>${fT(x.lap.dur / 1000)}</b></span> <span class="sm">${LN[x.i]} kolo · ${esc(skDate(x.run.date))}, ${x.lap.n}. kolo</span>`;
     for (const b of $('bHold').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.j === j); };
