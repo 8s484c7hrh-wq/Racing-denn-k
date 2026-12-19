@@ -65,6 +65,7 @@ input,select{font:16px Barlow,sans-serif;min-height:48px;padding:0 10px;border-r
 .mute{color:var(--mute);font-size:14px}
 svg.track{width:100%;height:220px}
 .clist button{width:100%;text-align:start}
+.csub{font-size:.7em;font-weight:600;color:var(--mute)}
 .clist button.on{border:2px solid var(--red);font-weight:700}
 nav{position:fixed;inset:auto 0 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav button{border:0;border-radius:0;background:none;min-height:64px;font:600 15px Barlow,sans-serif;color:var(--mute);display:grid;place-items:center;gap:0;padding:6px 2px}
@@ -380,10 +381,14 @@ h2{color:var(--ink)}
         <label class="wide">Cieľový čas na tomto okruhu<input id="goalIn" placeholder="napríklad 1:03,5"></label>
       </div>
       <div class="btns" style="margin-top:8px"><button id="goalSave">Uložiť cieľ</button></div>
-      <details class="info" style="margin-top:8px"><summary>Premenovať alebo spojiť okruh</summary>
-        <div class="form"><label class="wide">Názov okruhu<input id="renIn"></label></div>
-        <p class="mute">Ak napíšeš názov okruhu, ktorý už existuje, oba okruhy sa spoja do jedného aj s výjazdmi.</p>
-        <div class="btns" style="margin-top:8px"><button id="renSave">Uložiť názov</button></div></details>
+      <details class="info" style="margin-top:8px"><summary>Vlastný názov, štát, spojiť okruh</summary>
+        <p class="mute">Hlavný názov ostáva taký, ako ho zapísal MyChron (podľa neho sa spájajú dáta). Vlastný názov a štát sa ukážu vedľa neho.</p>
+        <div class="form"><label class="wide">Vlastný názov<input id="ownIn" placeholder="napríklad Ptuj"></label>
+        <label class="wide">Štát<select id="ccIn"><option value="">–</option><option>SVK</option><option>CZE</option><option>AUT</option><option>HUN</option><option>SLO</option><option>POL</option><option>GER</option><option>CRO</option><option>ITA</option><option>ESP</option><option>FRA</option></select></label></div>
+        <div class="btns" style="margin-top:8px"><button id="renSave">Uložiť</button></div>
+        <p class="mute" style="margin-top:14px">Spojiť: ak je to ten istý okruh pod iným názvom, vyber ho – oba sa spoja do jedného aj s výjazdmi.</p>
+        <div class="form"><label class="wide">Spojiť s okruhom<select id="mergeIn"></select></label></div>
+        <div class="btns" style="margin-top:8px"><button id="mergeBtn">Spojiť okruhy</button></div></details>
     </section>
     <section>
       <details class="csel" id="csel"><summary><b>Vybrať okruh</b><span id="ccount"></span><i>▼</i></summary>
@@ -518,7 +523,7 @@ if (!db.cleaned1) {
   db.cleaned1 = 1;
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch (e) {} try { dispatchEvent(new Event('rd-save')); } catch (e) {} };
-window.RD = { get db() { return db; }, get busy() { return run.on || run.laps.length > 0; }, replace: o => { for (const k of Object.keys(db)) delete db[k]; Object.assign(db, o); if (cur) cur = db.circuits.find(c => c.id === cur.id) || null; save(); render(); }, get cls() { return db.cls; }, save: () => { save(); render(); }, lapsList: (s, b) => lapsList(s, b), info: s => info(s), del: (k, i, c) => { const keep = cur; if (c) cur = c; delSession(k, i); cur = keep; save(); render(); }, show: p => show(p), fmtLap: t => fmtLap(t), fmtPb: t => fmtPb(t) };
+window.RD = { get db() { return db; }, get busy() { return run.on || run.laps.length > 0; }, replace: o => { for (const k of Object.keys(db)) delete db[k]; Object.assign(db, o); if (cur) cur = db.circuits.find(c => c.id === cur.id) || null; save(); render(); }, get cls() { return db.cls; }, save: () => { save(); render(); }, lapsList: (s, b) => lapsList(s, b), csub: c => csub(c), info: s => info(s), del: (k, i, c) => { const keep = cur; if (c) cur = c; delSession(k, i); cur = keep; save(); render(); }, show: p => show(p), fmtLap: t => fmtLap(t), fmtPb: t => fmtPb(t) };
 const PB = c => (c.pbs && c.pbs[db.cls]) || null, GOAL = c => c.goals ? c.goals[db.cls] ?? null : null;
 const mine = c => (c.sessions || []).filter(s => s.cls === db.cls);
 
@@ -563,25 +568,26 @@ const lapsList = (s, blue) => {
 };
 const info = s => [['Typ', s.type], ['Rozety', s.front && s.rear ? s.front + '/' + s.rear : ''], ['Gumy', [s.brand, s.tyre, s.tcond].filter(Boolean).join(' ')], ['Tlaky', s.pf ? s.pf + ' / ' + s.pr : ''], ['Počasie', [s.wx, s.air ? s.air + ' °C' : ''].filter(Boolean).join(', ')], ['Poznámka', s.note], ['Časy', s.mc || s.src ? 'z MyChronu (bez výjazdového a zjazdového kola)' : 'stopky']].filter(x => x[1]).map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
 
+const csub = c => { const t = [c.own, c.cc].filter(Boolean).join(' · '); return t ? ` <small class="csub">· ${esc(t)}</small>` : ''; };
 function render() {
   if (!cur) return;
-  $('cname').textContent = cur.name;
+  $('cname').textContent = cur.name + (cur.cc ? ' · ' + cur.cc : '');
   $('cls').innerHTML = '<span>Motorka</span>' + db.bikes.map(b => `<button data-c="${esc(b)}" class="${b === db.cls ? 'on' : ''}">${/^1[1-9]0$/.test(b) ? '<img class="brand" src="ohvale.png" alt="Ohvale"> ' : ''}${esc(b)}</button>`).join('');
   $('bikes').innerHTML = db.bikes.map(b => `<option>${esc(b)}</option>`).join('');
   const tag = ` <span class="clsb">${esc(db.cls)}</span>`, pb = PB(cur), goal = GOAL(cur), ses = mine(cur);
-  $('sName').textContent = cur.name; $('vName').innerHTML = esc(cur.name) + tag; $('oName').innerHTML = esc(cur.name) + tag;
+  $('sName').textContent = cur.name; $('vName').innerHTML = esc(cur.name) + tag; $('oName').innerHTML = esc(cur.name) + csub(cur) + tag;
   $('sPb').textContent = pb ? fmtPb(pb.t) : '–'; $('sCls').textContent = db.cls;
   $('pb').textContent = fmtPb(pb && pb.t);
   $('goal').textContent = fmtPb(goal);
   $('pbNote').textContent = 'Motorka ' + db.cls + (pb && pb.note ? ' · rekord: ' + pb.note : ' · zatiaľ bez rekordu');
-  $('goalIn').value = goal ? fmtPb(goal) : ''; $('renIn').value = cur.name;
+  $('goalIn').value = goal ? fmtPb(goal) : ''; $('ownIn').value = cur.own || ''; $('ccIn').value = cur.cc || ''; $('mergeIn').innerHTML = '<option value="">–</option>' + db.circuits.filter(c => c !== cur).map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.own ? ' – ' + esc(c.own) : ''}</option>`).join(''); $('mergeBtn').textContent = 'Spojiť okruhy'; mergeArm = false;
   const todayStr = new Date().toLocaleDateString('sk');
   const all = ses.filter(s => s.date === todayStr).flatMap(s => s.laps).concat(run.laps);
   $('today').textContent = all.length ? fmtLap(Math.min(...all)) : '–';
   $('sTodayT').textContent = '–'; $('sTodayD').textContent = '';
   if (all.length) { const tb = Math.min(...all), dd = pb ? tb - pb.t : null; $('sTodayT').textContent = fmtLap(tb); $('sTodayD').className = 'd ' + (dd > 0 ? 'plus' : 'minus'); $('sTodayD').textContent = dd == null ? '' : (dd > 0 ? '+' : '−') + Math.abs(dd).toFixed(1).replace('.', ',') + ' s od rekordu'; }
   $('ccount').textContent = `z nahratých (${db.circuits.length})`;
-  $('clist').innerHTML = db.circuits.map(c => `<li><button data-id="${esc(c.id)}" class="${c === cur ? 'on' : ''}">${esc(c.name)}${c === cur ? ' (teraz)' : ''}</button></li>`).join('');
+  $('clist').innerHTML = db.circuits.map(c => `<li><button data-id="${esc(c.id)}" class="${c === cur ? 'on' : ''}">${esc(c.name)}${csub(c)}${c === cur ? ' (teraz)' : ''}</button></li>`).join('');
   // hodnotenie kôl vo výjazde: neplatné (o viac ako 3 s pomalšie než najrýchlejšie – výjazd, depo, zjazd) preškrtnuté,
   // najrýchlejšie celé zelené, len jedno najpomalšie celé červené, ostatné 1–3 zelené alebo červené paličky ako signál
   const nk = n => n === 1 ? 'kolo' : n < 5 ? 'kolá' : 'kôl';
@@ -641,17 +647,32 @@ $('clist').addEventListener('click', e => {
   if (run.on || run.laps.length) { $('addInfo').textContent = 'Najprv ukonči a ulož výjazd, potom zmeň okruh.'; return; }
   open(db.circuits.find(c => c.id === b.dataset.id)); $('csel').open = false; scrollTo({ top: 0, behavior: 'smooth' }); // vybraný okruh je hore aj s premenovaním
 });
-$('renSave').addEventListener('click', () => {
-  const n = $('renIn').value.trim().slice(0, 40); if (!cur || !n || n === cur.name) return;
-  const into = db.circuits.find(c => c.name === n), old = cur.name;
-  if (into) { // rovnaký názov = spojiť do jedného okruhu
-    into.sessions = [...(into.sessions || []), ...(cur.sessions || [])]; into.rivals = [...(into.rivals || []), ...(cur.rivals || [])];
-    into.pbs = into.pbs || {}; for (const k of Object.keys(cur.pbs || {})) if (!into.pbs[k] || (cur.pbs[k] && cur.pbs[k].t < into.pbs[k].t)) into.pbs[k] = cur.pbs[k];
-    db.circuits.splice(db.circuits.indexOf(cur), 1); cur = into;
-  } else cur.name = n;
+$('renSave').addEventListener('click', () => { // Michal 19.12.: hlavný názov z MyChronu sa nemení (premenovanie rozbilo spájanie dát), len vlastný názov + štát
+  if (!cur) return; cur.own = $('ownIn').value.trim().slice(0, 40); cur.cc = $('ccIn').value; if (!cur.own) delete cur.own; if (!cur.cc) delete cur.cc; save(); render();
+});
+let mergeArm = false;
+$('mergeBtn').addEventListener('click', () => {
+  const into = db.circuits.find(c => c.id === $('mergeIn').value); if (!cur || !into || into === cur) return;
+  if (!mergeArm) { mergeArm = true; $('mergeBtn').textContent = 'Naozaj spojiť s „' + into.name + '“? Ťukni ešte raz'; return; }
+  const old = cur.name, n = into.name;
+  into.sessions = [...(into.sessions || []), ...(cur.sessions || [])]; into.rivals = [...(into.rivals || []), ...(cur.rivals || [])];
+  into.pbs = into.pbs || {}; for (const k of Object.keys(cur.pbs || {})) if (!into.pbs[k] || (cur.pbs[k] && cur.pbs[k].t < into.pbs[k].t)) into.pbs[k] = cur.pbs[k];
+  if (!into.own && cur.own) into.own = cur.own; if (!into.cc && cur.cc) into.cc = cur.cc;
+  db.circuits.splice(db.circuits.indexOf(cur), 1); cur = into; db.current = into.id;
   save();
   (async () => { try { await MCDATA.ready; const mc = MCDATA.get(); for (const r of mc.runs) if (r.circuit === old) r.circuit = n; await MCDATA.put(mc); } catch (e) {} location.reload(); })();
 });
+// štát okruhu sa doplní sám podľa GPS (OpenStreetMap), len keď chýba; ručne zadaný sa neprepíše
+const CC3 = { sk: 'SVK', cz: 'CZE', at: 'AUT', hu: 'HUN', si: 'SLO', pl: 'POL', de: 'GER', hr: 'CRO', it: 'ITA', es: 'ESP', fr: 'FRA', pt: 'POR', gb: 'GBR', nl: 'NED', be: 'BEL', ch: 'SUI', rs: 'SRB', ro: 'ROU' };
+let ccBusy = false;
+async function fillCC() {
+  if (ccBusy || !navigator.onLine) return; ccBusy = true; let ch = false;
+  try { for (const c of db.circuits) { if (c.cc || c.ccTry || !c.lat || !c.lon) continue;
+    try { const j = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&lat=${c.lat}&lon=${c.lon}`)).json();
+      const k = j && j.address && j.address.country_code; if (k) { c.cc = CC3[k] || k.toUpperCase(); ch = true; } else c.ccTry = 1; } catch (e) {}
+    await new Promise(r => setTimeout(r, 1200)); } } finally { ccBusy = false; if (ch) { save(); render(); } }
+}
+setTimeout(fillCC, 4000); addEventListener('online', () => setTimeout(fillCC, 4000));
 $('goalSave').addEventListener('click', () => { if (cur) { (cur.goals = cur.goals || {})[db.cls] = parseTime($('goalIn').value); save(); render(); } });
 // prepínač motorky 110 / 160
 $('cls').addEventListener('click', e => {

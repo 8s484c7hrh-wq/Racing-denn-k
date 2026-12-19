@@ -513,7 +513,7 @@ function renderRuns() {
     for (const it of shown) { let d = days[days.length - 1]; if (!d || d.iso !== it.iso) days.push(d = { iso: it.iso, items: [] }); d.items.push(it); }
     if (st.openD === undefined || st.openD === null) st.openD = days.length ? c.name + '|' + days[0].iso : '';
     const open = st.openC == null ? ci === 0 || circs.length === 1 : st.openC === c.name;
-    return `<section><details class="dc" data-c="${esc(c.name)}"${open ? ' open' : ''}><summary><h2>${esc(c.name)}</h2><span class="rec">${rec ? (rec.run && !rec.s ? fT(rec.best) : (rec.s.mc || rec.s.src ? fT : RD.fmtLap)(rec.best)) : ''}</span><span class="mute">${items.length} ${plural(items.length, 'výjazd', 'výjazdy', 'výjazdov')}${rec ? ' · rekord' : ''}</span><i class="arw" aria-hidden="true"></i></summary>
+    return `<section><details class="dc" data-c="${esc(c.name)}"${open ? ' open' : ''}><summary><h2>${esc(c.name)}${c.id && RD.csub ? RD.csub(c) : ''}</h2><span class="rec">${rec ? (rec.run && !rec.s ? fT(rec.best) : (rec.s.mc || rec.s.src ? fT : RD.fmtLap)(rec.best)) : ''}</span><span class="mute">${items.length} ${plural(items.length, 'výjazd', 'výjazdy', 'výjazdov')}${rec ? ' · rekord' : ''}</span><i class="arw" aria-hidden="true"></i></summary>
       ${rec ? `<p class="rechead">🏆 Rekordný výjazd</p>${dnkRun(rec, c, ci, true)}` : ''}
       ${days.map(d => { const bi = d.items.filter(x => x.kind !== 'r').reduce((a, x) => !a || x.best < a.best ? x : a, null), best = bi ? bi.best : 1e9, bf = bi && (bi.run || (bi.s && (bi.s.mc || bi.s.src))) ? fT : RD.fmtLap, key = c.name + '|' + d.iso;
         return `<details class="dday" data-d="${esc(key)}"${st.openD === key ? ' open' : ''}><summary><b>${esc(skDate(d.iso))}</b><em>${best < 1e9 ? bf(best) : ''}</em><span class="mute">${d.items.length} ${plural(d.items.length, 'výjazd', 'výjazdy', 'výjazdov')}${d.items.some(x => x.kind === 'r') ? ' · aj súperi' : ''}</span><i class="arw" aria-hidden="true"></i></summary>${d.items.map(it => dnkRun(it, c, ci)).join('')}</details>`; }).join('')}
@@ -669,7 +669,7 @@ function renderGears(D) {
     const extra = [];
     if (c.over.length > 1) extra.push(`nad ${fN(c.T + 400)} ot. až pred ${c.over.length} zákrutami (${c.over.map(e => e.i + 1).join(', ')})`);
     c.short.forEach(q => extra.push(`<b class="wa">zbytočné preradenie</b> za ${q.i + 1}. zákrutou: na ${q.to}. stupni iba ${q.dm} m a hneď späť`));
-    if (x.i && Math.abs(dp) >= 3) extra.push(`<b class="wa">iný prevod ako zelené</b>, asi o ${Math.round(Math.abs(dp))} % ${dp > 0 ? 'dlhší' : 'kratší'}`);
+    if (x.i && Math.abs(dp) >= 2) extra.push(`<b class="wa">iný prevod ako zelené</b>, asi o ${Math.round(Math.abs(dp))} % ${dp > 0 ? 'dlhší' : 'kratší'}`);
     // prevod (rozety) sa hodnotí podľa najrýchlejšieho kola; ostatné kolá len ak majú niečo navyše (iný prevod, zbytočné preradenie)
     const gl = x.lap.g[Math.max(0, x.s[c.long.i].kb - 8)]; // pred brzdením (pri brzdení je už podradené)
     if (x.i && !extra.length) return '';
