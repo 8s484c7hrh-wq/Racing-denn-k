@@ -72,7 +72,7 @@ nav button{border:0;border-radius:0;background:none;min-height:64px;font:600 15p
 nav button svg{width:24px;height:24px}
 nav button.on{color:var(--red)}
 nav button.on{box-shadow:inset 0 3px 0 var(--red)}
-body.wide main{max-width:1500px}
+body.wide main{max-width:1500px}body.sheeton main{padding-bottom:320px}
 .filebtn{display:inline-grid;place-items:center;min-height:52px;padding:0 20px;border-radius:10px;background:var(--red);color:#fff;font:600 17px Barlow,sans-serif;cursor:pointer}
 .filebtn input{position:absolute;opacity:0;width:1px;height:1px}
 .filebtn:focus-within{outline:3px solid var(--ink);outline-offset:2px}
@@ -551,7 +551,7 @@ function show(p) {
   if ((p === 'mychron' || p === 'vyjazdy') && window.MCUI) MCUI.show();
 }
 let navTouched = false; // po otvorení appky: Okruh, a keď GPS nájde známy okruh, rovno Stopky
-document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { navTouched = true; if (b.dataset.p !== 'vyjazdy' && !$('p-vyjazdy').hidden && window.MCUI && MCUI.closeDnk) MCUI.closeDnk(); show(b.dataset.p); } });
+document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { navTouched = true; if (window.MCUI && MCUI.closeDnk && (b.dataset.p !== 'vyjazdy' ? !$('p-vyjazdy').hidden : $('p-vyjazdy').hidden)) MCUI.closeDnk(); show(b.dataset.p); } });
 
 function open(c) {
   cur = c; db.current = c.id; save();

@@ -486,7 +486,7 @@ function render() {
 // okno po ťuknutí na kolo: Pridať do Analýzy / Vyhodiť / Zrušiť
 let sel = null, added = false;
 function sheet() {
-  const el = $('dnkBar'); if (!sel) { el.hidden = true; return; }
+  const el = $('dnkBar'); document.body.classList.toggle('sheeton', !!sel); if (!sel) { el.hidden = true; return; }
   const runs = st.runs.filter(r => r.id === sel.rid), run = runs.find(r => r.laps && r.laps[sel.li]) || runs[0], l = run && run.laps && run.laps[sel.li];
   // Michal 19.12.: na telefóne sa po ťuknutí na kolo „nestalo nič“ – namiesto ticha ukáž, čo chýba (fotka obrazovky pomôže nájsť chybu)
   if (!l) { el.hidden = false; el.innerHTML = `<span class="st">Toto kolo sa nedá otvoriť</span><span class="mute">Chýbajú dáta kola (výjazd ${esc(sel.rid)}, kolo č. ${sel.li + 1}, nájdených výjazdov: ${runs.length}${run ? ', kôl: ' + (run.laps ? run.laps.length : 0) : ''}). Pošli mi fotku tejto obrazovky.</span><div class="btns"><button data-a="close">Zavrieť</button></div>`; sel = null; return; }
@@ -1228,7 +1228,8 @@ async function sample() {
   } catch (e) {}
 }
 // po odchode z Denníka cez menu sa rozbalené okruhy a dni zavrú (ostane len aktuálny okruh, dni zatvorené)
-function closeDnk() { const db = window.RD && RD.db, c = db && (db.circuits || []).find(x => x.id === db.current); st.openC = c ? c.name : null; st.openD = ''; st.editRun = null; save(); render(); }
+// Michal 19.12. 21:42: v Denníku majú byť po návrate VŠETKY okruhy zatvorené a okno „Pridať do Analýzy“ zavreté (zakrývalo posledný okruh)
+function closeDnk() { st.openC = ''; st.openD = ''; st.editRun = null; sel = null; sheet(); save(); render(); }
 // samokontrola dát (test/kontrola.js, dá sa spustiť aj v konzole: MCUI.test.check()) – každý výjazd MyChronu musí byť v Denníku práve raz a dať sa otvoriť
 function selfCheck() {
   const db = window.RD && RD.db, out = { runs: st.runs.length, laps: 0, issues: [] }; if (!db) return out;
