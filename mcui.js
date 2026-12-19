@@ -936,41 +936,46 @@ function advice(D, s, t, sl, tl) { // s = jeho prejazd, t = najrýchlejší prej
 }
 const thirds = n => { const a = Math.round(n / 3), b = Math.round(2 * n / 3); return [[0, a, 'začiatok kola'], [a, b, 'stred kola'], [b, n, 'koniec kola']]; };
 const zlist = arr => arr.length === 1 ? `zákrute ${arr[0]}` : `zákrutách ${arr.slice(0, -1).join(', ')} a ${arr[arr.length - 1]}`;
+// Michal 19.12.: „Zhodnotenie porovnávania“ – 3 body z dát porovnávaných kôl + rada na konci
 function coach(D) {
-  const n = D.segs.length, best = D.segs.map((_, i) => Math.min(...D.laps.map(o => o.s[i].t)));
-  const out = [];
-  // 1) každé porovnávané kolo zvlášť
-  if (D.laps.length > 1) out.push(`<h3>Zhodnotenie kôl</h3><ul class="why">${D.laps.map(o => {
-    const loss = D.segs.map((_, i) => o.s[i].t - best[i]);
-    const wins = loss.map((d, i) => d < 0.005 ? i + 1 : 0).filter(Boolean);
-    const parts = thirds(n).map(([a, b, name]) => ({ name, a, b, d: loss.slice(a, b).reduce((x, y) => x + y, 0) }));
-    const worst = parts.reduce((x, p) => p.d > x.d ? p : x), good = parts.reduce((x, p) => p.d < x.d ? p : x);
-    const wi = loss.indexOf(Math.max(...loss)), bo = D.laps.find(x => x.s[wi].t === best[wi]);
-    const tips = bo && bo !== o ? advice(D, o.s[wi], bo.s[wi], o.sl && o.sl[wi], bo.sl && bo.sl[wi]) : [];
-    let t = `${chip(o.i)} ${num(o.i, fT(o.lap.dur / 1000))}${o.i === 0 ? ' – najrýchlejšie' : ''}. `;
-    const odd = loss.map((d, i) => d >= 1 ? i + 1 : 0).filter(Boolean);
-    if (odd.length) t += `<b class="wa">Pozor:</b> v ${zlist(odd)} stratil viac ako sekundu – asi prekážka, chyba alebo pomalé kolo, na porovnanie sa nehodí. `;
-    else {
-      if (worst.d >= 0.1) t += `Najviac času nechal ${worst.name === 'stred kola' ? 'v strede kola' : worst.name === 'začiatok kola' ? 'na začiatku kola' : 'na konci kola'} (zákruty ${worst.a + 1}–${worst.b}): ${num(o.i, fS(worst.d) + ' s')} za najlepšími úsekmi ostatných kôl. `;
-      else t += 'Vyrovnané kolo, nikde nestratil viac ako desatinu. ';
-      if (wins.length > n / 2) { const lost = D.segs.map((_, i) => i + 1).filter(z => !wins.includes(z)); t += lost.length ? `Najrýchlejší bol skoro všade, okrem ${lost.length === 1 ? 'zákruty ' + lost[0] : 'zákrut ' + lost.slice(0, -1).join(', ') + ' a ' + lost[lost.length - 1]}. ` : 'Najrýchlejší bol vo všetkých zákrutách. '; }
-      else if (wins.length) t += `Dobehol to v ${zlist(wins)}, tam bol najrýchlejší zo všetkých. `;
-      if (loss[wi] >= 0.04 && bo !== o) t += `Najviac stratil v zákrute ${wi + 1} (${num(o.i, fS(loss[wi]) + ' s')} na ${LN[bo.i]} kolo)${tips.length ? ' – ' + tips.slice(0, 2).join(', ') : ''}.`;
-    }
-    return `<li>${t}</li>`; }).join('')}</ul>`);
-  // 2) ideálne kolo a rady z jeho najrýchlejších prejazdov (všetky jeho kolá na tomto okruhu)
-  const ref = D.ref, T = D.target;
-  const ideal = T.reduce((x, q) => x + q.t, 0), idealP = best.reduce((x, y) => x + y, 0), refT = ref.lap.dur / 1000;
-  const gaps = D.segs.map((_, i) => ({ i, d: ref.s[i].t - T[i].t, q: T[i] })).filter(x => x.d >= 0.03 && x.q.s).sort((a, b) => b.d - a.d);
-  out.push(`<h3>Na čo sa zamerať</h3><div class="gcards" style="margin:0 0 8px"><div class="gcard"><span class="mute">Najrýchlejšie kolo (zelené)</span><b class="big2">${fT(refT)}</b></div>
-    ${D.laps.length > 1 ? `<div class="gcard"><span class="mute">Ideálne kolo z porovnávaných kôl</span><b class="big2">${fT(idealP)}</b><span class="sm">o ${fS(refT - idealP)} s rýchlejšie</span></div>` : ''}
-    <div class="gcard"><span class="mute">Ideálne kolo z jeho najlepších prejazdov (všetky kolá na okruhu)</span><b class="big2">${fT(ideal)}</b><span class="sm">o ${fS(refT - ideal)} s rýchlejšie – toto už vie</span></div></div>`);
-  if (!gaps.length) out.push('<p>Zelené kolo má vo všetkých zákrutách jeho najlepší prejazd. Ďalší čas už len novou technikou (neskoršie brzdenie, vyššia rýchlosť v zákrute).</p>');
-  else out.push(`<ol class="why coach">${gaps.slice(0, 3).map(x => { const tips = advice(D, ref.s[x.i], x.q.s, ref.sl && ref.sl[x.i], x.q.len);
-    return `<li><b>Zákruta ${x.i + 1}</b> – tu je ${num(0, fS(x.d) + ' s')}. Najrýchlejšie ju prešiel ${esc(x.q.w)}: vrchol <b>${Math.round(x.q.v)}</b> · výjazd <b>${Math.round(x.q.e)} km/h</b> (v zelenom vrchol ${num(0, Math.round(ref.s[x.i].vmin))} · výjazd ${num(0, Math.round(ref.lap.v[ref.s[x.i].kx]))}).<br>👉 ${tips.length ? tips.join(', ') : 'rozdiel je v stope a v plynulosti – skúsiť stopu z toho prejazdu'}.</li>`; }).join('')}</ol>
-    ${gaps.length > 3 ? `<p class="mute">Ďalšie zákruty s rezervou: ${gaps.slice(3).map(x => `${x.i + 1} (${fS(x.d)} s)`).join(', ')}.</p>` : ''}`);
-  if (!D.hasLine) out.push('<p class="mute">Metre stopy v zákrutách chýbajú pri starších výjazdoch. Doplníš ich v Denníku tlačidlom „📂 Načítať nové z MyChronu“.</p>');
-  return out.join('');
+  if (D.laps.length < 2) return '<h3>Zhodnotenie porovnávania</h3><p>Pridaj ďalšie kolo na porovnanie.</p>';
+  const L = D.laps, g = L[0], oth = L.slice(1), n = D.segs.length, pts = [], tips = [];
+  const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const gName = o => chip(o.i);
+  // 1) kde zelené kolo získalo najviac a prečo
+  const gain = D.segs.map((_, i) => ({ i, d: avg(oth.map(o => o.s[i].t)) - g.s[i].t })).sort((a, b) => b.d - a.d);
+  const top = gain.filter(x => x.d >= 0.03).slice(0, 2);
+  if (top.length) {
+    const why = x => { const i = x.i, r = g.s[i], w = [];
+      const gs = oth.map(o => o.s[i].gmin), hi = gs.filter(v => v < r.gmin).length, lo = gs.filter(v => v > r.gmin).length;
+      if (hi > oth.length / 2) { w.push(`išlo na ${num(0, r.gmin + '.')} stupni, ostatné prevažne na ${Math.round(avg(gs.filter(v => v < r.gmin)))}. – nižšie otáčky, motorka je pokojnejšia a stabilnejšia`); tips.push(`zákrutu ${i + 1} skúsiť na ${r.gmin}. stupni ako v zelenom kole`); }
+      else if (lo > oth.length / 2) { w.push(`išlo na nižšom ${num(0, r.gmin + '.')} stupni – viac ťahu na výjazde`); tips.push(`zákrutu ${i + 1} skúsiť na ${r.gmin}. stupni ako v zelenom kole`); }
+      const dv = r.vmin - avg(oth.map(o => o.s[i].vmin)); if (dv >= 1) { w.push(`vo vrchole o ${num(0, Math.round(dv) + ' km/h')} rýchlejšie`); if (tips.length < 2 && !tips.some(t => t.includes(`zákrutu ${i + 1}`))) tips.push(`v zákrute ${i + 1} vziať do vrcholu viac rýchlosti (${Math.round(r.vmin)} km/h)`); }
+      const db = avg(oth.map(o => D.m(o.s[i].kb))) - D.m(r.kb); if (!r.nob && Math.abs(db) >= 3) w.push(`ubral plyn o ${num(0, Math.round(Math.abs(db)) + ' m')} ${db < 0 ? 'neskôr' : 'skôr'}`);
+      const fo = oth.map(o => o.s[i].fm).filter(v => v != null); if (r.fm != null && fo.length) { const df = avg(fo) - r.fm; if (df >= 4) w.push(`naplno o ${num(0, Math.round(df) + ' m')} skôr za vrcholom`); }
+      return w; };
+    const w0 = why(top[0]);
+    pts.push(`<b>Kde rozhodlo ${gName(g)} kolo:</b> najviac získalo v zákrute ${top[0].i + 1} (${num(0, fS(top[0].d) + ' s')} pred ostatnými)${w0.length ? ' – ' + w0.join(', ') : ''}.${top[1] ? ` Ďalej v zákrute ${top[1].i + 1} (${num(0, fS(top[1].d) + ' s')})${(w => w.length ? ' – ' + w.join(', ') : '')(why(top[1]))}.` : ''}`);
+  } else pts.push(`<b>${gName(g)} kolo</b> nemá žiadnu zákrutu, kde by bolo výrazne rýchlejšie – vyhralo vyrovnanosťou.`);
+  // 2) vyrovnanosť: kde boli iné kolá lepšie a o koľko
+  const w = oth.map(o => { const z = D.segs.map((_, i) => ({ i, d: o.s[i].t - g.s[i].t })).filter(x => x.d <= -0.01); return { o, z, sum: -z.reduce((a, x) => a + x.d, 0), lap: (o.lap.dur - g.lap.dur) / 1000 }; }).sort((a, b) => b.z.length - a.z.length);
+  const b0 = w[0], G = bigSectors(D), tS = (o, q) => { let t = 0; for (let i = q.f; i <= q.t; i++) t += o.s[i].t; return t; };
+  const lostS = G.map((q, k) => { const f = L.reduce((x, o) => tS(o, q) < tS(x, q) ? o : x); return f !== g ? `S${k + 1} (${LN[f.i]} o ${fS(tS(g, q) - tS(f, q))} s)` : ''; }).filter(Boolean);
+  if (b0.z.length) pts.push(`<b>Vyrovnanosť:</b> ${gName(b0.o)} kolo bolo rýchlejšie ako zelené v ${b0.z.length} ${b0.z.length === 1 ? 'zákrute' : 'zákrutách'} (${b0.z.map(x => x.i + 1).join(', ')}), spolu len o ${num(b0.o.i, fS(b0.sum) + ' s')}, a aj tak je celé kolo o ${num(b0.o.i, fS(b0.lap, 2) + ' s')} pomalšie.${lostS.length ? ` Zelené prehralo sektor ${lostS.join(', ')}.` : ''} ${b0.sum < 0.2 ? 'Rozdiely sú malé – jazdí vyrovnane, čas sa rozhoduje v 2–3 zákrutách.' : 'Tu je rezerva – keby spojil najlepšie zákruty, bol by rýchlejší.'}`);
+  else pts.push(`<b>Vyrovnanosť:</b> zelené kolo bolo najrýchlejšie takmer vo všetkých zákrutách – ostatné kolá nemajú čo ponúknuť.`);
+  // 3) súvislosť: čo majú rýchlejšie kolá spoločné (plachtenie, plný plyn, rýchlosť vo vrchole)
+  const corr = (x, y) => { const mx = avg(x), my = avg(y); let a = 0, b = 0, c = 0; x.forEach((v, k) => { a += (v - mx) * (y[k] - my); b += (v - mx) ** 2; c += (y[k] - my) ** 2; }); return b && c ? a / Math.sqrt(b * c) : 0; };
+  const T = L.map(o => o.lap.dur / 1000);
+  const okF = D.segs.map((_, i) => L.every(o => o.s[i].fm != null));
+  const M = [
+    { k: 'coast', v: L.map(o => o.s.reduce((a, q) => a + (q.nob ? 0 : Math.max(0, q.coastT)), 0)), good: -1, f: v => fS(v, 1) + ' s', t: 'menej plachtia (medzera medzi ubratím plynu a brzdou)', tip: 'po ubratí plynu hneď brzdiť, neplachtiť' },
+    { k: 'fm', v: L.map(o => o.s.reduce((a, q, i) => a + (okF[i] ? q.fm : 0), 0)), good: -1, f: v => Math.round(v) + ' m', t: 'skôr idú naplno za vrcholmi (súčet metrov od vrcholu po plný plyn)', tip: 'za vrcholom skôr otvoriť plyn naplno' },
+    { k: 'vmin', v: L.map(o => avg(o.s.map(q => q.vmin))), good: 1, f: v => fS(v, 1) + ' km/h', t: 'majú vyššiu rýchlosť vo vrcholoch zákrut (priemer)', tip: 'skôr pustiť brzdu a vziať do zákruty viac rýchlosti' }
+  ].map(m => ({ ...m, r: corr(m.v, T) * -m.good })).filter(m => m.r >= 0.6).sort((a, b) => b.r - a.r);
+  if (M.length) { const m = M[0]; pts.push(`<b>Čo majú rýchlejšie kolá spoločné:</b> ${m.t}: ${L.map(o => `${LN[o.i]} ${num(o.i, m.f(m.v[L.indexOf(o)]))}`).join(' · ')}.`); if (!(m.k === 'vmin' && tips.some(t => t.includes('do vrcholu')))) tips.push(m.tip); }
+  else pts.push(`<b>Čo majú rýchlejšie kolá spoločné:</b> plachtenie, plný plyn ani rýchlosť vo vrcholoch sa medzi kolami jasne nelíšia – rozdiel robí stopa a jednotlivé zákruty.`);
+  if (!tips.length) tips.push('kratšie brzdiť a skôr pustiť brzdu – vziať do zákrut viac rýchlosti');
+  return `<h3>Zhodnotenie porovnávania</h3><ol class="why coach">${pts.map(t => `<li>${t}</li>`).join('')}</ol><div class="rada">👉 <b>Rada:</b> ${tips.slice(0, 2).join('; ')}.</div>`;
 }
 function drawCharts() {
   const D = cur; if (!D || st.tab !== 'grafy' || $('p-mychron').hidden) return;
