@@ -481,7 +481,7 @@ function dnkRun(it, c, ci, rec) {
   return `<div class="drun${riv ? ' riv' : ''}${stp ? ' stp' : ''}${rec ? ' recr' : ''}" data-ci="${ci}" data-kind="${it.kind}" data-i="${it.i ?? ''}" data-rid="${run ? esc(run.id) : ''}">
     <div class="drh"><b>${rec ? esc(skDate(it.iso)) + ' ' : ''}${esc(it.time)}</b>${who}${type ? `<span class="pill ${type === 'Preteky' ? 'race' : ''}">${esc(type)}</span>` : ''}<span class="src ${run || src !== 'stopky' ? 'mc' : 'stp'}">${src}</span><span class="bt">${it.best < 1e9 ? fmt(it.best) : '–'}</span></div>
     ${inf ? `<div class="dinfo">${inf}</div>` : ''}
-    <details class="dlaps"${rec ? '' : ' open'}><summary class="mute">Kolá (${run ? run.laps.length : s.laps.length})<i class="arw" aria-hidden="true"></i></summary>${laps}</details>
+    <details class="dlaps"><summary class="mute">Kolá (${run ? run.laps.length : s.laps.length})<i class="arw" aria-hidden="true"></i></summary>${laps}</details>
     ${ed ? `<div class="mrow">
       <label>Motorka<input data-f="cls" list="bikes" value="${esc(run.cls)}"></label>
       <label>Typ<select data-f="type"><option${run.type === 'Tréning' ? ' selected' : ''}>Tréning</option><option${run.type === 'Kvalifikácia' ? ' selected' : ''}>Kvalifikácia</option><option${run.type === 'Preteky' ? ' selected' : ''}>Preteky</option></select></label>
@@ -1113,7 +1113,7 @@ function init() {
     const run = st.runs.find(r => r.id === sel.rid && r.laps && r.laps[sel.li]), k = run ? run.id + '#' + run.laps[sel.li].n : '';
     if (b.dataset.a === 'add') { const circ = r => (st.runs.find(x => x.id === r.split('#')[0]) || {}).circuit; const before = st.pick.length; st.pick = st.pick.filter(x => circ(x) === run.circuit); if (st.pick.length !== before) st.sectors = null; if (st.pick.length >= 4 && !st.pick.includes(k)) { const dur = x => { const r = st.runs.find(q => q.id === x.split('#')[0]), l = r && r.laps.find(q => String(q.n) === x.split('#')[1]); return l ? l.dur : 1e12; }; st.pick.sort((a, b) => dur(a) - dur(b)); st.pick.pop(); } if (st.pick.length < 4 && !st.pick.includes(k)) st.pick.push(k); added = true; save(); render(); return; }
     if (b.dataset.a === 'rem') { st.pick = st.pick.filter(x => x !== k); sel = null; save(); render(); return; }
-    if (b.dataset.a === 'open') { sel = null; sheet(); RD.show('mychron'); return; }
+    if (b.dataset.a === 'open') { sel = null; sheet(); closeDnk(); RD.show('mychron'); return; } // Michal 19.12.: po odchode z Denníka sa všetko zavrie
     sel = null; sheet();
   });
   $('goDnk').addEventListener('click', () => RD.show('vyjazdy'));
