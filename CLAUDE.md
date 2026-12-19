@@ -67,4 +67,5 @@ Bloky `<hTAG\0`+len32+ver+`>`; LAP `<HHIIII` (?, číslo kola, trvanie ms, 0, ?,
 - Meno jazdca podľa prihláseného používateľa, kolega z tímu (pridať e-mail do pravidiel).
 - Odhad roziet z otáčok (jednoducho). V telefóne držať len posledné dni.
 - Snímač tlaku brzdy AiM (overiť).
+- Ladenie okruhu (Michal 19.12., pri celodennom ladení jedného okruhu s čerstvými dátami): krivka zrýchlenia 3. vs 4. stupňa podľa rýchlosti (GPS), strata pri preradení → ideálne miesto preradenia, či sa oplatí skoré preradenie na 4. (Matias radí skôr kvôli stabilite a plnému plynu v zákrute), porovnanie roziet.
 - Viacjazyčnosť (Michal 18.12.): vlajky SK / EN v hornom páse, prepne celú appku do angličtiny – až keď bude appka doladená.
