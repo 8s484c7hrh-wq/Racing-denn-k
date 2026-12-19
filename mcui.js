@@ -159,8 +159,6 @@ function allLaps() {
   st.runs.forEach((run, ri) => run.cls === CLS() && run.laps.forEach(l => out.push({ key: run.id + '#' + l.n, run, ri, lap: l })));
   return out;
 }
-const runName = (run) => `${run.time}${run.front && run.rear ? ` (${run.front}/${run.rear})` : ''}`;
-const lapName = o => `${skDate(o.run.date)} ${runName(o.run)} · kolo ${o.lap.n} · ${fT(o.lap.dur / 1000)}`;
 const tAt = (L, k) => k >= NP ? L.dur / 1000 : L.t[k];
 function smooth(a, w = 3) { const n = a.length; return a.map((_, i) => { let s = 0; for (let j = i - w; j <= i + w; j++) s += a[Math.max(0, Math.min(n - 1, j))]; return s / (2 * w + 1); }); }
 
@@ -245,7 +243,6 @@ let edit = false, cur = null;
 const kc = i => `k${i}`;
 const chip = i => `<span class="lc ${kc(i)}"><i></i>${LN[i]}</span>`;
 const lapTxt = o => `${esc(skDate(o.run.date))} ${esc(o.run.time)} · ${o.lap.n}. kolo · ${fT(o.lap.dur / 1000)}<br>${esc(o.run.type || 'Tréning')}${o.run.front && o.run.rear ? ' · rozety ' + esc(o.run.front) + '/' + esc(o.run.rear) : ''} · gumy ${esc([o.run.brand, o.run.tyre || 'suché'].filter(Boolean).join(' '))}`;
-const fastest = list => list.reduce((x, o) => !x || o.lap.dur < x.lap.dur ? o : x, null);
 const bestLap = run => run.laps.filter(l => l.sel).reduce((x, l) => !x || l.dur < x.dur ? l : x, null);
 
 // okruh výjazdu: najbližší okruh z hlavnej aplikácie (do 3 km)
@@ -478,7 +475,7 @@ function dnkRun(it, c, ci, rec) {
   if (run) { const bl = bestLap(run);
     laps = `<div class="chips">${run.laps.map((l, li) => { const k = run.id + '#' + l.n, p0 = pick.indexOf(k), pi = p0 < 0 ? -1 : slot(p0, pick.length);
       return `<button class="chip${l.sel ? '' : ' out'}${l === bl ? ' fast' : ''}${pi >= 0 ? ' ' + kc(pi) : ''}" data-li="${li}" aria-pressed="${pi >= 0}">${pi >= 0 ? '<i></i>' : ''}${l.n}. <b>${fT(l.dur / 1000)}</b>${l === bl ? ' ●' : ''}</button>`; }).join('')}</div><p class="mute" style="margin:0">Ťukni na kolo a môžeš ho pridať do Analýzy.</p>`;
-  } else laps = RD.lapsList(s, riv) + (riv ? '' : s && (s.mc || s.src) ? '<p class="mcnote" style="margin:4px 0">⚠ Podrobné dáta z MyChronu k tomuto výjazdu ešte nie sú v tomto zariadení, preto sa kolo nedá pridať do Analýzy. Nechaj appku otvorenú s internetom – stiahnu sa samé (stav: Okruh → Dáta na internete).<br><small style="opacity:.7">Pre Clauda: ' + esc(String(s.mc || s.src || '-')) + ' · ' + esc(s.date + ' ' + s.time + ' ' + (s.cls || '')) + ' · v ten deň: ' + esc(st.runs.filter(r => skDate(r.date) === s.date).map(r => r.time.slice(0, 5) + ' ' + r.circuit + ' ' + r.cls).join(', ') || 'nič') + '</small></p>' : '<p class="mute" style="margin:0">Kolá zo stopiek majú len čas, do Analýzy sa dajú dať len kolá z MyChronu.</p>');
+  } else laps = RD.lapsList(s, riv) + (riv ? '' : s && (s.mc || s.src) ? '<p class="mcnote" style="margin:4px 0">⚠ Podrobné dáta z MyChronu k tomuto výjazdu ešte nie sú v tomto zariadení, preto sa kolo nedá pridať do Analýzy. Nechaj appku otvorenú s internetom – stiahnu sa samé (stav: Okruh → Dáta na internete).</p>' : '<p class="mute" style="margin:0">Kolá zo stopiek majú len čas, do Analýzy sa dajú dať len kolá z MyChronu.</p>');
   const ed = run && st.editRun === run.id;
   const stp = !riv && src === 'stopky';
   return `<div class="drun${riv ? ' riv' : ''}${stp ? ' stp' : ''}${rec ? ' recr' : ''}" data-ci="${ci}" data-kind="${it.kind}" data-i="${it.i ?? ''}" data-rid="${run ? esc(run.id) : ''}">
@@ -557,7 +554,6 @@ const head = D => `<thead><tr><th>Zákruta</th>${D.laps.map(o => `<th class="${k
 const num = (i, t) => `<span class="${kc(i)} n">${t}</span>`;
 const when = (d, a, b) => d > 0 ? a : b;
 // najdôležitejšie zistenia: 4 hore, zvyšok schovaný
-const whyList = (arr, empty) => !arr.length ? empty : `<ul class="why">${arr.slice(0, 4).map(n => `<li>${n}</li>`).join('')}</ul>${arr.length > 4 ? `<details class="info"><summary>Ďalšie zistenia (${arr.length - 4})</summary><ul class="why more">${arr.slice(4, 12).map(n => `<li>${n}</li>`).join('')}</ul></details>` : ''}`;
 // karta zákruty: hlavička + riadok pre každé kolo vo farbe kola
 const card = (h, sub, rows, attr = '') => `<div class="gcard"${attr}><div class="gch"><b>${h}</b><span>${sub}</span></div>${rows.join('')}</div>`;
 const crow = (i, main, sm, cls = '') => `<div class="gcr ${kc(i)} ${cls}"><i></i><div><b>${main}</b>${sm ? `<span class="sm">${sm}</span>` : ''}</div></div>`;
@@ -847,26 +843,6 @@ function lineMap(svg, D, i) {
 
 // Okraje dráhy v okolí zákruty z jázd na okruhu: bočná odchýlka každého kola od zeleného (GPS posun výjazdu odčítaný),
 // 3. a 97. percentil + 0,5 m. Ak je kôl málo (<12), vráti null.
-const edgeCache = {};
-function trackEdges(D, k0, k1) {
-  const R0 = D.refXY, key = `${D.ref.run.circuit}|${D.ref.run.id}|${D.ref.lap.n}|${k0}|${k1}|${st.runs.length}`; if (edgeCache[key] !== undefined) return edgeCache[key];
-  const laps = []; for (const r of st.runs) if (r.circuit === D.ref.run.circuit) for (const L of r.laps) if (L.sel !== false && L.p && Math.abs(L.len - D.ref.lap.len) < D.ref.lap.len * 0.04) laps.push({ r, L });
-  laps.sort((u, v) => u.L.dur - v.L.dur);
-  const bins = Array.from({ length: k1 - k0 + 1 }, () => []);
-  for (const { r, L } of laps.slice(0, 120)) { const P = xy(r, L); if (!P || P.length < NP) continue; let ox = 0, oy = 0; for (let k = 0; k < NP; k++) { ox += P[k][0] - R0[k][0]; oy += P[k][1] - R0[k][1]; } ox /= NP; oy /= NP;
-    if (Math.hypot(ox, oy) > 25) continue;
-    for (let k = Math.max(0, k0 - 3); k <= Math.min(NP - 1, k1 + 3); k++) { const qx = P[k][0] - ox, qy = P[k][1] - oy; let bj = -1, bd = 1e9;
-      for (let j = k0; j <= k1; j++) { const d = Math.hypot(R0[j][0] - qx, R0[j][1] - qy); if (d < bd) { bd = d; bj = j; } }
-      if (bj < 0 || bd > 12 || ((bj === k0 || bj === k1) && bd > 4)) continue; const j2 = Math.min(NP - 1, bj + 1), j1 = Math.max(0, bj - 1), tx = R0[j2][0] - R0[j1][0], ty = R0[j2][1] - R0[j1][1], tl = Math.hypot(tx, ty) || 1;
-      bins[bj - k0].push((tx * (qy - R0[bj][1]) - ty * (qx - R0[bj][0])) / tl); } }
-  if (bins.filter(b => b.length >= 12).length < bins.length * 0.8) return (edgeCache[key] = null);
-  const q = (a, f) => a[Math.min(a.length - 1, Math.max(0, Math.floor(a.length * f)))];
-  let lo = bins.map(b => b.length >= 12 ? q(b.sort((u, v) => u - v), 0.03) - 0.5 : null), hi = bins.map(b => b.length >= 12 ? q(b, 0.97) + 0.5 : null);
-  const fill = a => a.map((v, j) => v != null ? v : a.find(x => x != null)); lo = fill(lo); hi = fill(hi);
-  const sm = a => a.map((_, j) => { let s = 0, n = 0; for (let t = j - 2; t <= j + 2; t++) if (a[t] != null) { s += a[t]; n++; } return s / n; }); lo = sm(lo); hi = sm(hi);
-  const side = (a) => a.map((d, j) => { const k = k0 + j, j2 = Math.min(NP - 1, k + 1), j1 = Math.max(0, k - 1), tx = R0[j2][0] - R0[j1][0], ty = R0[j2][1] - R0[j1][1], tl = Math.hypot(tx, ty) || 1; return [R0[k][0] - ty / tl * d, R0[k][1] + tx / tl * d]; });
-  return (edgeCache[key] = [side(lo), side(hi)]);
-}
 
 // ---------- Sektory ----------
 // 4 sektory (Michal 19.12.): S1 od štartu, ďalšie začínajú na hranici úsekov (v polovici medzi zákrutami, nie v zákrute),
@@ -958,20 +934,6 @@ function renderCharts(D) {
 
 // ---------- Zhodnotenie pre Matiasa: kde bol lepší, kde horší, na čo sa zamerať ----------
 // rady vždy z jeho najrýchlejšieho prejazdu danej zákruty (aj keď bol v pomalšom kole)
-function advice(D, s, t, sl, tl) { // s = jeho prejazd, t = najrýchlejší prejazd (vzor); vráti krátke rady
-  const out = [], m = D.m;
-  const db = m(t.kb) - m(s.kb); if (!t.nob && db >= 3) out.push(`brzdiť neskôr – o ${db} m`);
-  const rs = m(s.kmin) - m(s.kR), rt = m(t.kmin) - m(t.kR);
-  if (!s.nob && !t.nob && rt - rs >= 4) out.push(`skôr pustiť brzdu – ${rt} m pred vrcholom, nie ${rs} m`);
-  const cs = m(s.kB) - m(s.kb), ct = m(t.kB) - m(t.kb);
-  if (!s.nob && cs >= 8 && cs - ct >= 5) out.push(`po ubratí plynu hneď brzdiť, neplachtiť ${cs} m`);
-  if (s.nob === false && t.nob) out.push('tu stačí len ubrať plyn, bez brzdy');
-  const dv = t.vmin - s.vmin; if (dv >= 1) out.push(`vziať do zákruty o ${Math.round(dv)} km/h viac (vrchol ${Math.round(t.vmin)} km/h)`);
-  if (t.gmin !== s.gmin) out.push(`v zákrute na ${t.gmin}. stupni`);
-  if (sl != null && tl != null && sl - tl >= 1.5) out.push(`kratšia stopa – tam išiel o ${Math.round(sl - tl)} m kratšie`);
-  return out;
-}
-const thirds = n => { const a = Math.round(n / 3), b = Math.round(2 * n / 3); return [[0, a, 'začiatok kola'], [a, b, 'stred kola'], [b, n, 'koniec kola']]; };
 const zlist = arr => arr.length === 1 ? `zákrute ${arr[0]}` : `zákrutách ${arr.slice(0, -1).join(', ')} a ${arr[arr.length - 1]}`;
 // Michal 19.12.: „Zhodnotenie porovnávania“ – 3 body z dát porovnávaných kôl + rada na konci
 function coach(D) {
@@ -1206,6 +1168,22 @@ async function sample() {
 }
 // po odchode z Denníka cez menu sa rozbalené okruhy a dni zavrú (ostane len aktuálny okruh, dni zatvorené)
 function closeDnk() { const db = window.RD && RD.db, c = db && (db.circuits || []).find(x => x.id === db.current); st.openC = c ? c.name : null; st.openD = ''; st.editRun = null; save(); render(); }
-window.MCUI = { show: () => { render(); sample(); }, closeDnk };
+// samokontrola dát (test/kontrola.js, dá sa spustiť aj v konzole: MCUI.test.check()) – každý výjazd MyChronu musí byť v Denníku práve raz a dať sa otvoriť
+function selfCheck() {
+  const db = window.RD && RD.db, out = { runs: st.runs.length, laps: 0, issues: [] }; if (!db) return out;
+  const seen = new Map(), clss = [...new Set(st.runs.map(r => r.cls).concat(db.bikes || []))];
+  for (const cls of clss) {
+    const names = db.circuits.map(c => c.name);
+    const circs = db.circuits.concat([...new Set(st.runs.filter(r => r.cls === cls && !names.includes(r.circuit)).map(r => r.circuit))].map(n => ({ name: n, sessions: [], rivals: [] })));
+    for (const c of circs) for (const it of dnkItems(c, cls)) {
+      if (it.kind === 'm' && (it.s.mc || it.s.src) && !it.run) out.issues.push(`bez dát MyChronu: ${c.name} ${cls} ${it.s.date} ${it.s.time}`);
+      if (it.run) { const k = it.run.id; if (seen.has(k)) out.issues.push(`dvakrát v Denníku: ${k} (${seen.get(k)} a ${c.name})`); else seen.set(k, c.name); }
+    }
+  }
+  for (const r of st.runs) { if (!seen.has(r.id)) out.issues.push(`chýba v Denníku: ${r.circuit} ${r.cls} ${r.date} ${r.time}`);
+    for (const l of r.laps || []) { out.laps++; if (!l.t || !l.t.length || !l.v || !l.v.length) out.issues.push(`kolo bez dát: ${r.circuit} ${r.date} ${r.time} kolo ${l.n}`); } }
+  return out;
+}
+window.MCUI = { show: () => { render(); sample(); }, closeDnk, test: { st: () => st, render, check: selfCheck } };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

@@ -63,6 +63,7 @@ Matiasova slabina: na nájazde dobrzdí „na istotu“, pomalý v strede zákru
 Bloky `<hTAG\0`+len32+ver+`>`; LAP `<HHIIII` (?, číslo kola, trvanie ms, 0, ?, koniec ms); GPS 25 Hz, ECEF cm (offset 16), rýchlosť ECEF cm/s (32). Otáčky čítané v mc.js. Vzorky: `/mnt/project-files/aplikacia/mychron-vzory/`. MyChron názvy: AMK = Trebatice, Brezova = Visonta.
 
 ## Postup práce
+0. **Automatická kontrola (Michal 19.12.: aby sa staré veci nepokazili):** `node test/kontrola.js /tmp/xrk` (server na 8765; .xrk rozbaliť z /mnt/project-files/mychron.zip do /tmp/xrk). Zariadenie A nahrá všetkých 192 súborov (145 výjazdov, 1268 kôl), `MCUI.test.check()` (každý výjazd v Denníku práve raz, žiadny záznam MyChronu bez dát, každé kolo s dátami), Analýza – každý okruh×motorka, 4 najrýchlejšie aj rozptýlené kolá, všetkých 5 záložiek bez výnimky a bez NaN/undefined; ťuknutie na kolo v Denníku na každom okruhu; potom sync cez napodobený Firebase na zariadenie B (ako telefón) a to isté na B. Musí skončiť „VŠETKO V PORIADKU“. Spúšťať pred každým nasadením zmeny v mcui.js/mc.js/cloud.js/Denníku (~4 min).
 1. Úprava → `node -e "new Function(require('fs').readFileSync('mcui.js','utf8'))"` (syntax).
 2. Test Playwright: `python3 -m http.server 8765` v repe; skripty v `/tmp/mc` sa strácajú – jednoduchý test: preklikať všetky strany a záložky a skontrolovať pageerror.
 3. Zvýš CACHE v sw.js, commit, `git push origin main`, po ~90 s `gh api "repos/8s484c7hrh-wq/racing-denn-k/actions/runs?per_page=1"`.
