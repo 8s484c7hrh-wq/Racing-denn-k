@@ -801,7 +801,7 @@ function renderCorners(D) {
     + (gains.length ? `<div class="anlsec">Tu sa dá ešte získať</div><p class="anlp">Toto nie je z porovnávaných kôl. Sú to <b>iné jazdy</b> na tomto okruhu, kde Matias prešiel zákrutu rýchlejšie ako v zelenom kole.</p>${gains.slice(0, 8).map(n => n.t).join('')}` : '') + '</details>';
   if (st.zz != null && st.zz >= D.segs.length) st.zz = null;
   setTimeout(() => { if (st.zz != null && $('zzMap')) lineMap($('zzMap'), D, st.zz); }, 0);
-  $('zTable').innerHTML = `<h3 class="zlh">Zákruty – ťukni na zákrutu</h3><div class="zlist">${items.map(([sub, rows, T], i) => `<div class="zitem${i === st.zz ? ' zon' : ''}"><button class="zbtn" data-zz="${i}"><b>Zákruta ${i + 1}</b><span>${sub}</span><i>${i === st.zz ? '▲' : '▼'}</i></button>${i === st.zz ? `<div class="gcard"><svg id="zzMap" class="mmap zzmap"></svg><p class="zzleg">Čiara = stopa kola podľa GPS. Čierna bodka = vrchol zákruty.<br>Sivá plocha = kade jazdil Matias vo všetkých kolách na tomto okruhu.<br><small>Stopa môže mať malé odchýlky podľa GPS signálu.</small></p><p class="sm" style="margin:0 0 4px">Najlepší prejazd (${esc(T.w)}): vrchol <b>${Math.round(T.v)} km/h</b>, výjazd <b>${Math.round(T.e)} km/h</b></p>${rows.join('')}</div>` : ''}</div>`).join('')}</div>`;
+  $('zTable').innerHTML = `<h3 class="zlh">Zákruty – ťukni na zákrutu</h3><div class="zlist">${items.map(([sub, rows, T], i) => `<div class="zitem${i === st.zz ? ' zon' : ''}"><button class="zbtn" data-zz="${i}"><b>Zákruta ${i + 1}</b><span>${sub}</span><i>${i === st.zz ? '▲' : '▼'}</i></button>${i === st.zz ? `<div class="gcard"><svg id="zzMap" class="mmap zzmap"></svg><p class="zzleg">Čiara = stopa kola podľa GPS. Čierna bodka = vrchol zákruty.<br><small>Stopa môže mať malé odchýlky podľa GPS signálu.</small></p><p class="sm" style="margin:0 0 4px">Najlepší prejazd (${esc(T.w)}): vrchol <b>${Math.round(T.v)} km/h</b>, výjazd <b>${Math.round(T.e)} km/h</b></p>${rows.join('')}</div>` : ''}</div>`).join('')}</div>`;
 }
 
 // Michal 19.12.: detail zákruty so stopou každého kola podľa GPS (farba kola; zelené najhrubšie dole)
@@ -811,15 +811,14 @@ function lineMap(svg, D, i) {
   const ap = D.apexK ? D.apexK[i] : D.ref.s[i].kmin, w = Math.round(30 / (D.len / NP)), k0 = Math.max(0, Math.max(a, ap - w)), k1 = Math.min(NP - 1, Math.min(b, ap + w));
   const L = D.laps.map(o => { const P = xy(o.run, o.lap); if (!P) return null; let ox = 0, oy = 0; for (let k = 0; k < NP; k++) { ox += P[k][0] - R0[k][0]; oy += P[k][1] - R0[k][1]; } ox /= NP; oy /= NP;
     return { o, pts: P.slice(k0, k1 + 1).map(([x, y]) => [x - ox, y - oy]) }; }).filter(Boolean);
-  const E = trackEdges(D, k0, k1), all = L.flatMap(l => l.pts).concat(E ? E.flat() : []), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  const all = L.flatMap(l => l.pts), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), W = 420, pad = 26;
   const sc = Math.min((W - 2 * pad) / Math.max(1, x1 - x0), (380 - 2 * pad) / Math.max(1, y1 - y0)), H = Math.round((y1 - y0) * sc + 2 * pad);
   const P = ([x, y]) => [(pad + (x - x0) * sc).toFixed(1), (H - pad - (y - y0) * sc).toFixed(1)];
   const ln = pts => pts.map(p => P(p).join(',')).join(' ');
   const ref = L.find(l => !l.o.i) || L[0];
   // dráha = kde jazdil vo všetkých jazdách na okruhu (okraje = krajné stopy), inak len pás okolo zeleného kola
-  let g = E ? `<polygon points="${ln(E[0].concat(E[1].slice().reverse()))}" fill="#dfe6f1" stroke="#b8c6dc" stroke-width="2" stroke-linejoin="round"/>`
-    : `<polyline points="${ln(ref.pts)}" fill="none" stroke="#dfe6f1" stroke-width="${Math.max(14, 8 * sc)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  let g = '';
   L.forEach((l, j) => { g += `<polyline points="${ln(l.pts)}" fill="none" stroke="${LC[l.o.i]}" stroke-width="${Math.max(2.5, 6 - j * 1.2)}" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/>`; });
   const ak = ap - k0; if (ak >= 0 && ak < ref.pts.length) { const [x, y] = P(ref.pts[ak]); g += `<circle cx="${x}" cy="${y}" r="6" fill="var(--ink)"/>`; }
   const px = 5 * sc; g += `<g transform="translate(14 ${H - 20})"><line x1="0" x2="${px}" y1="0" y2="0" stroke="var(--ink)" stroke-width="4"/><text x="${px + 8}" y="6" class="ax" text-anchor="start">5 m</text></g>`;
