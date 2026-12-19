@@ -247,6 +247,7 @@ table.gt .gv2{color:var(--mute);font-size:15px;font-weight:600}table.gt tr.gshif
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .brand{height:15px;vertical-align:-1px;background:#fff;border-radius:5px;padding:3px 5px;margin-right:2px}
 
+.zl.zlt{font-size:21px}
 /* Michal 19.12.: farebná schéma č. 6 – oranžová + tmavomodrá (navy #1b2a4a, oceľová #4a6fa5, piesková #f3e3d3, biela). Farby kôl a mapy sa nemenia. */
 header{background:light-dark(var(--navy),var(--red));border-bottom:4px solid var(--red)}
 .cls button.on{background:var(--red);border-color:var(--red);color:#fff}
@@ -439,9 +440,7 @@ h2{color:var(--ink)}
     </section>
     <section class="mtab" id="t-zakruty" hidden>
       <h2>Prejazd zákrutami</h2>
-      <details class="info"><summary>ⓘ Ako to čítať</summary><p><b>Vrchol</b> = najnižšia rýchlosť v zákrute (apex), <b>výjazd</b> = rýchlosť asi 30 m za vrcholom. Pod tým stupeň. Zelené pozadie = najrýchlejší prejazd, červené = najpomalší. <b>Vzor</b> = jeho najrýchlejší celý prejazd tej zákruty (vstup, stred aj výjazd) na tejto motorke: rýchlosť vo vrchole a na výjazde. ✓ = kolo je tu rovnako rýchle ako vzor, inak koľko sekúnd stratil.</p></details>
-      <div id="zNotes"></div>
-      <div class="mgrid"><div><svg id="zMap" class="mmap"></svg></div><div id="zTable"></div></div>
+      <div class="mgrid"><div><svg id="zMap" class="mmap"></svg><div id="zHold" class="ghold"></div><div id="zHoldT" class="gholdt"></div><div id="zNotes"></div><details class="info"><summary>ⓘ Ako to čítať</summary><div class="easy"><div class="ez"><b>Prejazd</b><span>Čas od vstupu do zákruty po výjazd (v sekundách).<br>Menšie číslo = rýchlejšie.</span></div><div class="ez"><b>Vrchol</b><span>Najnižšia rýchlosť v zákrute. Viac = lepšie.</span></div><div class="ez"><b>Výjazd</b><span>Rýchlosť asi 30 m za vrcholom. Viac = lepšie.</span></div><div class="ez"><b>Stopa</b><span>Koľko metrov prešiel v zákrute. Kratšia stopa = kratšia cesta.</span></div><div class="ez"><b>Vzor</b><span>Jeho najrýchlejší prejazd tej zákruty zo všetkých jázd.</span></div><div class="ez"><b>Mapa</b><span>Podrž čas kola: zákruty, kde bolo rýchlejšie ako zelené, sa vysvietia jeho farbou.</span></div></div></details></div><div id="zTable"></div></div>
     </section>
     <section class="mtab" id="t-sektory" hidden>
       <h2>Sektory</h2>
