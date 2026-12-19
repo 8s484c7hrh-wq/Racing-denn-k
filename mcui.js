@@ -885,12 +885,7 @@ function renderSectors(D) {
   const src = D.segs.map((_, i) => D.laps.reduce((x, o) => segT(o, i) < x.t ? { o, t: segT(o, i) } : x, { o: null, t: 1e9 }));
   const ideal = src.reduce((s2, x) => s2 + x.t, 0);
   if (st.ideal) cornerMap('sMap', D, M => G.map((g, n) => n ? M.gate(g.a).svg : '').join(''), i => LC[src[i].o.i]);
-  // rámček: ideálne kolo z POSLEDNÉHO dňa (všetky kolá toho dňa na tomto okruhu a motorke)
-  const lastDate = D.laps.map(o => o.run.date).sort().pop();
-  const day = D.list.filter(o => o.run.date === lastDate && o.run.circuit === D.ref.run.circuit && o.lap.sel);
-  const dIdeal = day.length ? D.segs.reduce((sum, [a, b]) => sum + Math.min(...day.map(o => tAt(o.lap, b) - tAt(o.lap, a))), 0) : 0, bestDay = day.length ? fastest(day) : null;
-  $('sNotes').innerHTML = `<div class="idl2"><button class="idl idlA${st.ideal ? ' on' : ''}" id="idlBtn"><span>Ideálne kolo</span><b>${fT(ideal)}</b><small>z porovnávaných kôl · ${st.ideal ? 'ťukni = späť ▲' : 'ťukni = ukáž na mape ▼'}</small></button><div class="idl idlB"><span>Najrýchlejšie porovnávané kolo</span><b>${fT(ref.lap.dur / 1000)}</b><small>rezerva ${fS(ref.lap.dur / 1000 - ideal)} s</small></div></div>`
-    + (bestDay ? `<div class="idday"><b>${esc(skDate(lastDate))} – všetky kolá toho dňa</b><div>Ideálne kolo dňa <b>${fT(dIdeal)}</b> <small>(najlepšie zákruty z ${day.length} kôl)</small></div><div>Najrýchlejšie kolo dňa <b>${fT(bestDay.lap.dur / 1000)}</b> <small>(${bestDay.lap.n}. kolo)</small></div></div>` : '');
+  $('sNotes').innerHTML = `<div class="idl2"><button class="idl idlA${st.ideal ? ' on' : ''}" id="idlBtn"><span>Ideálne kolo</span><b>${fT(ideal)}</b><small>z porovnávaných kôl · ${st.ideal ? 'ťukni = späť ▲' : 'ťukni = ukáž na mape ▼'}</small></button><div class="idl idlB idlG"><span>Zelené kolo (najrýchlejšie)</span><b>${fT(ref.lap.dur / 1000)}</b><small>rezerva ${fS(ref.lap.dur / 1000 - ideal)} s</small></div></div>`;
   const idl = st.ideal ? `<div class="gcard idlist"><b>Ideálne kolo je poskladané takto:</b>${src.map((x, i) => `<div class="${kc(x.o.i)}">Zákruta ${i + 1}: <b>${LN[x.o.i]} kolo</b> · ${fS(x.t)} s</div>`).join('')}</div>` : '';
   $('idlBtn').onclick = () => { st.ideal = !st.ideal; render(); };
   if (st.ss != null && st.ss >= G.length) st.ss = null;
