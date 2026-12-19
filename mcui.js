@@ -391,7 +391,13 @@ function accelBest(L) { const a = accelOf(L), n = a.length, out = new Array(n);
 function partThrottle(run, L) { const E = envelope(run), EL = locEnvelope(run, L), a = accelBest(L);
   return L.v.map((v, k) => { let e = E[L.g[k] + '_' + Math.round(v / 3)]; if (e && EL[k] != null) e = Math.min(e, EL[k]); return e && e >= 0.08 && a[k] > -0.2 && a[k] < 0.5 * e ? 1 : 0; }); }
 // fáza v každom bode kola: 0 = plyn (zrýchľuje), 1 = nezrýchľuje (plachtí / drží / jemne uberá), 2 = brzdí (≥0,2 g)
-const PHC = ['#1f9d55', '#4fc3f7', '#8b1a2b'];
+const PHC = ['#1f9d55', '#4fc3f7', '#8b1a2b', '#ff00d4'];
+// obmedzovač (Michal 19.12.: zvýrazniť kriklavou farbou, aby sa dalo dávať pozor): strop otáčok motorky = 95. percentil maxím kôl
+// tej istej motorky zo všetkých okruhov (Ohvale 110 ≈ 11 400 ot., 1408 kôl: 106 kôl 11 400–11 500, nad 11 500 len 6); obmedzovač = do 200 ot. pod stropom
+const limCache = {};
+function limCap(cls) { const key = `${cls}|${st.runs.length}`; if (key in limCache) return limCache[key];
+  const m = []; for (const r of st.runs) if (r.cls === cls) for (const L of r.laps) if (L.r && L.r.length) { let x = 0; for (const y of L.r) if (y > x) x = y; if (x > 3000) m.push(x); }
+  m.sort((u, v) => u - v); return (limCache[key] = m.length >= 20 ? m[Math.floor(m.length * 0.95)] : null); }
 function phases(o) { const L = o.lap, a = accelOf(L), ab = accelBest(L), p = partThrottle(o.run, L), n = L.v.length;
   const EL = locEnvelope(o.run, L), rmx = Math.max(...L.r);
   // obmedzovač (Michal 19.12. Aprilia medzi 7 a 8): otáčky pri maxime kola skáču a GPS ukáže krátko 0 g – plyn je otvorený
@@ -406,7 +412,10 @@ function phases(o) { const L = o.lap, a = accelOf(L), ab = accelBest(L), p = par
     if (s.nob) { for (let k = s.kb; k <= s.kmin; k++) if (ph[k] === 2) ph[k] = 1; }
     else for (let k = s.kB; k <= s.kR; k++) ph[k] = 2;
   }
-  return ph.map((_, k) => { const w = []; for (let j = k - 2; j <= k + 2; j++) w.push(ph[Math.max(0, Math.min(n - 1, j))]); w.sort(); return w[2]; }); }
+  const out = ph.map((_, k) => { const w = []; for (let j = k - 2; j <= k + 2; j++) w.push(ph[Math.max(0, Math.min(n - 1, j))]); w.sort(); return w[2]; });
+  const cap = limCap(o.run.cls); if (cap) { let last = -99; // obmedzovač navrch (aj krátky dotyk); medzera do 6 bodov medzi dotykmi = skákanie na obmedzovači
+    for (let k = 0; k < n; k++) if (L.r[k] >= cap - 200 && out[k] !== 2) { if (k - last <= 6) for (let j = last + 1; j < k; j++) if (out[j] !== 2) out[j] = 3; out[k] = 3; last = k; } }
+  return out; }
 function exitStats(D, o) { // Michal 19.12.: na výjazde plyn otvára postupne (motorka je naklonená) – to nie je chyba.
   // Meria sa: s.fm = koľko metrov za vrcholom už ide naplno (zrýchľuje ≥50 % obálky aspoň 3 m), s.pm/s.pt = či potom ešte UBRAL plyn pred ďalšou zákrutou.
   const L = o.lap, p = partThrottle(o.run, L), a = accelOf(L), n = D.segs.length, A = D.apexK || o.s.map(q => q.kmin), d3 = Math.max(1, Math.round(3 / (L.len / NP))), mp = L.len / NP;
@@ -748,7 +757,7 @@ function renderBrakes(D) {
     g += M.start; D.ref.s.forEach((s, i) => { const [x, y] = M.P(D.apexK ? D.apexK[i] : s.kmin); g += badge(x, y, i + 1); }); M.fin(g); return sv.innerHTML; });
   const show1 = j => { sv.innerHTML = pics[j]; const x = D.laps[j]; $('bHoldT').innerHTML = `<span class="${kc(x.i)}"><b class="gmh"><i></i>${fT(x.lap.dur / 1000)}</b></span> <span class="sm">${LN[x.i]} kolo · ${esc(skDate(x.run.date))}, ${x.lap.n}. kolo</span>`;
     for (const b of $('bHold').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.j === j); };
-  $('bHold').innerHTML = D.laps.slice(1).map((x, j) => `<button class="ghb ${kc(x.i)}" data-j="${j + 1}"><i></i>${LN[x.i]} ${fT(x.lap.dur / 1000)}</button>`).join('') + `<p class="gexp" style="margin:2px 0 0;flex-basis:100%">${D.laps.length > 1 ? '<b>Podrž čas kola</b>, ktoré chceš vidieť na mape.' : ''}<span class="phll"><span class="phl"><i style="background:${PHC[0]}"></i>plyn</span> <span class="phl"><i style="background:${PHC[1]}"></i>nezrýchľuje (plachtí, jemne uberá)</span> <span class="phl"><i style="background:${PHC[2]}"></i>brzdí</span></span></p>`;
+  $('bHold').innerHTML = D.laps.slice(1).map((x, j) => `<button class="ghb ${kc(x.i)}" data-j="${j + 1}"><i></i>${LN[x.i]} ${fT(x.lap.dur / 1000)}</button>`).join('') + `<p class="gexp" style="margin:2px 0 0;flex-basis:100%">${D.laps.length > 1 ? '<b>Podrž čas kola</b>, ktoré chceš vidieť na mape.' : ''}<span class="phll"><span class="phl"><i style="background:${PHC[0]}"></i>plyn</span> <span class="phl"><i style="background:${PHC[1]}"></i>nezrýchľuje (plachtí, jemne uberá)</span> <span class="phl"><i style="background:${PHC[2]}"></i>brzdí</span> <span class="phl"><i style="background:${PHC[3]}"></i>obmedzovač</span></span></p>`;
   for (const b of $('bHold').querySelectorAll('button')) { const on = e => { e.preventDefault(); show1(+b.dataset.j); }, off = () => show1(0);
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); b.addEventListener('contextmenu', e => e.preventDefault()); }
   show1(0);
