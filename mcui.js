@@ -870,7 +870,7 @@ function renderSectors(D) {
   const fastestIn = g => D.laps.reduce((x, o) => tS(o, g) < tS(x, g) ? o : x);
   const gOf = i => G.findIndex(g => i >= g.f && i <= g.t);
   const bd = D.ref.s.map((q, i) => D.apexK ? D.apexK[i] : q.kmin);
-  cornerMap('sMap', D, M => G.map((g, n) => { const [x1, y1] = M.P(g.a), B = bd.map(k => M.P(k)).concat(G.map(h => M.P(h.a))); let best = -1, mid = g.a;
+  if (!st.ideal) cornerMap('sMap', D, M => G.map((g, n) => { const [x1, y1] = M.P(g.a), B = bd.map(k => M.P(k)).concat(G.map(h => M.P(h.a))); let best = -1, mid = g.a;
     for (let k = g.a + 3; k < g.b - 3; k += 2) { const [px, py] = M.P(k), d = Math.min(...B.map(([u, v]) => Math.hypot(u - px, v - py))); if (d > best) { best = d; mid = k; } }
     const [x, y] = M.P(mid);
     return `${n ? M.gate(g.a).svg : ''}<rect x="${x - 20}" y="${y - 14}" width="40" height="28" rx="8" fill="#e8892b" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y + 6}" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">S${n + 1}</text>`; }).join(''), i => LC[fastestIn(G[gOf(i)]).i]);
@@ -881,10 +881,21 @@ function renderSectors(D) {
     return crow(o.i, fT(o.lap.dur / 1000), `${o.i ? (d > 0 ? '+' : '−') + fS(d, 3) + ' s · ' : ''}stopa ${fN(o.lap.len)} m${o.i && dl ? ` (${dl > 0 ? '+' : '−'}${Math.abs(dl)} m)` : ''}`); }).join('')}</div>`;
   // ideálne kolo dňa = súčet najlepších sektorov zo všetkých vybraných kôl dňa
   const day = D.list.filter(o => o.run.date === D.ref.run.date && o.run.circuit === D.ref.run.circuit && o.lap.sel);
-  const ideal = G.reduce((sum, g) => sum + Math.min(...day.map(o => tAt(o.lap, g.b) - tAt(o.lap, g.a))), 0);
+  // ideálne kolo = najlepší prejazd každej zákruty (úseku) zo všetkých kôl dňa (Michal 19.12.)
+  const src = D.segs.map(([a, b]) => day.reduce((x, o) => { const t = tAt(o.lap, b) - tAt(o.lap, a); return t < x.t ? { o, t } : x; }, { o: null, t: 1e9 }));
+  const ideal = src.reduce((s2, x) => s2 + x.t, 0), runsDay = new Set(day.map(o => o.run.id)).size;
+  const cmpOf = o => D.laps.find(q => q.key === o.key), lapLbl = o => `${o.lap.n}. kolo${runsDay > 1 ? ` (${o.run.time.slice(0, 5)})` : ''}`;
+  if (st.ideal) {
+    cornerMap('sMap', D, M => src.map((x, i) => { const c = cmpOf(x.o); if (c) return ''; const [a, b] = D.segs[i], B = bd.map(k => M.P(k)).concat(G.map(h => M.P(h.a)), [M.P(0)]); let best = -1, mid = a;
+      for (let k = a + 2; k < Math.min(b, NP) - 2; k++) { const [qx, qy] = M.P(k), d = Math.min(...B.map(([u, v]) => Math.hypot(u - qx, v - qy))); if (d > best) { best = d; mid = k; } }
+      const [px, py] = M.P(mid);
+      return `<rect x="${px - 15}" y="${py - 11}" width="30" height="22" rx="6" fill="#4a6fa5" stroke="#fff" stroke-width="2"/><text x="${px}" y="${py + 5}" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">${x.o.lap.n}.</text>`; }).join('') + G.map((g, n) => n ? M.gate(g.a).svg : '').join(''), i => { const c = cmpOf(src[i].o); return c ? LC[c.i] : '#4a6fa5'; });
+  }
   const bestDay = fastest(day);
-  $('sNotes').innerHTML = `<div class="idl2"><div class="idl idlA"><span>Ideálne kolo dňa</span><b>${fT(ideal)}</b><small>najlepšie sektory z ${day.length} kôl</small></div><div class="idl idlB"><span>Najrýchlejšie kolo dňa</span><b>${fT(bestDay.lap.dur / 1000)}</b><small>rezerva ${fS(bestDay.lap.dur / 1000 - ideal)} s</small></div></div>`;
-  $('sTable').innerHTML = `<div class="gcards">${rows.join('')}${foot}</div>`;
+  $('sNotes').innerHTML = `<div class="idl2"><button class="idl idlA${st.ideal ? ' on' : ''}" id="idlBtn"><span>Ideálne kolo dňa</span><b>${fT(ideal)}</b><small>najlepšie zákruty z ${day.length} kôl · ${st.ideal ? 'ťukni = späť ▲' : 'ťukni = ukáž na mape ▼'}</small></button><div class="idl idlB"><span>Najrýchlejšie kolo dňa</span><b>${fT(bestDay.lap.dur / 1000)}</b><small>rezerva ${fS(bestDay.lap.dur / 1000 - ideal)} s</small></div></div>`;
+  const idl = `${st.ideal ? `<div class="gcard idlist"><b>Ideálne kolo je poskladané z týchto kôl:</b>${src.map((x, i) => { const c = cmpOf(x.o); return `<div class="${c ? kc(c.i) : ''}">Zákruta ${i + 1}: <b>${lapLbl(x.o)}</b> · ${fS(x.t)} s</div>`; }).join('')}<span class="sm">Farba = porovnávané kolo. Sivomodrá s číslom = iné kolo z toho dňa.</span></div>` : ''}`;
+  $('idlBtn').onclick = () => { st.ideal = !st.ideal; render(); };
+  $('sTable').innerHTML = `${idl}<div class="gcards">${rows.join('')}${foot}</div>`;
 }
 
 // ---------- Grafy ----------
