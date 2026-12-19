@@ -862,10 +862,23 @@ function trackEdges(D, k0, k1) {
 // 4 sektory (Michal 19.12.): S1 od štartu, ďalšie začínajú na hranici úsekov (v polovici medzi zákrutami, nie v zákrute),
 // čo najbližšie k štvrtinám dĺžky trate
 function bigSectors(D) {
+  // Michal 19.12.: vždy 4 sektory, hranica len medzi zákrutami (na hranici úsekov), najbližšie k štvrtinám dĺžky.
+  // Sektor s jednou zákrutou nedáva zmysel (ak má trať ≥8 zákrut): pridá sa mu susedná zákruta z tej strany, kde je jeho hranica
+  // na dlhšej rovinke – rovinka má byť v sektore celá, s výjazdom pred ňou aj zákrutou za ňou (Il Sagittario: 1–3 | 4–5 | 6–9 | 10–13).
   const n = D.segs.length, k = Math.min(4, n), cut = [0]; // cut = index úseku, ktorým sektor začína
   for (let q = 1; q < k; q++) { const T = q * NP / k; let bi = -1, bd = 1e9;
     for (let i = cut[cut.length - 1] + 1; i <= n - (k - q); i++) { const d = Math.abs(D.segs[i][0] - T); if (d < bd) { bd = d; bi = i; } }
     cut.push(bi); }
+  if (n >= 8) {
+    const gap = i => D.segs[i][1] - D.segs[i][0]; // dĺžka úseku zákruty i (≈ polovice rovín okolo nej)
+    for (let it = 0; it < 8; it++) {
+      const sz = cut.map((f, g) => (g + 1 < k ? cut[g + 1] : n) - f), g = sz.findIndex(z => z < 2); if (g < 0) break;
+      // hranica pred sektorom (cut[g]) leží medzi zákrutami cut[g]-1 a cut[g]; za sektorom medzi cut[g+1]-1 a cut[g+1]
+      const before = g > 0 && sz[g - 1] > 1 ? gap(cut[g] - 1) + gap(cut[g]) : -1, after = g + 1 < k && sz[g + 1] > 1 ? gap(cut[g + 1] - 1) + gap(cut[g + 1]) : -1;
+      if (before < 0 && after < 0) break;
+      if (before >= after) cut[g]--; else cut[g + 1]++;
+    }
+  }
   return cut.map((f, g) => { const t = g + 1 < cut.length ? cut[g + 1] - 1 : n - 1; return { f, t, a: D.segs[f][0], b: D.segs[t][1] }; });
 }
 function renderSectors(D) {
