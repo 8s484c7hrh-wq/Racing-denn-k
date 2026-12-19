@@ -918,7 +918,7 @@ $('discard').addEventListener('click', () => {
 new ResizeObserver(() => cur && drawTrack()).observe(document.body);
 show(run.on || run.laps.length ? 'stopky' : 'okruh');
 locate();
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai')) { try { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !run.on && !run.laps.length) location.reload(); }); } catch (e) {} }
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai')) { try { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { r.update(); const up = () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); }; document.addEventListener('visibilitychange', up); setInterval(up, 15 * 60 * 1000); }); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !run.on && !run.laps.length) location.reload(); }); } catch (e) {} }
 }
 </script>
 <script src="mc.js"></script>

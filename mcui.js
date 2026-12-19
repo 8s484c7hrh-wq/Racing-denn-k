@@ -371,8 +371,8 @@ function sheet() {
   el.innerHTML = added
     ? `<span class="st">✓ Pridané do Analýzy</span><span class="mute">V Analýze ${plural(np, 'je', 'sú', 'je')} ${np} ${plural(np, 'kolo', 'kolá', 'kôl')} na porovnanie (najviac 4).</span><div class="btns"><button class="main" data-a="open">Otvoriť Analýzu</button><button data-a="close">Pridať ďalšie</button></div>`
     : `<span class="st">${esc(skDate(run.date))} ${esc(run.time)} · ${l.n}. kolo · ${fT(l.dur / 1000)}</span>
-      ${inA ? '<span class="mute">Toto kolo už je v Analýze.</span>' : other && !np ? '<span class="mute">V Analýze sú kolá z iného okruhu – po pridaní sa z porovnania vyhodia (v Denníku ostanú).</span>' : np >= 4 ? '<span class="mute">V Analýze sú už 4 kolá. Najprv jedno vyhoď v Analýze.</span>' : ''}
-      <div class="btns">${inA ? '<button data-a="rem">Vyhodiť z Analýzy</button><button class="main" data-a="open">Otvoriť Analýzu</button>' : np >= 4 ? '<button class="main" data-a="open">Otvoriť Analýzu</button>' : '<button class="main" data-a="add">Pridať do Analýzy</button>'}<button data-a="close">Zrušiť</button></div>`;
+      ${inA ? '<span class="mute">Toto kolo už je v Analýze.</span>' : other && !np ? '<span class="mute">V Analýze sú kolá z iného okruhu – po pridaní sa z porovnania vyhodia (v Denníku ostanú).</span>' : np >= 4 ? '<span class="mute">V Analýze sú už 4 kolá – po pridaní sa vyhodí najpomalšie z nich.</span>' : ''}
+      <div class="btns">${inA ? '<button data-a="rem">Vyhodiť z Analýzy</button><button class="main" data-a="open">Otvoriť Analýzu</button>' : '<button class="main" data-a="add">Pridať do Analýzy</button>'}<button data-a="close">Zrušiť</button></div>`;
 }
 // ---------- Denník: okruh → (rekord) → dni → výjazdy (stopky aj MyChron, Matias aj súperi) → kolá ----------
 const PAGE = 20;
@@ -842,7 +842,7 @@ function init() {
   $('dnkBar').addEventListener('click', e => {
     const b = e.target.closest('button[data-a]'); if (!b || !sel) return;
     const run = st.runs.find(r => r.id === sel.rid), k = run ? run.id + '#' + run.laps[sel.li].n : '';
-    if (b.dataset.a === 'add') { const circ = r => (st.runs.find(x => x.id === r.split('#')[0]) || {}).circuit; const before = st.pick.length; st.pick = st.pick.filter(x => circ(x) === run.circuit); if (st.pick.length !== before) st.sectors = null; if (st.pick.length < 4 && !st.pick.includes(k)) st.pick.push(k); added = true; save(); render(); return; }
+    if (b.dataset.a === 'add') { const circ = r => (st.runs.find(x => x.id === r.split('#')[0]) || {}).circuit; const before = st.pick.length; st.pick = st.pick.filter(x => circ(x) === run.circuit); if (st.pick.length !== before) st.sectors = null; if (st.pick.length >= 4 && !st.pick.includes(k)) { const dur = x => { const r = st.runs.find(q => q.id === x.split('#')[0]), l = r && r.laps.find(q => String(q.n) === x.split('#')[1]); return l ? l.dur : 1e12; }; st.pick.sort((a, b) => dur(a) - dur(b)); st.pick.pop(); } if (st.pick.length < 4 && !st.pick.includes(k)) st.pick.push(k); added = true; save(); render(); return; }
     if (b.dataset.a === 'rem') { st.pick = st.pick.filter(x => x !== k); sel = null; save(); render(); return; }
     if (b.dataset.a === 'open') { sel = null; sheet(); RD.show('mychron'); return; }
     sel = null; sheet();
