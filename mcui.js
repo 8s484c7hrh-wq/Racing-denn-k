@@ -986,6 +986,7 @@ function drawCharts() {
   chart('mcRpm', S(o => o.lap.r), { h: 200, fmt: v => fN(v), title: 'Otáčky' });
   chart('mcGear', D.laps.map(o => ({ a: o.lap.g, c: LC[o.i], off: -0.08 * o.i })).reverse(), { h: 120, min: 1.5, max: 4.5, ticks: [2, 3, 4], fmt: v => v + '.', title: 'Prevodový stupeň', step: true });
   // malá mapa nad grafmi (Michal 19.12.): sivá trať, priblížený úsek navy, krúžok = miesto čiary v grafe
+  document.querySelectorAll('.hbar').forEach(x => { x.classList.toggle('off', zv.b - zv.a > NP - 1); x.textContent = zv.b - zv.a > NP - 1 ? 'Najprv priblíž graf dvoma prstami' : '◀ ťahaj do boku ▶'; });
   const M = mapBase($('mcMap'), D.shape, 150, 24); let g = M.base + M.line(0, NP, '#c3d0e4', 6);
   if (zv.b - zv.a < NP - 1) g += M.line(Math.floor(zv.a), Math.ceil(zv.b), '#1b2a4a', 7);
   g += M.start + `<circle id="mcDot" r="9" cx="-20" cy="-20" fill="#e8892b" stroke="#fff" stroke-width="3"/>`;
@@ -993,7 +994,7 @@ function drawCharts() {
   setCur(curK);
 }
 // priblíženie grafov dvoma prstami (Michal 19.12.): zv = viditeľný úsek kola v bodoch 0..NP
-let zv = { a: 0, b: NP };
+let zv = { a: 0, b: NP }, hbRaf = 0;
 function chart(id, series, o) {
   const K0 = Math.max(0, Math.floor(zv.a) - 1), K1 = Math.min(NP - 1, Math.ceil(zv.b) + 1);
   const D = cur, svg = $(id), W = Math.max(240, svg.parentElement.clientWidth), H = o.h, L = 54, R = 10, T = 22, Bm = 18;
@@ -1106,6 +1107,14 @@ function init() {
     $('mcEdit').textContent = edit ? 'Hotovo so sektormi' : 'Upraviť sektory';
     $('mcEditHint').hidden = !edit;
   });
+  // vodorovné lišty medzi grafmi (Michal 19.12.): pomalé posúvanie priblíženého grafu do boku
+  document.querySelectorAll('.hbar').forEach(bar => { let hx = null;
+    bar.addEventListener('pointerdown', e => { hx = e.clientX; bar.setPointerCapture(e.pointerId); });
+    bar.addEventListener('pointermove', e => { if (hx == null) return; const span = zv.b - zv.a; if (span > NP - 1) return;
+      const dk = (e.clientX - hx) / bar.clientWidth * span * 0.6; hx = e.clientX;
+      let a = Math.max(0, Math.min(NP - span, zv.a - dk)); zv = { a, b: a + span };
+      if (!hbRaf) hbRaf = requestAnimationFrame(() => { hbRaf = 0; drawCharts(); }); });
+    const end = () => { hx = null; }; bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end); });
   $('mcZoomOut').addEventListener('click', () => { zv = { a: 0, b: NP }; $('mcZoomOut').hidden = true; drawCharts(); });
   $('mcAuto').addEventListener('click', () => { st.sectors = null; save(); render(); });
   for (const id of ['mcDelta', 'mcSpeed', 'mcRpm', 'mcGear']) {
