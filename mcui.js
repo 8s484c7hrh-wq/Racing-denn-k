@@ -996,7 +996,7 @@ function drawCharts() {
 let zv = { a: 0, b: NP };
 function chart(id, series, o) {
   const K0 = Math.max(0, Math.floor(zv.a) - 1), K1 = Math.min(NP - 1, Math.ceil(zv.b) + 1);
-  const D = cur, svg = $(id), W = Math.max(300, svg.parentElement.clientWidth), H = o.h, L = 54, R = 10, T = 22, Bm = 18;
+  const D = cur, svg = $(id), W = Math.max(240, svg.parentElement.clientWidth), H = o.h, L = 54, R = 10, T = 22, Bm = 18;
   let mn = o.min ?? Infinity, mx = o.max ?? -Infinity;
   if (o.min == null) for (const s of series) for (let k = K0; k <= K1; k++) { const v = s.a[k]; if (v < mn) mn = v; if (v > mx) mx = v; }
   if (o.zero) { const q = Math.max(Math.abs(mn), Math.abs(mx), 0.1); mn = -q; mx = q; }
