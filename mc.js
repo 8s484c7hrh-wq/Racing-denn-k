@@ -94,7 +94,8 @@ function gears(laps){
     const cls=k=>{const v=L.v[k],r=L.r[k];if(!(v>8&&r>2500))return 0;const m=r/v;for(let i=2;i>=0;i--)if(P[i]<=m*1.05)return 4-i;return 4;};
     const near=k=>{const v=L.v[k],r=L.r[k];if(!(v>8&&r>2500))return 0;const lm=Math.log(r/v);let bi=0,bd=9;for(let i=0;i<3;i++){const d=Math.abs(lm-Math.log(P[i]));if(d<bd){bd=d;bi=i;}}return 4-bi;};
     let prev=0;for(let k=0;k<n;k++){const a=L.v[Math.min(n-1,k+3)]-L.v[Math.max(0,k-3)],c=cls(k);
-      if(a>-1){if(c){g[k]=c;prev=c;}}
+      // Michal 19.12. (Panov): pri nízkych otáčkach (<7000) bez plynu sa odstredivá spojka rozpojí – pomer otáčky/rýchlosť klesne a vyzeralo to ako vyšší stupeň; preradenie hore len pri ≥7000 ot.
+      if(a>-1){if(c&&(!prev||c<=prev||L.r[k]>=7000)){g[k]=c;prev=c;}else if(prev)g[k]=prev;}
       else if(prev){const cn=near(k);g[k]=cn&&L.r[k]>=7500&&cn<prev?cn:prev;prev=g[k];}}
     let nxt=g.find(x=>x)||4;for(let k=n-1;k>=0;k--){if(g[k])nxt=g[k];else g[k]=nxt;}
     // vyhladenie (medián z 15 bodov ≈ 3 % kola)
