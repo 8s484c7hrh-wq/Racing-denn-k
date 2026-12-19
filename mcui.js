@@ -64,7 +64,7 @@ async function addFiles(files, quiet) {
       laps.push({ n: l.n, dur: l.dur, len: Math.round(d.len), t: d.t.map(v => +v.toFixed(3)), v: d.v.map(v => +v.toFixed(1)), r: d.r, lat: d.lat, lon: d.lon });
     }
     if (laps.length < 2) { skip(f, date, `menej ako 2 platné kolá (v súbore ${x.laps.length} ${plural(x.laps.length, 'kolo', 'kolá', 'kôl')}, kratšie ako 15 s sa nerátajú)`); msgs.push(`${f.name}: menej ako 2 platné kolá – vynechaný.`); continue; }
-    const peaks = MC.gears(laps), gv = 2;
+    const peaks = MC.gears(laps), gv = 3;
     // predvolený výber: bez výjazdového a zjazdového kola a bez kôl pomalších o viac ako 7 %
     const mid = laps.slice(1, -1), best = Math.min(...(mid.length ? mid : laps).map(l => l.dur));
     laps.forEach((l, i) => { l.sel = i > 0 && i < laps.length - 1 && l.dur <= best * 1.07; });
@@ -411,7 +411,7 @@ function render() {
   $('mcCls').textContent = CLS(); $('anCls').textContent = CLS(); if (st.runs.length !== lastN) { lastN = st.runs.length; $('mcHelp').open = !lastN; }
   for (const r of st.runs) { if (!r.cls) r.cls = '110'; if (!r.circuit) r.circuit = circuitOf(r); if (!r.type) r.type = 'Tréning'; if (!r.tyre) r.tyre = 'suché'; }
   // nový výpočet stupňov (v2: odstredivá spojka, pevné kroky prevodovky) aj pre staršie nahraté výjazdy
-  let regear = 0; for (const r of st.runs) if (r.gv !== 2 && r.laps && r.laps.length && r.laps[0].r) { r.peaks = MC.gears(r.laps); r.gv = 2; regear++; }
+  let regear = 0; for (const r of st.runs) if (r.gv !== 3 && r.laps && r.laps.length && r.laps[0].r) { r.peaks = MC.gears(r.laps); r.gv = 3; regear++; }
   if (regear) save();
   renderRuns();
   const none = !runs.length || !(st.pick || []).length;

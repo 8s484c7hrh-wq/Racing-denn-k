@@ -88,8 +88,13 @@ function gears(laps){
   if(!hi.length||bs<hi.length*0.2){for(const L of laps)L.g=L.v.map(()=>4);return [];} // bez otáčok sa stupeň nedá určiť
   const P=GK.map(k=>R*k);
   for(const L of laps){const n=L.v.length,g=new Array(n).fill(0);
-    for(let k=0;k<n;k++){const v=L.v[k],r=L.r[k],a=L.v[Math.min(n-1,k+3)]-L.v[Math.max(0,k-3)];
-      if(v>8&&r>2500&&a>-1){const m=r/v;let gg=4;for(let i=2;i>=0;i--)if(P[i]<=m*1.05){gg=4-i;break;}g[k]=gg;}}
+    // Michal 19.12.: hore radí bez spojky pod plynom; dole podraďuje SO SPOJKOU pri brzdení – otáčky najprv klesnú
+    // (spojka stlačená), po podradení a pustení spojky vyskočia hore. Pri brzdení preto stupeň len klesá a mení sa
+    // až v mieste, kde otáčky zodpovedajú nižšiemu stupňu (skok otáčok), nie hneď na začiatku brzdenia.
+    const cls=k=>{const v=L.v[k],r=L.r[k];if(!(v>8&&r>2500))return 0;const m=r/v;for(let i=2;i>=0;i--)if(P[i]<=m*1.05)return 4-i;return 4;};
+    let prev=0;for(let k=0;k<n;k++){const a=L.v[Math.min(n-1,k+3)]-L.v[Math.max(0,k-3)],c=cls(k);
+      if(a>-1){if(c){g[k]=c;prev=c;}}
+      else if(prev){g[k]=c&&L.r[k]>=7500&&c<prev?c:prev;prev=g[k];}}
     let nxt=g.find(x=>x)||4;for(let k=n-1;k>=0;k--){if(g[k])nxt=g[k];else g[k]=nxt;}
     // vyhladenie (medián z 15 bodov ≈ 3 % kola)
     L.g=g.map((_,k)=>{const w=[];for(let j=k-7;j<=k+7;j++)w.push(g[Math.max(0,Math.min(n-1,j))]);w.sort();return w[7];});}
