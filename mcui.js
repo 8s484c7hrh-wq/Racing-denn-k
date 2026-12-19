@@ -552,7 +552,7 @@ function renderGears(D) {
   const noR = D.laps.filter(x => !(x.run.peaks || []).length || Math.max(...x.lap.r) < 3000 || new Set(x.lap.g).size < 2);
   if (noR.length) $('gWhich').innerHTML += `<div class="cloudinfo bad" style="font-size:20px;margin-top:10px">⚠️ ${noR.map(x => `<b class="${kc(x.i)}">${LN[x.i]}</b>`).join(', ')}: v súbore z MyChronu chýbajú otáčky alebo sa z nich nedá určiť stupeň, preto je celé kolo ako 4. stupeň. Stupne pri tomto kole nie sú skutočné.</div>`;
   const draw = (svg, o, diff, small) => { const L = o.lap;
-  const M = small ? mapBase(svg, o.run.shape, 470, 100) : (small === false ? mapBase(svg, o.run.shape, 520, 140) : mapBase(svg, D.ref.run.shape, 470, 120)); // viac miesta okolo trate na popisy
+  const M = small ? mapBase(svg, o.run.shape, 470, 100) : (small === false ? mapBase(svg, o.run.shape, 520, 140) : mapBase(svg, D.ref.run.shape, 440, 90)); // viac miesta okolo trate na popisy
   let g = M.base;
   const show = diff ? D.laps : [o], col = x => x.i ? LC[x.i] : '#000';
   // úseky, kde iné kolo ide na inom stupni ako zelené
@@ -596,7 +596,7 @@ function renderGears(D) {
     const sv = $('gMap'), pics = D.laps.map(x => { draw(sv, x, false, null); return sv.innerHTML; });
     const show1 = j => { sv.innerHTML = pics[j]; const x = D.laps[j]; $('gHoldT').innerHTML = `<span class="${kc(x.i)}"><b class="gmh"><i></i>${fT(x.lap.dur / 1000)}</b></span> <span class="sm">${LN[x.i]} kolo · ${esc(skDate(x.run.date))}, ${x.lap.n}. kolo</span>`;
       for (const b of $('gHold').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.j === j); };
-    $('gHold').innerHTML = many ? `<p class="gexp" style="margin:0 0 6px"><b>Podrž</b> tlačidlo kola → na mape sa ukáže to kolo. Pustíš → späť zelené (najrýchlejšie).</p>` + D.laps.slice(1).map((x, j) => `<button class="ghb ${kc(x.i)}" data-j="${j + 1}"><i></i>${LN[x.i]} ${fT(x.lap.dur / 1000)}</button>`).join('') : '';
+    $('gHold').innerHTML = many ? D.laps.slice(1).map((x, j) => `<button class="ghb ${kc(x.i)}" data-j="${j + 1}"><i></i>${LN[x.i]} ${fT(x.lap.dur / 1000)}</button>`).join('') + `<p class="gexp" style="margin:2px 0 0;flex-basis:100%"><b>Podrž</b> tlačidlo kola → na mape sa ukáže to kolo. Pustíš → späť zelené (najrýchlejšie).</p>` : '';
     for (const b of $('gHold').querySelectorAll('button')) {
       const on = e => { e.preventDefault(); show1(+b.dataset.j); }, off = () => show1(0);
       b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); b.addEventListener('contextmenu', e => e.preventDefault());
