@@ -766,10 +766,12 @@ function renderCorners(D) {
     D.segs.forEach(([a, b], i) => { const d = o.s[i].t - ref.s[i].t, win = o.i && d <= -0.01;
       g += M.line(a, b, !o.i ? LC[0] : win ? LC[o.i] : '#c3d0e4', !o.i || win ? 10 : 6);
       if (win) { const [x, y] = M.P(D.apexK ? D.apexK[i] : ref.s[i].kmin); lab += `<text x="${x}" y="${y - 22}" text-anchor="middle" class="zl zlt" fill="${LC[o.i]}">−${fS(d)}</text>`; } });
-    g += M.start; D.ref.s.forEach((s, i) => { const [x, y] = M.P(D.apexK ? D.apexK[i] : s.kmin); g += badge(x, y, i + 1); }); M.fin(g + lab); return sv.innerHTML; });
+    // číslo zákruty, kde bolo kolo rýchlejšie, je vyplnené farbou kola (aby bolo jasné, ku ktorej zákrute patrí čas)
+    g += M.start; D.ref.s.forEach((s, i) => { const [x, y] = M.P(D.apexK ? D.apexK[i] : s.kmin); const w = o.i && o.s[i].t - ref.s[i].t <= -0.01;
+      g += w ? `<g class="mlab"><circle cx="${x}" cy="${y}" r="15" style="fill:${LC[o.i]};stroke:#fff"/><text x="${x}" y="${y + 5}" style="fill:#fff">${i + 1}</text></g>` : badge(x, y, i + 1); }); M.fin(g + lab); return sv.innerHTML; });
   const wins = o => D.segs.reduce((n, _, i) => n + (o.s[i].t - ref.s[i].t <= -0.01 ? 1 : 0), 0);
   const show1 = j => { sv.innerHTML = pics[j]; const x = D.laps[j];
-    $('zHoldT').innerHTML = `<span class="${kc(x.i)}"><b class="gmh"><i></i>${fT(x.lap.dur / 1000)}</b></span> <span class="sm">${LN[x.i]} kolo · ${esc(skDate(x.run.date))}, ${x.lap.n}. kolo${j ? ` · rýchlejšie v ${wins(x)} ${wins(x) === 1 ? 'zákrute' : 'zákrutách'}` : ''}</span>`;
+    $('zHoldT').innerHTML = `<span class="${kc(x.i)}"><b class="gmh"><i></i>${fT(x.lap.dur / 1000)}</b></span> <span class="sm">${LN[x.i]} kolo · ${esc(skDate(x.run.date))}, ${x.lap.n}. kolo</span>${j ? `<div class="zwin">${wins(x) ? `Rýchlejšie ako zelené v ${wins(x) === 1 ? 'zákrute' : 'zákrutách'}: ${D.segs.map((_, i) => ({ i, d: x.s[i].t - ref.s[i].t })).filter(q => q.d <= -0.01).map(q => `<b class="${kc(x.i)}">${q.i + 1}.</b> o ${fS(q.d)} s`).join(', ')}` : 'Nebolo rýchlejšie ako zelené v žiadnej zákrute.'}</div>` : ''}`;
     for (const b of $('zHold').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.j === j); };
   $('zHold').innerHTML = D.laps.slice(1).map((x, j) => `<button class="ghb ${kc(x.i)}" data-j="${j + 1}"><i></i>${LN[x.i]} ${fT(x.lap.dur / 1000)}</button>`).join('') + (D.laps.length > 1 ? `<p class="gexp" style="margin:2px 0 0;flex-basis:100%"><b>Podrž čas kola</b> – na mape sa vysvietia zákruty, kde bolo rýchlejšie ako zelené, a o koľko sekúnd.</p>` : '');
   for (const b of $('zHold').querySelectorAll('button')) { const on = e => { e.preventDefault(); show1(+b.dataset.j); }, off = () => show1(0);
@@ -783,7 +785,7 @@ function renderCorners(D) {
       const sm = [dv ? `v strede ${dv > 0 ? '+' : '−'}${Math.abs(dv)} km/h` : '', Math.abs(de) >= 2 ? `výjazd ${de > 0 ? '+' : '−'}${Math.abs(de)} km/h` : '', Math.abs(dl) >= 1.5 ? `stopa ${lineTxt(dl)}` : ''].filter(Boolean).join(' · ');
       return { w: Math.abs(dt), h: `<div class="anll">${chip(o.i)} ${num(o.i, `o ${fS(dt)} s ${dt < 0 ? 'rýchlejšie' : 'pomalšie'}`)}${sm ? `<small>${sm}</small>` : ''}</div>` }; }).filter(Boolean);
     if (cl.length) notes.push({ w: Math.max(...cl.map(c => c.w)), t: `<div class="anlc"><b>Zákruta ${i + 1}</b>${cl.map(c => c.h).join('')}</div>` });
-    if (rt >= 0.03) gains.push({ w: rt, t: `<div class="anlc"><b>Zákruta ${i + 1} <span class="anlg">o ${fS(rt)} s</span></b><div class="anll">Najlepšie to išlo ${esc(T.w)}: v strede <b>${Math.round(T.v)} km/h</b>, na výjazde <b>${Math.round(T.e)} km/h</b>.<small>V zelenom kole: v strede ${Math.round(r.vmin)}, na výjazde ${Math.round(exitV(ref, r))} km/h.</small></div></div>` });
+    if (rt >= 0.03) gains.push({ w: rt, t: `<div class="anlc anlx"><b>Zákruta ${i + 1}</b><div class="anll">V jazde ${esc(T.w)} bol o ${fS(rt)} s rýchlejší ako v zelenom kole: v strede <b>${Math.round(T.v)} km/h</b>, na výjazde <b>${Math.round(T.e)} km/h</b>.<small>V zelenom kole: v strede ${Math.round(r.vmin)}, na výjazde ${Math.round(exitV(ref, r))} km/h.</small></div></div>` });
     const best = D.laps.reduce((x, o) => o.s[i].t < x.s[i].t ? o : x);
     const rows = D.laps.map(o => { const s = o.s[i], d = s.t - ref.s[i].t, cls = '';
       return crow(o.i, `Prejazd ${fS(s.t)} s${o.i ? ` · ${Math.abs(d) < 0.01 ? 'rovnako' : (d > 0 ? '+' : '−') + fS(d)}` : ''}`,
@@ -796,7 +798,7 @@ function renderCorners(D) {
   $('zNotes').innerHTML = !nn ? (D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : '<p>Zákruty sú vo všetkých kolách skoro rovnako rýchle.</p>')
     : `<details class="anl"><summary>📊 Analýza <span>${nn} ${nn === 1 ? 'zistenie' : nn < 5 ? 'zistenia' : 'zistení'}</span></summary>`
     + (notes.length ? `<div class="anlsec">Porovnanie so zeleným kolom</div><p class="anlp">Kde bolo kolo rýchlejšie alebo pomalšie. Najväčšie rozdiely sú hore.</p>${notes.map(n => n.t).join('')}` : D.laps.length > 1 ? '<p class="anlp">Kolá sú vo všetkých zákrutách skoro rovnako rýchle.</p>' : '')
-    + (gains.length ? `<div class="anlsec">Tu sa dá ešte získať</div><p class="anlp">Tieto zákruty už niekedy išli rýchlejšie ako v zelenom kole.</p>${gains.slice(0, 8).map(n => n.t).join('')}` : '') + '</details>';
+    + (gains.length ? `<div class="anlsec">Tu sa dá ešte získať</div><p class="anlp">Toto nie je z porovnávaných kôl. Sú to <b>iné jazdy</b> na tomto okruhu, kde Matias prešiel zákrutu rýchlejšie ako v zelenom kole.</p>${gains.slice(0, 8).map(n => n.t).join('')}` : '') + '</details>';
   if (st.zz != null && st.zz >= D.segs.length) st.zz = null;
   $('zTable').innerHTML = `<h3 class="zlh">Zákruty – ťukni na zákrutu</h3><div class="zlist">${items.map(([sub, rows, T], i) => `<div class="zitem${i === st.zz ? ' zon' : ''}"><button class="zbtn" data-zz="${i}"><b>Zákruta ${i + 1}</b><span>${sub}</span><i>${i === st.zz ? '▲' : '▼'}</i></button>${i === st.zz ? `<div class="gcard"><p class="sm" style="margin:0 0 4px">Najlepší prejazd (${esc(T.w)}): vrchol <b>${Math.round(T.v)} km/h</b>, výjazd <b>${Math.round(T.e)} km/h</b></p>${rows.join('')}</div>` : ''}</div>`).join('')}</div>`;
 }
