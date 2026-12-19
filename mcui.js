@@ -569,14 +569,22 @@ function renderGears(D) {
     const nl = lines ? lines.length : 1; best.y = Math.max(18, Math.min(M.H - 6 - (nl - 1) * 19, lines ? best.y - 3 : best.y + 6)); const y0 = best.y;
     const body = lines ? lines.map((q, j) => `<tspan x="${best.x}" dy="${j ? 19 : 0}" style="fill:${q[1]}">${q[0]}</tspan>`).join('') : txt;
     return `<line x1="${ax}" y1="${ay}" x2="${best.x}" y2="${best.y}" stroke="${c}" stroke-width="1.5"/><text class="${cls}" x="${best.x}" y="${y0}" text-anchor="${anc}" style="fill:${c}">${body}</text>`; };
-  if (diff) D.laps.slice(1).forEach(x => runs(x).forEach(([k, e]) => { const m = (k + e) >> 1; g += label(m, [[`${LN[x.i]}: ${x.lap.g[m]}.`, col(x)], [`zelené: ${L.g[m]}.`, LC[0]]], col(x), 'gdl'); }));
+  // rozdiely: na mape len písmeno (A, B, C…), vysvetlenie vetou pod mapou
+  const apx = D.apexK || o.s.map(q => q.kmin), nZ = apx.length, where = m => { let i = -1; for (let j = 0; j < nZ; j++) if (apx[j] <= m) i = j; return i < 0 ? `pred ${1}. zákrutou` : i === nZ - 1 ? `za ${nZ}. zákrutou (cieľová rovinka)` : `medzi ${i + 1}. a ${i + 2}. zákrutou`; };
+  const dl = [];
+  if (diff) D.laps.slice(1).forEach(x => runs(x).forEach(([k, e]) => { const m = (k + e) >> 1, ch = String.fromCharCode(65 + dl.length), og = x.lap.g[m], zg = L.g[m], ee = Math.min(e, NP - 1), nm = LN[x.i];
+    // prečo: kto preradil skôr / neskôr, alebo kto vôbec nepreradil
+    const why = og > zg ? (L.g[ee] === og ? `${nm} preradilo na ${og}. skôr ako zelené` : x.lap.g[ee] === zg ? `${nm} podradilo na ${zg}. neskôr ako zelené` : `${nm} tu preradilo na ${og}., zelené nie`)
+      : (L.g[ee] === og ? `${nm} podradilo na ${og}. skôr ako zelené` : x.lap.g[ee] === zg ? `${nm} preradilo na ${zg}. neskôr ako zelené` : `zelené tu preradilo na ${zg}., ${nm} nie`);
+    g += label(m, ch, col(x), 'gdl gdlL');
+    dl.push(`<li><b class="gdlb" style="color:${col(x)}">${ch}</b> ${where(m)}: ${num(x.i, `${LN[x.i]} kolo išlo na ${og}. stupni`)}, ${num(0, `zelené na ${zg}.`)} – ${why}.</li>`); }));
   const refSh = shifts(L); // v porovnaní: iné kolo ukáže len preradenie, ktoré je inde alebo na iný stupeň ako v zelenom
   show.forEach((x, j) => shifts(x.lap).filter(e => !j || !refSh.some(r => r.up === e.up && r.to === e.to && Math.abs(r.k - e.k) <= 10)).forEach(e => { const [px, py] = M.P(e.k), c = diff ? col(x) : '#000';
     g += `<g class="shift">${label(e.k, `${e.up ? '▲' : '▼'}${e.to}.`, c, 'gsl')}<circle cx="${px}" cy="${py}" r="6" fill="#fff" stroke="${c}" stroke-width="3"/></g>`; }));
   o.s.forEach((x, i) => { const [bx, by] = M.P(D.apexK ? D.apexK[i] : x.kmin); g += badge(bx, by, i + 1); });
   M.fin(g);
   $('gLegend').innerHTML = [2, 3, 4].map(n => `<span><i style="background:${GC[n]}"></i>${n}. stupeň</span>`).join('') + (diff
-    ? `<span class="gexp"><b>Ako to čítať:</b><br>• Farba čiary = stupeň v ${chip(0)} kole (fialová 2., tyrkysová 3., ružová 4.).<br>• Kde iné kolo išlo na <b>inom stupni</b>, je trať podfarbená farbou toho kola a nápis hovorí, aký stupeň mali obe kolá, napr. „červené: 3.“ a pod tým „zelené: 4.“.<br>• ▲ = preradil hore, ▼ = podradil. Čierne šípky = zelené kolo. Farebné = iné kolo radilo inde alebo na iný stupeň.</span>`
+    ? `${dl.length ? `<ul class="gdiffl">${dl.join('')}</ul>` : `<span class="gexp">Všetky kolá išli všade na rovnakých stupňoch ako zelené.</span>`}<span class="gexp"><b>Ako to čítať:</b><br>• Farba čiary = stupeň v ${chip(0)} kole (fialová 2., tyrkysová 3., ružová 4.). Čierne ▲ = tu zelené kolo preradilo hore, ▼ = podradilo.<br>• Hrubý farebný lem s písmenom = tu iné kolo išlo na inom stupni ako zelené. Čo presne, píše sa vyššie pri písmene.<br>• Farebné ▲ ▼ = tu radilo iné kolo (inde ako zelené).</span>`
     : `<span>Čísla v krúžkoch = zákruty. ▲ preradil hore, ▼ podradil (${chip(o.i)} kolo)</span>`);
 
   // verdikt prevodu pre každé kolo
