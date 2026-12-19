@@ -319,7 +319,7 @@ function renderPick(P) {
   const { laps } = P;
   $('mcPick').innerHTML = `<h2>Porovnávané kolá</h2>
     ${laps.length ? `<div class="picks pkc">${laps.map(o => `<div class="pk ${kc(o.i)}"><b class="pkn"><i></i><span class="pkbig">${fT(o.lap.dur / 1000)}</span></b>
-      <span class="pkt">${esc(skDate(o.run.date))} ${esc(o.run.time || '')} · ${o.lap.n}. kolo</span>
+      <span class="pkt"><span style="white-space:nowrap">${esc(skDate(o.run.date))} ${esc((o.run.time || '').slice(0, 5))}</span><br>${o.lap.n}. kolo</span>
       <span class="pkq"><button class="pkdel" data-k="${esc(o.key)}" aria-label="Vyhodiť ${LN[o.i]} kolo">✕</button></span></div>`).join('')}</div>` : ''}
     ${laps.length < 4 ? '<button id="pkAdd" class="main">＋ Pridať kolo z Denníka</button>' : ''}
     <details class="info"><summary>ⓘ Ako to funguje</summary><p>${laps.length < 4 ? 'V Denníku ťukni na čas kola z MyChronu. Ťuknutím znova ho vyhodíš.' : 'Porovnávaš 4 kolá, viac sa nedá. Ak chceš iné, jedno vyhoď (✕).'} Farby idú podľa času: najrýchlejšie zelené, potom modré, oranžové a najpomalšie vždy červené. Všetko sa porovnáva so zeleným kolom.</p></details>`;
