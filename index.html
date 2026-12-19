@@ -649,6 +649,7 @@ $('clist').addEventListener('click', e => {
 });
 $('renSave').addEventListener('click', () => { // Michal 19.12.: hlavný názov z MyChronu sa nemení (premenovanie rozbilo spájanie dát), len vlastný názov + štát
   if (!cur) return; cur.own = $('ownIn').value.trim().slice(0, 40); cur.cc = $('ccIn').value; if (!cur.own) delete cur.own; if (!cur.cc) delete cur.cc; save(); render();
+  const b = $('renSave'); b.textContent = '✓ Uložené – názov je hore pri okruhu'; b.classList.add('main'); setTimeout(() => { b.textContent = 'Uložiť'; b.classList.remove('main'); }, 3000);
 });
 let mergeArm = false;
 $('mergeBtn').addEventListener('click', () => {
