@@ -985,10 +985,10 @@ function drawCharts() {
   chart('mcSpeed', S(o => o.lap.v), { h: 230, fmt: v => Math.round(v) + '', title: 'Rýchlosť (km/h) · bodky = začiatok brzdenia', brakes: true });
   chart('mcRpm', S(o => o.lap.r), { h: 200, fmt: v => fN(v), title: 'Otáčky' });
   chart('mcGear', D.laps.map(o => ({ a: o.lap.g, c: LC[o.i], off: -0.08 * o.i })).reverse(), { h: 120, min: 1.5, max: 4.5, ticks: [2, 3, 4], fmt: v => v + '.', title: 'Prevodový stupeň', step: true });
-  const M = mapBase($('mcMap'), D.shape); let g = M.base;
-  D.segs.forEach(([a, b], i) => { const w = D.laps.reduce((x, o) => o.s[i].t < x.s[i].t ? o : x); g += M.line(a, b, LC[w.i], 8); });
-  D.ref.s.forEach((s, i) => { const [x, y] = M.P(D.apexK ? D.apexK[i] : s.kmin); g += badge(x, y, i + 1); });
-  g += M.start + `<circle id="mcDot" r="8" cx="-20" cy="-20" fill="#fff" stroke="#000" stroke-width="3"/>`;
+  // malá mapa nad grafmi (Michal 19.12.): sivá trať, priblížený úsek navy, krúžok = miesto čiary v grafe
+  const M = mapBase($('mcMap'), D.shape, 150, 24); let g = M.base + M.line(0, NP, '#c3d0e4', 6);
+  if (zv.b - zv.a < NP - 1) g += M.line(Math.floor(zv.a), Math.ceil(zv.b), '#1b2a4a', 7);
+  g += M.start + `<circle id="mcDot" r="9" cx="-20" cy="-20" fill="#e8892b" stroke="#fff" stroke-width="3"/>`;
   M.fin(g); D.P = M.P;
   setCur(curK);
 }
