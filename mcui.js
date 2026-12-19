@@ -887,7 +887,7 @@ function renderSectors(D) {
   if (st.ideal) cornerMap('sMap', D, M => G.map((g, n) => n ? M.gate(g.a).svg : '').join(''), i => LC[src[i].o.i]);
   $('sNotes').innerHTML = `<div class="idl2"><button class="idl idlA${st.ideal ? ' on' : ''}" id="idlBtn"><span>Ideálne kolo</span><b>${fT(ideal)}</b><small>z porovnávaných kôl · ${st.ideal ? 'ťukni = späť ▲' : 'ťukni = ukáž na mape ▼'}</small></button><div class="idl idlB"><span>Ideálne kolo zo sektorov</span><b>${fT(sIdeal)}</b><small>najlepší sektor z porovnávaných kôl</small></div></div>`;
   $('sBest').innerHTML = `Najrýchlejšie kolo <b>${fT(ref.lap.dur / 1000)}</b>`;
-  const idl = st.ideal ? `<div class="gcard idlist"><b>Ideálne kolo je poskladané takto:</b>${src.map((x, i) => `<div class="${kc(x.o.i)}">Zákruta ${i + 1}: <b>${LN[x.o.i]} kolo</b> · ${fS(x.t)} s</div>`).join('')}</div>` : '';
+  const idl = st.ideal ? `<details class="anl idlist"><summary>Ideálne kolo je poskladané takto <span>▼</span></summary><div class="gcard">${src.map((x, i) => `<div class="${kc(x.o.i)}">Zákruta ${i + 1}: <b>${LN[x.o.i]} kolo</b> · ${fS(x.t)} s</div>`).join('')}</div></details>` : '';
   $('idlBtn').onclick = () => { st.ideal = !st.ideal; render(); };
   if (st.ss != null && st.ss >= G.length) st.ss = null;
   $('sTable').innerHTML = `${idl}<h3 class="zlh">Sektory – ťukni na sektor</h3><div class="zlist">${rows.map(([sub, rr], n) => `<div class="zitem${n === st.ss ? ' zon' : ''}"><button class="zbtn" data-ss="${n}"><b>Sektor ${n + 1}</b><span>${sub}</span><i>${n === st.ss ? '▲' : '▼'}</i></button>${n === st.ss ? `<div class="gcard"><svg id="ssMap" class="mmap"></svg>${rr.join('')}</div>` : ''}</div>`).join('')}</div><div class="gcards">${foot}</div>`;
