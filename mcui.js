@@ -600,14 +600,25 @@ function mapBase(svg, pts, maxH = 520, pad = 60) {
   let chk = ''; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) chk += `<rect x="${fx + fl * (c * 5) + (fl < 0 ? -5 : 0)}" y="${fy - 30 + r * 5}" width="5" height="5" fill="${(r + c) % 2 ? '#fff' : '#111'}"/>`;
   const start = sg.svg + `<line x1="${fx}" y1="${fy}" x2="${fx}" y2="${fy - 30}" stroke="#111" stroke-width="2"/><rect x="${fl > 0 ? fx : fx - 20}" y="${fy - 30}" width="20" height="15" fill="#fff" stroke="#111" stroke-width="1"/>` + chk;
   const fin = g => { svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H); svg.innerHTML = g; };
-  return { P, line, start, gate, fin, W, H, base: `<polyline points="${pts.map((_, k) => P(k).join(',')).join(' ')} ${P(0).join(',')}" fill="none" class="mbase"/>` };
+  // číslo zákruty VEDĽA trate (Michal 19.12.: krúžok v strede zákruty zakrýval farbu plyn/brzda) – miesto, kde je najďalej od trate
+  // a od ostatných čísel, čo najbližšie k zákrute, s tenkou čiarkou k vrcholu
+  const TP = []; for (let k = 0; k < pts.length; k += 2) TP.push(P(k)); const placed = [];
+  const lab = (k, t, cs = '', ts = '') => { const [x, y] = P(k); let best = null;
+    for (const r of [24, 30, 38, 48, 60]) for (let a = 0; a < 16; a++) { const cx = x + r * Math.cos(a * Math.PI / 8), cy = y + r * Math.sin(a * Math.PI / 8);
+      if (cx < 15 || cy < 15 || cx > W - 15 || cy > H - 15) continue;
+      let dT = 1e9; for (const [px, py] of TP) { const d = Math.hypot(px - cx, py - cy); if (d < dT) dT = d; }
+      let dB = 1e9; for (const [px, py] of placed) dB = Math.min(dB, Math.hypot(px - cx, py - cy));
+      const clear = Math.min(dT - 20, dB - 29), sc = clear >= 0 ? 1000 - r : clear;
+      if (!best || sc > best.sc) best = { sc, cx, cy }; }
+    const { cx, cy } = best || { cx: x, cy: y }; placed.push([cx, cy]); const dl = Math.hypot(cx - x, cy - y) || 1, ux = (cx - x) / dl, uy = (cy - y) / dl; M.lastLab = [cx, cy, ux, uy];
+    return `<line x1="${(x + ux * 6).toFixed(1)}" y1="${(y + uy * 6).toFixed(1)}" x2="${(cx - ux * 13).toFixed(1)}" y2="${(cy - uy * 13).toFixed(1)}" stroke="#1b2a4a" stroke-width="2"/><g class="mlab"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="13"${cs ? ` style="${cs}"` : ''}/><text x="${cx.toFixed(1)}" y="${(cy + 5).toFixed(1)}"${ts ? ` style="${ts}"` : ''}>${t}</text></g>`; };
+  const M = { P, line, start, gate, fin, W, H, lab, base: `<polyline points="${pts.map((_, k) => P(k).join(',')).join(' ')} ${P(0).join(',')}" fill="none" class="mbase"/>` }; return M;
 }
-const badge = (x, y, t) => `<g class="mlab"><circle cx="${x}" cy="${y}" r="13"/><text x="${x}" y="${y + 5}">${t}</text></g>`;
 function cornerMap(svgId, D, marks, colorSeg) {
   const M = mapBase($(svgId), D.shape, 460); let g = M.base;
   D.segs.forEach(([a, b], i) => { g += M.line(a, b, colorSeg ? colorSeg(i) : (i % 2 ? '#9aa0a6' : 'var(--ink)'), colorSeg ? 8 : 5); });
   g += M.start + (marks ? marks(M) : '');
-  D.ref.s.forEach((s, i) => { const [x, y] = M.P(D.apexK ? D.apexK[i] : s.kmin); g += badge(x, y, i + 1); });
+  D.ref.s.forEach((s, i) => { g += M.lab(D.apexK ? D.apexK[i] : s.kmin, i + 1); });
   M.fin(g); return M;
 }
 const num = (i, t) => `<span class="${kc(i)} n">${t}</span>`;
@@ -691,7 +702,7 @@ function renderGears(D) {
   const refSh = shifts(L); // v porovnaní: iné kolo ukáže len preradenie, ktoré je inde alebo na iný stupeň ako v zelenom
   show.forEach((x, j) => shifts(x.lap).filter(e => !j || !refSh.some(r => r.up === e.up && r.to === e.to && Math.abs(r.k - e.k) <= 10)).forEach(e => { const [px, py] = M.P(e.k), c = diff ? col(x) : '#000';
     g += `<g class="shift">${label(e.k, `${e.up ? '▲' : '▼'}${e.to}.`, c, 'gsl')}<circle cx="${px}" cy="${py}" r="6" fill="#fff" stroke="${c}" stroke-width="3"/></g>`; }));
-  o.s.forEach((x, i) => { const [bx, by] = M.P(D.apexK ? D.apexK[i] : x.kmin); g += badge(bx, by, i + 1); });
+  o.s.forEach((x, i) => { g += M.lab(D.apexK ? D.apexK[i] : x.kmin, i + 1); });
   M.fin(g);
   return dl; };
   let dl = [];
@@ -758,7 +769,7 @@ function renderBrakes(D) {
   // Ukazuje zelené kolo; podržaním času iného kola sa ukáže to kolo (ako v Prevodoch).
   const sv = $('bMap'), pics = D.laps.map(o => { const M = mapBase(sv, D.ref.run.shape, 440, 90), ph = phases(o); let g = M.base;
     for (let k = 0; k < NP;) { let e = k; while (e < NP && ph[e] === ph[k]) e++; g += M.line(k, e, PHC[ph[k]], 9); k = e; }
-    g += M.start; D.ref.s.forEach((s, i) => { const [x, y] = M.P(D.apexK ? D.apexK[i] : s.kmin); g += badge(x, y, i + 1); }); M.fin(g); return sv.innerHTML; });
+    g += M.start; D.ref.s.forEach((s, i) => { g += M.lab(D.apexK ? D.apexK[i] : s.kmin, i + 1); }); M.fin(g); return sv.innerHTML; });
   const show1 = j => { sv.innerHTML = pics[j]; const x = D.laps[j]; $('bHoldT').innerHTML = `<span class="${kc(x.i)}"><b class="gmh"><i></i>${fT(x.lap.dur / 1000)}</b></span> <span class="sm">${LN[x.i]} kolo · ${esc(skDate(x.run.date))}, ${x.lap.n}. kolo</span>`;
     for (const b of $('bHold').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.j === j); };
   $('bHold').innerHTML = D.laps.slice(1).map((x, j) => `<button class="ghb ${kc(x.i)}" data-j="${j + 1}"><i></i>${LN[x.i]} ${fT(x.lap.dur / 1000)}</button>`).join('') + `<p class="gexp" style="margin:2px 0 0;flex-basis:100%">${D.laps.length > 1 ? '<b>Podrž čas kola</b>, ktoré chceš vidieť na mape.' : ''}<span class="phll"><span class="phl"><i style="background:${PHC[0]}"></i>plný plyn</span> <span class="phl"><i style="background:${PHC[4]}"></i>zrýchľuje, nie naplno</span> <span class="phl"><i style="background:${PHC[1]}"></i>nezrýchľuje (uberá, drží)</span> <span class="phl"><i style="background:${PHC[5]}"></i>jemná brzda</span> <span class="phl"><i style="background:${PHC[2]}"></i>silná brzda</span> <span class="phl"><i style="background:${PHC[3]}"></i>obmedzovač</span></span></p>`;
@@ -840,10 +851,11 @@ function renderCorners(D) {
   const sv = $('zMap'), pics = D.laps.map(o => { const M = mapBase(sv, D.ref.run.shape, 440, 90); let g = M.base, lab = '';
     D.segs.forEach(([a, b], i) => { const d = o.s[i].t - ref.s[i].t, win = o.i && d <= -0.01;
       g += M.line(a, b, !o.i ? LC[0] : win ? LC[o.i] : '#c3d0e4', !o.i || win ? 10 : 6);
-      if (win) { const [x, y] = M.P(D.apexK ? D.apexK[i] : ref.s[i].kmin); lab += `<text x="${x}" y="${y - 22}" text-anchor="middle" class="zl zlt" fill="${LC[o.i]}">−${fS(d)}</text>`; } });
+    });
     // číslo zákruty, kde bolo kolo rýchlejšie, je vyplnené farbou kola (aby bolo jasné, ku ktorej zákrute patrí čas)
-    g += M.start; D.ref.s.forEach((s, i) => { const [x, y] = M.P(D.apexK ? D.apexK[i] : s.kmin); const w = o.i && o.s[i].t - ref.s[i].t <= -0.01;
-      g += w ? `<g class="mlab"><circle cx="${x}" cy="${y}" r="15" style="fill:${LC[o.i]};stroke:#fff"/><text x="${x}" y="${y + 5}" style="fill:#fff">${i + 1}</text></g>` : badge(x, y, i + 1); }); M.fin(g + lab); return sv.innerHTML; });
+    g += M.start; D.ref.s.forEach((s, i) => { const d = o.s[i].t - ref.s[i].t, w = o.i && d <= -0.01;
+      g += w ? M.lab(D.apexK ? D.apexK[i] : s.kmin, i + 1, `fill:${LC[o.i]};stroke:#fff`, 'fill:#fff') : M.lab(D.apexK ? D.apexK[i] : s.kmin, i + 1);
+      if (w) { const [cx, cy, ux, uy] = M.lastLab; lab += `<text x="${(cx + ux * 22).toFixed(1)}" y="${(cy + uy * 22 + 6).toFixed(1)}" text-anchor="${ux > 0.3 ? 'start' : ux < -0.3 ? 'end' : 'middle'}" class="zl zlt" fill="${LC[o.i]}" stroke="#fff" stroke-width="4" paint-order="stroke">−${fS(d)}</text>`; } }); M.fin(g + lab); return sv.innerHTML; });
   const wins = o => D.segs.reduce((n, _, i) => n + (o.s[i].t - ref.s[i].t <= -0.01 ? 1 : 0), 0);
   const show1 = j => { sv.innerHTML = pics[j]; const x = D.laps[j];
     $('zHoldT').innerHTML = `<span class="${kc(x.i)}"><b class="gmh"><i></i>${fT(x.lap.dur / 1000)}</b></span> <span class="sm">${LN[x.i]} kolo · ${esc(skDate(x.run.date))}, ${x.lap.n}. kolo</span>${j ? `<div class="zwin">${wins(x) ? `Rýchlejšie ako zelené v ${wins(x) === 1 ? 'zákrute' : 'zákrutách'}: ${D.segs.map((_, i) => ({ i, d: x.s[i].t - ref.s[i].t })).filter(q => q.d <= -0.01).map(q => `<b class="${kc(x.i)}">${q.i + 1}.</b> o ${fS(q.d)} s`).join(', ')}` : 'Nebolo rýchlejšie ako zelené v žiadnej zákrute.'}</div>` : ''}`;
@@ -964,7 +976,7 @@ function renderSectors(D) {
   if (st.ss != null && st.ss >= G.length) st.ss = null;
   $('sTable').innerHTML = `${idl}<h3 class="zlh">Sektory – ťukni na sektor</h3><div class="zlist">${rows.map(([sub, rr], n) => `<div class="zitem${n === st.ss ? ' zon' : ''}"><button class="zbtn" data-ss="${n}"><b>Sektor ${n + 1}</b><span>${sub}</span><i>${n === st.ss ? '▲' : '▼'}</i></button>${n === st.ss ? `<div class="gcard"><svg id="ssMap" class="mmap"></svg>${rr.join('')}</div>` : ''}</div>`).join('')}</div><div class="gcards">${foot}</div>`;
   if (st.ss != null && $('ssMap')) { const g = G[st.ss], w = fastestIn(g), M = mapBase($('ssMap'), D.shape, 300); let h = M.base + M.line(g.a, g.b, LC[w.i], 10) + M.start + G.map((q, n) => n ? M.gate(q.a).svg : '').join('');
-    for (let i = g.f; i <= g.t; i++) { const [x, y] = M.P(bd[i]); h += badge(x, y, i + 1); } M.fin(h); }
+    for (let i = g.f; i <= g.t; i++) h += M.lab(bd[i], i + 1); M.fin(h); }
 }
 
 // ---------- Grafy ----------
