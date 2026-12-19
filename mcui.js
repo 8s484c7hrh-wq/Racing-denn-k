@@ -696,7 +696,7 @@ function renderBrakes(D) {
   const ex = x => (x.flat ? 'V plnom, bez ubratia plynu' : x.nob ? 'Len ubral plyn, bez brzdy' : `Plachtí: ${D.m(x.kB) - D.m(x.kb)} m<br>Púšťa brzdu: ${D.m(x.kmin) - D.m(x.kR)} m pred vrcholom`) + '<br>' + vyj(x);
   const cards = D.segs.map((_, i) => { const r = ref.s[i];
     const allFlat = D.laps.every(o => o.s[i].flat); // rýchla zákruta v plnom: brzdný bod nemá zmysel
-    return card(`Zákruta ${i + 1}`, allFlat ? 'v plnom, bez brzdenia' : `brzdí na ${D.m(r.kb)} m`, D.laps.map(o => {
+    return [allFlat ? 'v plnom, bez brzdenia' : `brzdí na ${D.m(r.kb)} m`, D.laps.map(o => {
       const s = o.s[i];
       if (allFlat) return crow(o.i, `${Math.round(s.vmin)} km/h`, ex(s));
       if (!o.i) return crow(0, `${D.m(r.kb)} m · ${Math.round(r.vmax)} km/h`, ex(r));
@@ -704,7 +704,7 @@ function renderBrakes(D) {
       if (Math.abs(dm) > maxD) { maxD = Math.abs(dm); maxI = i; }
       if (Math.abs(dm) >= 3) notes.push({ w: Math.abs(dm) * 10 + Math.abs(dt), t: `${Math.abs(dm) >= 4 ? '<b class="no">Iný brzdný bod</b>' : '<b class="wa">Pozor</b>'} – zákruta ${i + 1}: v ${LL[o.i]} kole brzdil ${num(o.i, `o ${Math.abs(dm)} m ${when(dm, 'neskôr', 'skôr')}`)}${Math.abs(dt) >= 0.02 ? ` a ${when(dt, 'stratil', 'získal')} ${num(o.i, fS(dt) + ' s')}` : ''}.` });
       return crow(o.i, `${Math.abs(dm) <= 2 ? 'rovnako' : `o ${Math.abs(dm)} m ${when(dm, 'neskôr', 'skôr')}`} · ${Math.round(s.vmax)} km/h`, ex(s), brakeCls(dm));
-    }), ` data-z="${i}"`); });
+    })]; });
   D.segs.forEach((_, i) => D.laps.forEach(o => { const s = o.s[i], r = ref.s[i], cm = D.m(s.kB) - D.m(s.kb), rel = D.m(s.kmin) - D.m(s.kR), rr = D.m(r.kmin) - D.m(r.kR);
     if (!s.nob && cm >= 8 && s.coastT >= 0.25) notes.push({ w: 25 + cm, t: `<b class="wa">Plachtí</b> – zákruta ${i + 1}: v ${LL[o.i]} kole po ubratí plynu ${num(o.i, `${cm} m (${fS(s.coastT, 1)} s)`)} bez brzdy. Ideálne je brzdiť hneď.` });
     if (o.i && !s.nob && !r.nob && rr - rel >= 4) notes.push({ w: 25 + rr - rel, t: `<b class="no">Dobrzďuje</b> – zákruta ${i + 1}: v ${LL[o.i]} kole pustil brzdu až ${num(o.i, rel + ' m')} pred vrcholom (v zelenom ${num(0, rr + ' m')}) a v zákrute mal ${num(o.i, Math.round(s.vmin) + ' km/h')} (zelené ${num(0, Math.round(r.vmin))}).` });
@@ -716,9 +716,12 @@ function renderBrakes(D) {
       if (s.pm >= (o.i ? 5 : 8) && (!o.i || (r.fm != null && s.pm - r.pm >= 5))) notes.push({ w: 30 + 3 * s.pm, t: `<b class="wa">Prerušil zrýchľovanie</b> – ${nx}: v ${LL[o.i]} kole ${num(o.i, `${s.pm} m (${fS(s.pt, 1)} s)`)}${o.i ? `, v zelenom ${num(0, r.pm + ' m')}` : ''}. Tu sa dá držať plný plyn.` }); }); });
   notes.sort((a, b) => b.w - a.w);
   $('bNotes').innerHTML = whyList(notes.map(n => n.t), D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : '<p>Brzdné body sú vo všetkých kolách na rovnakom mieste (rozdiel do 2 m, to je presnosť GPS).</p>');
-  if (st.zoom == null || st.zoom >= D.segs.length) st.zoom = maxI;
-  $('bTable').innerHTML = `<div class="gcards">${cards.map((c, i) => i === st.zoom ? c.replace('class="gcard"', 'class="gcard zsel"') : c).join('')}</div>`;
-  brakeZoom(D, st.zoom);
+  // Michal 19.12.: najprv len zoznam zákrut; ťuknutím sa otvorí mapka zákruty aj čísla (ďalším ťuknutím zavrie)
+  if (st.zoom != null && st.zoom >= D.segs.length) st.zoom = null;
+  const box = $('bZoomBox');
+  $('bTable').innerHTML = `<h3 class="zlh">Zákruty – ťukni na zákrutu</h3><div class="zlist">${cards.map(([sub, rows], i) => `<div class="zitem${i === st.zoom ? ' zon' : ''}"><button class="zbtn" data-z="${i}"><b>Zákruta ${i + 1}</b><span>${sub}</span><i>${i === st.zoom ? '▲' : '▼'}</i></button>${i === st.zoom ? `<div class="zopen"></div><div class="gcard">${rows.join('')}</div>` : ''}</div>`).join('')}</div>`;
+  const slot = $('bTable').querySelector('.zopen');
+  if (slot) { slot.appendChild(box); box.hidden = false; brakeZoom(D, st.zoom); } else { box.hidden = true; $('bZoomHome').appendChild(box); }
 }
 function brakeZoom(D, i) {
   const r = D.ref.s[i], kbs = D.laps.map(o => o.s[i].kb);
@@ -747,7 +750,7 @@ function brakeZoom(D, i) {
   const mpp = D.len / NP, n = Math.min(pts.length - 1, 4), p0 = M.P(0), p1 = M.P(n), px = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / (n * mpp) * 5;
   g += `<g transform="translate(16 ${M.H - 18})"><line x1="0" x2="${px}" y1="0" y2="0" stroke="var(--ink)" stroke-width="4"/><line x1="0" x2="0" y1="-6" y2="6" stroke="var(--ink)" stroke-width="2"/><line x1="${px}" x2="${px}" y1="-6" y2="6" stroke="var(--ink)" stroke-width="2"/><text x="${px + 8}" y="5" class="ax" text-anchor="start">5 m</text></g>`;
   M.fin(g);
-  $('bZoomTitle').innerHTML = `Detail zákruty ${i + 1} <span class="mute">– ťukni na inú zákrutu nižšie</span><div class="zkey"><span><svg width="26" height="22"><line x1="13" y1="2" x2="13" y2="20" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/></svg> <b>čiarka</b> = ubral plyn</span><span><svg width="26" height="22"><circle cx="13" cy="11" r="9" fill="var(--ink)"/></svg> <b>guľôčka</b> = začal brzdiť</span><span><svg width="26" height="22"><rect x="5" y="3" width="16" height="16" fill="var(--ink)"/></svg> <b>štvorček</b> = pustil brzdu</span><span><svg width="26" height="22"><circle cx="13" cy="11" r="6" fill="var(--ink)" stroke="var(--mute)" stroke-width="0"/></svg> <b>čierna bodka</b> = vrchol zákruty</span><span class="sm mute">Farba značky = farba kola.</span></div>`;
+  $('bZoomTitle').innerHTML = `<div class="zkey"><span><svg width="26" height="22"><line x1="13" y1="2" x2="13" y2="20" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/></svg> <b>čiarka</b> = ubral plyn</span><span><svg width="26" height="22"><circle cx="13" cy="11" r="9" fill="var(--ink)"/></svg> <b>guľôčka</b> = začal brzdiť</span><span><svg width="26" height="22"><rect x="5" y="3" width="16" height="16" fill="var(--ink)"/></svg> <b>štvorček</b> = pustil brzdu</span><span><svg width="26" height="22"><circle cx="13" cy="11" r="6" fill="var(--ink)" stroke="var(--mute)" stroke-width="0"/></svg> <b>čierna bodka</b> = vrchol zákruty</span><span class="sm mute">Farba značky = farba kola.</span></div>`;
   $('bZoomLeg').innerHTML = D.laps.map(o => { const s = o.s[i], dm = D.m(s.kb) - D.m(r.kb); return `<li>${chip(o.i)} ${num(o.i, o.i ? (Math.abs(dm) <= 2 ? 'ubral plyn na rovnakom mieste' : `ubral plyn o ${Math.abs(dm)} m ${dm < 0 ? 'skôr' : 'neskôr'}`) : `ubral plyn ${D.m(r.kmin) - D.m(s.kb)} m pred vrcholom zákruty`)}, ${Math.round(s.vmax)} km/h → v zákrute ${Math.round(s.vmin)} km/h<br><span class="sm">${s.nob ? 'tu len ubral plyn, bez brzdy' : `po ubratí plynu plachtí ${num(o.i, (D.m(s.kB) - D.m(s.kb)) + ' m')}, brzdu pustí ${num(o.i, (D.m(s.kmin) - D.m(s.kR)) + ' m')} pred vrcholom`}</span></li>`; }).join('')
     + `<li class="sm">Vzor v tejto zákrute (najrýchlejší celý prejazd, ${esc(D.target[i].w)}): v strede <b>${Math.round(D.target[i].v)} km/h</b>, výjazd <b>${Math.round(D.target[i].e)} km/h</b></li>`;
 }
@@ -985,7 +988,7 @@ function init() {
     save(); render();
   });
   $('mcTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.tab = b.dataset.t; save(); render(); } });
-  $('bTable').addEventListener('click', e => { const c = e.target.closest('[data-z]'); if (c) { st.zoom = +c.dataset.z; save(); render(); $('bZoomTitle').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+  $('bTable').addEventListener('click', e => { const c = e.target.closest('button[data-z]'); if (c) { const z = +c.dataset.z; st.zoom = st.zoom === z ? null : z; save(); render(); const b = $('bTable').querySelector(`button[data-z="${z}"]`); if (b) window.scrollTo({ top: b.getBoundingClientRect().top + window.scrollY - 190, behavior: 'smooth' }); } });
   $('gWhich').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) { st.gmap = b.dataset.k; save(); render(); } });
   $('mcEdit').addEventListener('click', () => {
     edit = !edit; $('mcEdit').classList.toggle('main', edit);
