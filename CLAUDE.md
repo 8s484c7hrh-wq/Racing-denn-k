@@ -45,7 +45,7 @@ Spúšťa sa 15 s po uložení (`rd-save`), pri online/visibility, každých 10 
 - SKC zákruty pevne (`CORNERS`, m od cieľa / 1103): 124,199,315,435,613,664,770,829,880,925,984.
 - Ostatné okruhy: **automatické zákruty** (`MC.corners` + `autoCorners` v mcui.js, 19.12.): priemer z ≤30 najrýchlejších kôl rovnakej trate (dĺžka ±4 %, stopa do 12 m, bez kôl s rušeným GPS), zákruta = stáčanie na jednu stranu ≥25°, vrchol = najnižšia rýchlosť pri ňom; dlhé mierne stáčanie = rýchla zákruta. Na SKC to dá presne Michalových 11. Stabilné na 9 okruhoch. Úseky = polovice medzi vrcholmi.
 - `stats(L,a,b,ap,from)`: vrchol hľadá ±15 m od vrcholu zákruty, brzdenie hľadá od vrcholu predošlej zákruty (nie od hranice úseku). `flat` = zákruta v plnom (spomalenie <0,1 g) → v Brzdných bodoch „v plnom, bez brzdenia“. Rozptyl brzdného bodu medzi kolami jedného výjazdu ~2 m.
-- Porovnávané kolá: čas kola veľkým písmom vo farbe kola (Michal 19.12.).
+- Porovnávané kolá: kompaktne, jeden riadok na kolo (čas vo farbe kola 28 px · dátum čas · n. kolo · ✕), vysvetlenie v rozklikávacom „ⓘ Ako to funguje“ (Michal 19.12.).
 
 ## Rozbor nového kola – postup (platí pre každý nahratý .xrk, bez ladenia okruhu)
 1. `MC.parse` → `lapData` (GPS 25 Hz, otáčky) → `MC.gears` v2 (run.gv=2).

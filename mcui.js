@@ -318,11 +318,11 @@ function picks() {
 function renderPick(P) {
   const { laps } = P;
   $('mcPick').innerHTML = `<h2>Porovnávané kolá</h2>
-    ${laps.length ? `<div class="picks">${laps.map(o => `<div class="pk ${kc(o.i)}"><b class="pkn"><i></i><span class="pkbig">${fT(o.lap.dur / 1000)}</span><span class="pkl">${LN[o.i][0].toUpperCase() + LN[o.i].slice(1)}${o.i === 0 && laps.length > 1 ? ' (najrýchlejšie)' : o.i === 3 ? ' (najpomalšie)' : ''}</span></b>
-      <span class="pkt">${lapTxt(o).replace(/ · [0-9:,]+<br>/, '<br>')}</span>
+    ${laps.length ? `<div class="picks pkc">${laps.map(o => `<div class="pk ${kc(o.i)}"><b class="pkn"><i></i><span class="pkbig">${fT(o.lap.dur / 1000)}</span></b>
+      <span class="pkt">${esc(skDate(o.run.date))} ${esc(o.run.time || '')} · ${o.lap.n}. kolo</span>
       <span class="pkq"><button class="pkdel" data-k="${esc(o.key)}" aria-label="Vyhodiť ${LN[o.i]} kolo">✕</button></span></div>`).join('')}</div>` : ''}
     ${laps.length < 4 ? '<button id="pkAdd" class="main">＋ Pridať kolo z Denníka</button>' : ''}
-    <p class="mute">${laps.length < 4 ? 'V Denníku ťukni na čas kola z MyChronu. Ťuknutím znova ho vyhodíš.' : 'Porovnávaš 4 kolá, viac sa nedá. Ak chceš iné, jedno vyhoď.'} Farby idú podľa času: najrýchlejšie zelené, potom modré, oranžové a najpomalšie vždy červené. Zelené je vzor, s ktorým sa porovnáva.</p>`;
+    <details class="info"><summary>ⓘ Ako to funguje</summary><p>${laps.length < 4 ? 'V Denníku ťukni na čas kola z MyChronu. Ťuknutím znova ho vyhodíš.' : 'Porovnávaš 4 kolá, viac sa nedá. Ak chceš iné, jedno vyhoď (✕).'} Farby idú podľa času: najrýchlejšie zelené, potom modré, oranžové a najpomalšie vždy červené. Všetko sa porovnáva so zeleným kolom.</p></details>`;
 }
 
 // ---------- automatické zákruty okruhu (ak nie sú pevne zadané) ----------
