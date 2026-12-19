@@ -94,5 +94,44 @@ function gears(laps){
     // vyhladenie (medián z 15 bodov ≈ 3 % kola)
     L.g=g.map((_,k)=>{const w=[];for(let j=k-7;j<=k+7;j++)w.push(g[Math.max(0,Math.min(n-1,j))]);w.sort();return w[7];});}
   return P;}
-G.MC={parse,lapData,events,autoSectors,sectorStats,gears,NP};
+
+// ---------- automatické zákruty okruhu ----------
+// Vstup: priemer z viacerých kôl tej istej trate (A.v rýchlosť, A.P body [x,y] v metroch, A.len dĺžka kola).
+// Zákruta = úsek, kde sa trať stáča stále na jednu stranu (spolu aspoň 25°). V jednom úseku môže byť viac zákrut
+// (viac vrcholov stáčania) a dlhé mierne stáčanie za hlavnou zákrutou je samostatná rýchla zákruta (napr. SKC 925 m).
+// Vrchol = najnižšia rýchlosť pri mieste najväčšieho stáčania; rýchla zákruta bez spomalenia = miesto stáčania.
+// Overené na 9 okruhoch Michala (SKC dá rovnakých 11 zákrut, ako určil Michal).
+function smc(a,w){const n=a.length;return a.map((_,i)=>{let s=0;for(let j=i-w;j<=i+w;j++)s+=a[(j+n)%n];return s/(2*w+1);});}
+function turnOf(P){const n=P.length,h=[];for(let k=0;k<n;k++){const a=P[(k-3+n)%n],b=P[(k+3)%n];h.push(Math.atan2(b[1]-a[1],b[0]-a[0]));}
+  return h.map((x,k)=>{let y=h[(k+1)%n]-x;while(y>Math.PI)y-=2*Math.PI;while(y<-Math.PI)y+=2*Math.PI;return y*180/Math.PI;});}
+function corners(A){
+  const n=A.v.length,st=A.len/n,t=smc(turnOf(A.P),2),v=smc(A.v,2),W=Math.max(3,Math.round(12/st)),thr=0.5*st;
+  let k0=0;while(k0<n&&Math.abs(t[k0])>=thr)k0++;if(k0>=n)k0=0;
+  const runs=[];let cur=null;
+  for(let j=0;j<n;j++){const k=(k0+j)%n,s=Math.abs(t[k])>=thr?Math.sign(t[k]):0;
+    if(s&&cur&&cur.s===s)cur.ks.push(k);else{if(cur)runs.push(cur);cur=s?{s,ks:[k]}:null;}}
+  if(cur)runs.push(cur);
+  const out=[];
+  for(const r of runs){const a=r.ks.map(k=>Math.abs(t[k])),tot=a.reduce((x,y)=>x+y,0);if(tot<25)continue;const mx=Math.max(...a);
+    const pk=[];for(let i=0;i<a.length;i++){if(a[i]<0.35*mx)continue;let ok=true;
+      for(let j=Math.max(0,i-W);j<=Math.min(a.length-1,i+W);j++)if(a[j]>a[i]||(a[j]===a[i]&&j<i)){ok=false;break;}
+      if(ok&&(!pk.length||i-pk[pk.length-1]>2*W))pk.push(i);}
+    const add=[],arm=(i0,i1,ref)=>{let s=0,w=0,c=0;for(let i=i0;i<=i1;i++)if(a[i]<0.4*ref){s+=a[i];w+=a[i]*i;c++;}if(c*st>=25&&s>=20&&tot>=40)add.push(Math.round(w/s));};
+    arm(0,pk[0],a[pk[0]]);arm(pk[pk.length-1],a.length-1,a[pk[pk.length-1]]);
+    for(const i of [...pk,...add]){const kc=r.ks[i];let kb=kc;
+      for(let j=-W;j<=W;j++){const q=(kc+j+n)%n;if(v[q]<v[kb])kb=q;}
+      const isMin=v[kb]<v[(kb-W+n)%n]-0.5&&v[kb]<v[(kb+W)%n]-0.5;
+      if(!isMin&&tot<40)continue;
+      out.push({k:isMin?kb:kc,dir:r.s,fast:!isMin});}}
+  out.sort((x,y)=>x.k-y.k);
+  const f=[];for(const c of out){const l=f[f.length-1];if(l&&(c.k-l.k)*st<20){if(!c.fast&&l.fast)f[f.length-1]=c;}else f.push(c);}
+  if(f.length>1&&(f[0].k+n-f[f.length-1].k)*st<20)f.pop();
+  return f;}
+// priemer z viacerých kôl tej istej trate (body kola sú po rovnakých dieloch dĺžky, takže sa dajú spriemerovať)
+function avgLaps(list){ // list: [{v, P}] ; vráti {v,P,len}
+  const n=list[0].v.length,v=new Array(n).fill(0),P=Array.from({length:n},()=>[0,0]);
+  for(const o of list)for(let k=0;k<n;k++){v[k]+=o.v[k]/list.length;P[k][0]+=o.P[k][0]/list.length;P[k][1]+=o.P[k][1]/list.length;}
+  return {v,P,len:list.reduce((s,o)=>s+o.len,0)/list.length};}
+function turnSum(P){return turnOf(P).reduce((s,x)=>s+Math.abs(x),0);}
+G.MC={parse,lapData,events,autoSectors,sectorStats,gears,corners,avgLaps,turnSum,NP};
 })(typeof window!=='undefined'?window:globalThis);

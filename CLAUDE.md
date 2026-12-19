@@ -42,6 +42,9 @@ Spúšťa sa 15 s po uložení (`rd-save`), pri online/visibility, každých 10 
   - **Zákruty / Sektory**: čas úseku, vmin, dĺžka stopy (metre prejazdu, „kratšia stopa o X m“), ideálne kolo. Vzor zákruty = najrýchlejší CELÝ prejazd (vstup+stred+výjazd), nie najvyššia rýchlosť v strede.
   - **Grafy**: rýchlosť/otáčky + rady pre Matiasa z jeho najrýchlejších prejazdov.
 - SKC zákruty pevne (`CORNERS`, m od cieľa / 1103): 124,199,315,435,613,664,770,829,880,925,984.
+- Ostatné okruhy: **automatické zákruty** (`MC.corners` + `autoCorners` v mcui.js, 19.12.): priemer z ≤30 najrýchlejších kôl rovnakej trate (dĺžka ±4 %, stopa do 12 m, bez kôl s rušeným GPS), zákruta = stáčanie na jednu stranu ≥25°, vrchol = najnižšia rýchlosť pri ňom; dlhé mierne stáčanie = rýchla zákruta. Na SKC to dá presne Michalových 11. Stabilné na 9 okruhoch. Úseky = polovice medzi vrcholmi.
+- `stats(L,a,b,ap,from)`: vrchol hľadá ±15 m od vrcholu zákruty, brzdenie hľadá od vrcholu predošlej zákruty (nie od hranice úseku). `flat` = zákruta v plnom (spomalenie <0,1 g) → v Brzdných bodoch „v plnom, bez brzdenia“. Rozptyl brzdného bodu medzi kolami jedného výjazdu ~2 m.
+- Porovnávané kolá: čas kola veľkým písmom vo farbe kola (Michal 19.12.).
 
 ## Tréner (cieľ appky)
 Matiasova slabina: na nájazde dobrzdí „na istotu“, pomalý v strede zákruty, plynu sa nebojí. Rady: kratšie/neskoršie brzdenie, skôr pustiť brzdu, viac rýchlosti v strede. Sledovať „plachtenie“ (medzera ubratie plynu → brzda). Dlhší prevod (zadná 33 namiesto 35) raz = −1,5 s. Rozety 9. 8. 2026: 14/34.
@@ -58,7 +61,7 @@ Bloky `<hTAG\0`+len32+ver+`>`; LAP `<HHIIII` (?, číslo kola, trvanie ms, 0, ?,
 
 ## Otvorené / neskôr
 - Il Sagittario: VYRIEŠENÉ 19.12. (otáčky sú vo všetkých súboroch, chyba bola v odhade stupňa). Všetky .xrk Michala: /mnt/project-files/mychron.zip (192 súborov).
-- Ďalší krok: automatické zákruty na každom okruhu (overiť na všetkých 192 súboroch). Prípady AA s 14–16 preradeniami/kolo preveriť. 160 nemá zatiaľ kroky prevodovky (fallback).
+- Hotové 19.12.: automatické zákruty + spresnené brzdenie. Michal skontroluje a doladí. Prípady AA s 14–16 preradeniami/kolo preveriť. 160 nemá zatiaľ kroky prevodovky (fallback).
 - Doladiť Brzdné body, Zákruty, Sektory, Grafy (Michal videl chybičky).
 - OCR časov z fotky laptimera (vzory v `/mnt/project-files/aplikacia/vzory-laptimer/`, párovať číslo+trieda).
 - Meno jazdca podľa prihláseného používateľa, kolega z tímu (pridať e-mail do pravidiel).
