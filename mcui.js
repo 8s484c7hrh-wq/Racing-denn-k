@@ -474,7 +474,7 @@ function dnkRun(it, c, ci, rec) {
   return `<div class="drun${riv ? ' riv' : ''}${stp ? ' stp' : ''}${rec ? ' recr' : ''}" data-ci="${ci}" data-kind="${it.kind}" data-i="${it.i ?? ''}" data-rid="${run ? esc(run.id) : ''}">
     <div class="drh"><b>${rec ? esc(skDate(it.iso)) + ' ' : ''}${esc(it.time)}</b>${who}${type ? `<span class="pill ${type === 'Preteky' ? 'race' : ''}">${esc(type)}</span>` : ''}<span class="src ${run || src !== 'stopky' ? 'mc' : 'stp'}">${src}</span><span class="bt">${it.best < 1e9 ? fmt(it.best) : '–'}</span></div>
     ${inf ? `<div class="dinfo">${inf}</div>` : ''}
-    <details class="dlaps"${rec ? '' : ' open'}><summary class="mute">Kolá (${run ? run.laps.length : s.laps.length})</summary>${laps}</details>
+    <details class="dlaps"${rec ? '' : ' open'}><summary class="mute">Kolá (${run ? run.laps.length : s.laps.length})<i class="arw" aria-hidden="true"></i></summary>${laps}</details>
     ${ed ? `<div class="mrow">
       <label>Motorka<input data-f="cls" list="bikes" value="${esc(run.cls)}"></label>
       <label>Typ<select data-f="type"><option${run.type === 'Tréning' ? ' selected' : ''}>Tréning</option><option${run.type === 'Kvalifikácia' ? ' selected' : ''}>Kvalifikácia</option><option${run.type === 'Preteky' ? ' selected' : ''}>Preteky</option></select></label>
@@ -503,10 +503,10 @@ function renderRuns() {
     for (const it of shown) { let d = days[days.length - 1]; if (!d || d.iso !== it.iso) days.push(d = { iso: it.iso, items: [] }); d.items.push(it); }
     if (st.openD === undefined || st.openD === null) st.openD = days.length ? c.name + '|' + days[0].iso : '';
     const open = st.openC == null ? ci === 0 || circs.length === 1 : st.openC === c.name;
-    return `<section><details class="dc" data-c="${esc(c.name)}"${open ? ' open' : ''}><summary><h2>${esc(c.name)}</h2><span class="rec">${rec ? (rec.run && !rec.s ? fT(rec.best) : (rec.s.mc || rec.s.src ? fT : RD.fmtLap)(rec.best)) : ''}</span><span class="mute">${items.length} ${plural(items.length, 'výjazd', 'výjazdy', 'výjazdov')}${rec ? ' · rekord' : ''}</span></summary>
+    return `<section><details class="dc" data-c="${esc(c.name)}"${open ? ' open' : ''}><summary><h2>${esc(c.name)}</h2><span class="rec">${rec ? (rec.run && !rec.s ? fT(rec.best) : (rec.s.mc || rec.s.src ? fT : RD.fmtLap)(rec.best)) : ''}</span><span class="mute">${items.length} ${plural(items.length, 'výjazd', 'výjazdy', 'výjazdov')}${rec ? ' · rekord' : ''}</span><i class="arw" aria-hidden="true"></i></summary>
       ${rec ? `<p class="rechead">🏆 Rekordný výjazd</p>${dnkRun(rec, c, ci, true)}` : ''}
       ${days.map(d => { const bi = d.items.filter(x => x.kind !== 'r').reduce((a, x) => !a || x.best < a.best ? x : a, null), best = bi ? bi.best : 1e9, bf = bi && (bi.run || (bi.s && (bi.s.mc || bi.s.src))) ? fT : RD.fmtLap, key = c.name + '|' + d.iso;
-        return `<details class="dday" data-d="${esc(key)}"${st.openD === key ? ' open' : ''}><summary><b>${esc(skDate(d.iso))}</b><em>${best < 1e9 ? bf(best) : ''}</em><span class="mute">${d.items.length} ${plural(d.items.length, 'výjazd', 'výjazdy', 'výjazdov')}${d.items.some(x => x.kind === 'r') ? ' · aj súperi' : ''}</span></summary>${d.items.map(it => dnkRun(it, c, ci)).join('')}</details>`; }).join('')}
+        return `<details class="dday" data-d="${esc(key)}"${st.openD === key ? ' open' : ''}><summary><b>${esc(skDate(d.iso))}</b><em>${best < 1e9 ? bf(best) : ''}</em><span class="mute">${d.items.length} ${plural(d.items.length, 'výjazd', 'výjazdy', 'výjazdov')}${d.items.some(x => x.kind === 'r') ? ' · aj súperi' : ''}</span><i class="arw" aria-hidden="true"></i></summary>${d.items.map(it => dnkRun(it, c, ci)).join('')}</details>`; }).join('')}
       ${!items.length ? `<p class="mute">Zatiaľ žiadny výjazd na motorke ${esc(cls)}.</p>` : ''}
       ${items.length > n ? `<button class="more" data-more="${esc(c.name)}">Zobraziť staršie (${items.length - n})</button>` : ''}
     </details></section>`;
