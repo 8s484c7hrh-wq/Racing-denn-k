@@ -545,13 +545,14 @@ function gearCheck(D, o) { // verdikt prevodu pre jedno kolo
 function renderGears(D) {
   const many = D.laps.length > 1;
   // Michal 19.12.: predvolene každé kolo vlastná mapka vedľa seba (pochopí hocikto); „Rozdiely“ = všetko na jednej mape
-  if (st.gmap !== 'diff' && st.gmap !== 'each') st.gmap = 'each';
-  const diff = many && st.gmap === 'diff', each = !diff, o = D.ref;
-  $('gWhich').innerHTML = many ? `<button class="lcb${each ? ' on' : ''}" data-k="each">Každé kolo zvlášť</button> <button class="lcb${diff ? ' on' : ''}" data-k="diff">Rozdiely na jednej mape</button>` : '';
+  // Michal 19.12.: „podrž“ = jedna mapa so zeleným kolom; podržíš tlačidlo kola → ukáže sa to kolo, pustíš → späť zelené
+  if (!['hold', 'each', 'diff'].includes(st.gmap)) st.gmap = 'hold';
+  const diff = many && st.gmap === 'diff', each = many && st.gmap === 'each', hold = !diff && !each, o = D.ref;
+  $('gWhich').innerHTML = many ? `<button class="lcb${hold ? ' on' : ''}" data-k="hold">Jedna mapa</button> <button class="lcb${each ? ' on' : ''}" data-k="each">Každé kolo zvlášť</button> <button class="lcb${diff ? ' on' : ''}" data-k="diff">Rozdiely</button>` : '';
   const noR = D.laps.filter(x => !(x.run.peaks || []).length || Math.max(...x.lap.r) < 3000 || new Set(x.lap.g).size < 2);
   if (noR.length) $('gWhich').innerHTML += `<div class="cloudinfo bad" style="font-size:20px;margin-top:10px">⚠️ ${noR.map(x => `<b class="${kc(x.i)}">${LN[x.i]}</b>`).join(', ')}: v súbore z MyChronu chýbajú otáčky alebo sa z nich nedá určiť stupeň, preto je celé kolo ako 4. stupeň. Stupne pri tomto kole nie sú skutočné.</div>`;
   const draw = (svg, o, diff, small) => { const L = o.lap;
-  const M = small ? mapBase(svg, o.run.shape, 470, 100) : mapBase(svg, o.run.shape, 520, 140); // viac miesta okolo trate na popisy
+  const M = small ? mapBase(svg, o.run.shape, 470, 100) : (small === false ? mapBase(svg, o.run.shape, 520, 140) : mapBase(svg, D.ref.run.shape, 470, 120)); // viac miesta okolo trate na popisy
   let g = M.base;
   const show = diff ? D.laps : [o], col = x => x.i ? LC[x.i] : '#000';
   // úseky, kde iné kolo ide na inom stupni ako zelené
@@ -591,9 +592,21 @@ function renderGears(D) {
   if (each) {
     $('gMaps').innerHTML = D.laps.map(x => `<div class="gm ${kc(x.i)}"><b class="gmh"><i></i>${fT(x.lap.dur / 1000)}</b><span class="sm">${LN[x.i]} · ${esc(skDate(x.run.date))}, ${x.lap.n}. kolo</span><svg class="mmap"></svg></div>`).join('');
     [...$('gMaps').querySelectorAll('svg')].forEach((sv, j) => draw(sv, D.laps[j], false, true));
+  } else if (hold) {
+    const sv = $('gMap'), pics = D.laps.map(x => { draw(sv, x, false, null); return sv.innerHTML; });
+    const show1 = j => { sv.innerHTML = pics[j]; const x = D.laps[j]; $('gHoldT').innerHTML = `<span class="${kc(x.i)}"><b class="gmh"><i></i>${fT(x.lap.dur / 1000)}</b></span> <span class="sm">${LN[x.i]} kolo · ${esc(skDate(x.run.date))}, ${x.lap.n}. kolo</span>`;
+      for (const b of $('gHold').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.j === j); };
+    $('gHold').innerHTML = many ? `<p class="gexp" style="margin:0 0 6px"><b>Podrž</b> tlačidlo kola → na mape sa ukáže to kolo. Pustíš → späť zelené (najrýchlejšie).</p>` + D.laps.slice(1).map((x, j) => `<button class="ghb ${kc(x.i)}" data-j="${j + 1}"><i></i>${LN[x.i]} ${fT(x.lap.dur / 1000)}</button>`).join('') : '';
+    for (const b of $('gHold').querySelectorAll('button')) {
+      const on = e => { e.preventDefault(); show1(+b.dataset.j); }, off = () => show1(0);
+      b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); b.addEventListener('contextmenu', e => e.preventDefault());
+    }
+    show1(0);
   } else dl = draw($('gMap'), o, diff, false);
+  $('gHold').hidden = $('gHoldT').hidden = !hold;
   $('gLegend').innerHTML = [2, 3, 4].map(n => `<span><i style="background:${GC[n]}"></i>${n}. stupeň</span>`).join('') + (diff
     ? `${dl.length ? `<ul class="gdiffl">${dl.join('')}</ul>` : `<span class="gexp">Všetky kolá išli všade na rovnakých stupňoch ako zelené.</span>`}<span class="gexp"><b>Ako to čítať:</b><br>• Farba čiary = stupeň v ${chip(0)} kole (fialová 2., tyrkysová 3., ružová 4.). Čierne ▲ = tu zelené kolo preradilo hore, ▼ = podradilo.<br>• Hrubý farebný lem s písmenom = tu iné kolo išlo na inom stupni ako zelené. Čo presne, píše sa vyššie pri písmene.<br>• Farebné ▲ ▼ = tu radilo iné kolo (inde ako zelené).</span>`
+    : hold ? `<span class="gexp"><b>Ako to čítať:</b> mapa ukazuje jedno kolo (hore jeho čas a farba). Farba trate = stupeň, na ktorom tam išiel. ▲ = tu preradil hore, ▼ = tu podradil. Čísla v krúžkoch = zákruty.</span>`
     : `<span class="gexp"><b>Ako to čítať:</b> každá mapka je jedno kolo (čas a farba kola hore). Farba trate = stupeň, na ktorom tam išiel. ▲ = tu preradil hore, ▼ = tu podradil. Čísla v krúžkoch = zákruty.</span>`);
 
   // verdikt prevodu pre každé kolo
