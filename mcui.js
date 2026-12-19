@@ -435,7 +435,9 @@ function render() {
 let sel = null, added = false;
 function sheet() {
   const el = $('dnkBar'); if (!sel) { el.hidden = true; return; }
-  const run = st.runs.find(r => r.id === sel.rid), l = run && run.laps[sel.li]; if (!l) { sel = null; el.hidden = true; return; }
+  const runs = st.runs.filter(r => r.id === sel.rid), run = runs.find(r => r.laps && r.laps[sel.li]) || runs[0], l = run && run.laps && run.laps[sel.li];
+  // Michal 19.12.: na telefóne sa po ťuknutí na kolo „nestalo nič“ – namiesto ticha ukáž, čo chýba (fotka obrazovky pomôže nájsť chybu)
+  if (!l) { el.hidden = false; el.innerHTML = `<span class="st">Toto kolo sa nedá otvoriť</span><span class="mute">Chýbajú dáta kola (výjazd ${esc(sel.rid)}, kolo č. ${sel.li + 1}, nájdených výjazdov: ${runs.length}${run ? ', kôl: ' + (run.laps ? run.laps.length : 0) : ''}). Pošli mi fotku tejto obrazovky.</span><div class="btns"><button data-a="close">Zavrieť</button></div>`; sel = null; return; }
   const k = run.id + '#' + l.n, inA = st.pick.includes(k), circ = x => (st.runs.find(r => r.id === x.split('#')[0]) || {}).circuit, other = st.pick.some(x => circ(x) !== run.circuit), np = st.pick.filter(x => circ(x) === run.circuit).length;
   el.hidden = false;
   el.innerHTML = added
@@ -449,8 +451,13 @@ const PAGE = 20;
 function dnkItems(c, cls) {
   const isoOf = s => { const m = String(s.date).match(/(\d+)\.\s*(\d+)\.\s*(\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
   const runs = st.runs.filter(r => r.cls === cls && r.circuit === c.name), used = new Set(), out = [];
-  const match = s => s.mc ? runs.find(r => r.id === s.mc) : runs.find(r => skDate(r.date) === s.date && r.time === s.time);
-  (c.sessions || []).forEach((s, i) => { if (s.cls !== cls || !s.laps || !s.laps.length) return; const run = match(s); if (run) used.add(run.id); out.push({ kind: 'm', s, i, run, iso: isoOf(s), time: s.time || '', best: Math.min(...s.laps) }); });
+  // Michal 19.12. (telefón): výjazd z MyChronu sa ukázal ako zo stopiek a dvakrát – spájať aj podľa dňa + hh:mm, alebo dňa + najlepšieho kola
+  const hm = t => String(t || '').slice(0, 5), bestS = r => { const b = bestLap(r); return b ? b.dur / 1000 : 0; };
+  const match = s => (s.mc && runs.find(r => r.id === s.mc)) || runs.find(r => skDate(r.date) === s.date && hm(r.time) === hm(s.time))
+    || ((s.mc || s.src) ? runs.find(r => skDate(r.date) === s.date && Math.abs(bestS(r) - Math.min(...s.laps)) < 0.002) : null);
+  (c.sessions || []).forEach((s, i) => { if (s.cls !== cls || !s.laps || !s.laps.length) return; const run = match(s);
+    if (run && used.has(run.id) && !s.stopky) return; // rovnaký výjazd z MyChronu druhýkrát – v Denníku sa neukáže (dáta ostávajú)
+    if (run) used.add(run.id); out.push({ kind: 'm', s, i, run, iso: isoOf(s), time: s.time || '', best: Math.min(...s.laps) }); });
   (c.rivals || []).forEach((s, i) => { if (s.cls !== cls || !s.laps || !s.laps.length) return; out.push({ kind: 'r', s, i, iso: isoOf(s), time: s.time || '', best: Math.min(...s.laps) }); });
   for (const run of runs) if (!used.has(run.id)) { const bl = bestLap(run); out.push({ kind: 'mc', run, iso: run.date, time: run.time, best: bl ? bl.dur / 1000 : 1e9 }); }
   return out.sort((a, b) => (b.iso + b.time) < (a.iso + a.time) ? -1 : (b.iso + b.time) > (a.iso + a.time) ? 1 : 0);
@@ -1090,7 +1097,7 @@ function init() {
     const box = e.target.closest('.drun'); if (!box) return;
     const run = st.runs.find(r => r.id === box.dataset.rid);
     const c = e.target.closest('.chip');
-    if (c && run) { sel = { rid: run.id, li: +c.dataset.li }; added = false; sheet(); return; }
+    if (c) { sel = { rid: run ? run.id : box.dataset.rid || '?', li: +c.dataset.li }; added = false; sheet(); return; }
     if (e.target.closest('.ledit') && run) { st.editRun = st.editRun === run.id ? null : run.id; save(); render(); return; }
     const del = e.target.closest('.ddel');
     if (del) {
@@ -1102,8 +1109,8 @@ function init() {
     }
   });
   $('dnkBar').addEventListener('click', e => {
-    const b = e.target.closest('button[data-a]'); if (!b || !sel) return;
-    const run = st.runs.find(r => r.id === sel.rid), k = run ? run.id + '#' + run.laps[sel.li].n : '';
+    const b = e.target.closest('button[data-a]'); if (b && b.dataset.a === 'close' && !sel) { $('dnkBar').hidden = true; return; } if (!b || !sel) return;
+    const run = st.runs.find(r => r.id === sel.rid && r.laps && r.laps[sel.li]), k = run ? run.id + '#' + run.laps[sel.li].n : '';
     if (b.dataset.a === 'add') { const circ = r => (st.runs.find(x => x.id === r.split('#')[0]) || {}).circuit; const before = st.pick.length; st.pick = st.pick.filter(x => circ(x) === run.circuit); if (st.pick.length !== before) st.sectors = null; if (st.pick.length >= 4 && !st.pick.includes(k)) { const dur = x => { const r = st.runs.find(q => q.id === x.split('#')[0]), l = r && r.laps.find(q => String(q.n) === x.split('#')[1]); return l ? l.dur : 1e12; }; st.pick.sort((a, b) => dur(a) - dur(b)); st.pick.pop(); } if (st.pick.length < 4 && !st.pick.includes(k)) st.pick.push(k); added = true; save(); render(); return; }
     if (b.dataset.a === 'rem') { st.pick = st.pick.filter(x => x !== k); sel = null; save(); render(); return; }
     if (b.dataset.a === 'open') { sel = null; sheet(); RD.show('mychron'); return; }
