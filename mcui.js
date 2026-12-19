@@ -478,13 +478,13 @@ function renderRuns() {
 }
 
 // ---------- spoločné kúsky ----------
-function mapBase(svg, pts, maxH = 520) {
+function mapBase(svg, pts, maxH = 520, pad = 60) {
   const c = Math.cos(pts[0][0] * Math.PI / 180);
   const xs = pts.map(p => p[1] * c), ys = pts.map(p => -p[0]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   // vysoká trať (napr. SKC) na úzkom telefóne: mapa sa natiahne na výšku, nech nie je drobná
-  const W = Math.max(260, svg.parentElement.clientWidth), H = Math.min(Math.max(maxH, innerWidth < 700 ? 640 : 0), Math.max(Math.round(W * 0.75), Math.round((W - 60) * (y1 - y0) / (x1 - x0) + 60)));
-  const s = Math.min((W - 60) / (x1 - x0), (H - 60) / (y1 - y0)), ox = (W - (x1 - x0) * s) / 2, oy = (H - (y1 - y0) * s) / 2;
+  const W = Math.max(260, svg.parentElement.clientWidth), H = Math.min(Math.max(maxH, innerWidth < 700 ? 640 : 0), Math.max(Math.round(W * 0.75), Math.round((W - pad) * (y1 - y0) / (x1 - x0) + pad)));
+  const s = Math.min((W - pad) / (x1 - x0), (H - pad) / (y1 - y0)), ox = (W - (x1 - x0) * s) / 2, oy = (H - (y1 - y0) * s) / 2;
   const P = k => { k = Math.min(pts.length - 1, Math.max(0, k)); return [ox + (xs[k] - x0) * s, oy + (ys[k] - y0) * s]; };
   const line = (a, b, col, w) => { const ps = []; for (let k = a; k <= Math.min(b, pts.length - 1); k++) ps.push(P(k).map(v => v.toFixed(1)).join(',')); if (b >= NP) ps.push(P(0).join(',')); return `<polyline points="${ps.join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`; };
   const [sx, sy] = P(0);
@@ -549,7 +549,7 @@ function renderGears(D) {
   $('gWhich').innerHTML = many ? `Mapa: <button class="lcb${diff ? ' on' : ''}" data-k="diff">Rozdiely kôl</button> ${D.laps.map(x => `<button class="lcb ${kc(x.i)}${!diff && x === o ? ' on' : ''}" data-k="${esc(x.key)}"><i></i>${LN[x.i]}</button>`).join('')}` : '';
   const noR = D.laps.filter(x => !(x.run.peaks || []).length || Math.max(...x.lap.r) < 3000 || new Set(x.lap.g).size < 2);
   if (noR.length) $('gWhich').innerHTML += `<div class="cloudinfo bad" style="font-size:20px;margin-top:10px">⚠️ ${noR.map(x => `<b class="${kc(x.i)}">${LN[x.i]}</b>`).join(', ')}: v súbore z MyChronu chýbajú otáčky alebo sa z nich nedá určiť stupeň, preto je celé kolo ako 4. stupeň. Stupne pri tomto kole nie sú skutočné.</div>`;
-  const M = mapBase($('gMap'), o.run.shape);
+  const M = mapBase($('gMap'), o.run.shape, 520, 140); // viac miesta okolo trate na popisy
   let g = M.base;
   const show = diff ? D.laps : [o], col = x => x.i ? LC[x.i] : '#000';
   // úseky, kde iné kolo ide na inom stupni ako zelené
@@ -562,16 +562,21 @@ function renderGears(D) {
   const label = (k, txt, c, cls) => { const [ax, ay] = M.P(k), [px, py] = M.P(k - 3), [qx, qy] = M.P(k + 3), tl = Math.hypot(qx - px, qy - py) || 1, nx = -(qy - py) / tl, ny = (qx - px) / tl;
     const free = (x, y) => Math.min(...trk.map(([u, v]) => Math.hypot(u - x, v - y)), ...used.map(([u, v]) => Math.hypot(u - x, v - y) * 0.8));
     let best = null; for (const d of [30, 44, 60]) for (const sg of [1, -1]) { const x = ax + nx * d * sg, y = ay + ny * d * sg, f = free(x, y); if (!best || f > best.f + 4) best = { x, y, f }; }
-    used.push([best.x, best.y]); const anc = best.x > ax + 6 ? 'start' : best.x < ax - 6 ? 'end' : 'middle';
-    return `<line x1="${ax}" y1="${ay}" x2="${best.x}" y2="${best.y}" stroke="${c}" stroke-width="1.5"/><text class="${cls}" x="${best.x}" y="${best.y + 6}" text-anchor="${anc}" style="fill:${c}">${txt}</text>`; };
-  if (diff) D.laps.slice(1).forEach(x => runs(x).forEach(([k, e]) => { const m = (k + e) >> 1; g += label(m, `${x.lap.g[m]}. <tspan style="fill:${LC[0]}">(zel. ${L.g[m]}.)</tspan>`, col(x), 'gdl'); }));
+    used.push([best.x, best.y]); let anc = best.x > ax + 6 ? 'start' : best.x < ax - 6 ? 'end' : 'middle';
+    // popis sa nesmie odrezať na okraji mapy (odhad šírky textu)
+    const lines = Array.isArray(txt) ? txt : null, tw = (lines ? Math.max(...lines.map(q => q[0].length)) : txt.replace(/<[^>]+>/g, '').length) * (cls === 'gdl' ? 9.5 : 9.5), lft = anc === 'start' ? best.x : anc === 'end' ? best.x - tw : best.x - tw / 2;
+    if (lft + tw > M.W - 4) { anc = 'end'; best.x = M.W - 4; } else if (lft < 4) { anc = 'start'; best.x = 4; }
+    const nl = lines ? lines.length : 1; best.y = Math.max(18, Math.min(M.H - 6 - (nl - 1) * 19, lines ? best.y - 3 : best.y + 6)); const y0 = best.y;
+    const body = lines ? lines.map((q, j) => `<tspan x="${best.x}" dy="${j ? 19 : 0}" style="fill:${q[1]}">${q[0]}</tspan>`).join('') : txt;
+    return `<line x1="${ax}" y1="${ay}" x2="${best.x}" y2="${best.y}" stroke="${c}" stroke-width="1.5"/><text class="${cls}" x="${best.x}" y="${y0}" text-anchor="${anc}" style="fill:${c}">${body}</text>`; };
+  if (diff) D.laps.slice(1).forEach(x => runs(x).forEach(([k, e]) => { const m = (k + e) >> 1; g += label(m, [[`${LN[x.i]}: ${x.lap.g[m]}.`, col(x)], [`zelené: ${L.g[m]}.`, LC[0]]], col(x), 'gdl'); }));
   const refSh = shifts(L); // v porovnaní: iné kolo ukáže len preradenie, ktoré je inde alebo na iný stupeň ako v zelenom
   show.forEach((x, j) => shifts(x.lap).filter(e => !j || !refSh.some(r => r.up === e.up && r.to === e.to && Math.abs(r.k - e.k) <= 10)).forEach(e => { const [px, py] = M.P(e.k), c = diff ? col(x) : '#000';
     g += `<g class="shift">${label(e.k, `${e.up ? '▲' : '▼'}${e.to}.`, c, 'gsl')}<circle cx="${px}" cy="${py}" r="6" fill="#fff" stroke="${c}" stroke-width="3"/></g>`; }));
   o.s.forEach((x, i) => { const [bx, by] = M.P(D.apexK ? D.apexK[i] : x.kmin); g += badge(bx, by, i + 1); });
   M.fin(g);
   $('gLegend').innerHTML = [2, 3, 4].map(n => `<span><i style="background:${GC[n]}"></i>${n}. stupeň</span>`).join('') + (diff
-    ? `<span>Čiara = stupne v ${chip(0)} kole. Hrubý lem vo farbe kola = tam ide toto kolo na inom stupni (nápis: jeho stupeň, zelenou v zátvorke stupeň zeleného kola). ▲▼ čierne = kde radí zelené kolo; farebné = iné kolo radí inde alebo na iný stupeň.</span>`
+    ? `<span class="gexp"><b>Ako to čítať:</b><br>• Farba čiary = stupeň v ${chip(0)} kole (fialová 2., tyrkysová 3., ružová 4.).<br>• Kde iné kolo išlo na <b>inom stupni</b>, je trať podfarbená farbou toho kola a nápis hovorí, aký stupeň mali obe kolá, napr. „červené: 3.“ a pod tým „zelené: 4.“.<br>• ▲ = preradil hore, ▼ = podradil. Čierne šípky = zelené kolo. Farebné = iné kolo radilo inde alebo na iný stupeň.</span>`
     : `<span>Čísla v krúžkoch = zákruty. ▲ preradil hore, ▼ podradil (${chip(o.i)} kolo)</span>`);
 
   // verdikt prevodu pre každé kolo
