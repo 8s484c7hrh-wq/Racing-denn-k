@@ -195,11 +195,12 @@ function stats(L, a, b, ap, from) {
   const f0 = from != null && from < a ? from : a, kb = brakeIdx(L, f0, kmin);
   for (let k = f0; k <= kb; k++) vmax = Math.max(vmax, L.v[k]);
   // bez snímača brzdy: spomalenie z GPS. Ubratý plyn ~0,1–0,3 g, brzda ~0,4 g a viac.
-  // brzda = spomalenie aspoň 60 % najprudšieho v tejto zákrute; pod 0,3 g nebrzdil vôbec (len ubral plyn)
+  // Overené 19.12. na 6 okruhoch: Ohvale brzdí väčšinou 0,25–0,45 g (max ~0,65), samotné ubratie plynu (odstredivá spojka, odpor vzduchu) ~0,1–0,15 g.
+  // brzda = spomalenie aspoň 0,2 g a aspoň 50 % najprudšieho v zákrute; pod 0,2 g nebrzdil (len ubral plyn); pustil brzdu = spomalenie kleslo pod 0,15 g
   const G = decel(L); let gp = 0; for (let k = kb; k <= kmin; k++) gp = Math.max(gp, G[k]);
-  const nob = gp < 0.3, th = Math.max(0.3, gp * 0.6);
+  const nob = gp < 0.2, th = Math.max(0.2, gp * 0.5);
   let kB = kb; if (!nob) { while (kB < kmin && G[kB] < th) kB++; } if (kB >= kmin) kB = kb;
-  let kR = kmin; if (!nob) { while (kR > kB && G[kR] < 0.25) kR--; } else kR = kb;
+  let kR = kmin; if (!nob) { while (kR > kB && G[kR] < 0.15) kR--; } else kR = kb;
   return { t: tAt(L, b) - tAt(L, a), vmin, kmin, rmax, vmax, kb, kB, kR, nob, gp, flat: gp < 0.1, kx: Math.min(kmin + 15, e), coastT: tAt(L, kB) - tAt(L, kb), gmin: L.g[kmin], dn: downs(L, a, b) };
 }
 
