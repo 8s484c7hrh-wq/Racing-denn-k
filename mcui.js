@@ -363,6 +363,11 @@ function envelope(run) {
 }
 function partThrottle(run, L) { const E = envelope(run), a = accelOf(L);
   return L.v.map((v, k) => { const e = E[L.g[k] + '_' + Math.round(v / 3)]; return e && e >= 0.08 && a[k] > -0.2 && a[k] < 0.5 * e ? 1 : 0; }); }
+// fáza v každom bode kola: 0 = plyn (zrýchľuje), 1 = nezrýchľuje (plachtí / drží / jemne uberá), 2 = brzdí (≥0,2 g)
+const PHC = ['#1f9d55', '#4fc3f7', '#8b1a2b'];
+function phases(o) { const L = o.lap, a = accelOf(L), p = partThrottle(o.run, L), n = L.v.length;
+  const ph = a.map((x, k) => x <= -0.2 ? 2 : (p[k] || x < 0.03) ? 1 : 0);
+  return ph.map((_, k) => { const w = []; for (let j = k - 2; j <= k + 2; j++) w.push(ph[Math.max(0, Math.min(n - 1, j))]); w.sort(); return w[2]; }); }
 function exitStats(D, o) { // pre každú zákrutu: koľko metrov na výjazde nešiel naplno
   const p = partThrottle(o.run, o.lap), n = D.segs.length, A = D.apexK || o.s.map(q => q.kmin), d3 = Math.max(1, Math.round(3 / (o.lap.len / NP)));
   o.s.forEach((s, i) => { const k0 = Math.max(A[i], s.kmin) + d3, k1 = i + 1 < n ? o.s[i + 1].kb : NP - 1; let c = 0, t = 0, f = -1, l = -1;
@@ -669,8 +674,17 @@ const lineTxt = d => Math.abs(d) < 1 ? 'rovnako dlhá' : `o ${Math.round(Math.ab
 const brakeCls = dm => Math.abs(dm) <= 2 ? '' : Math.abs(dm) === 3 ? 'warn' : dm < 0 ? 'bad' : 'good';
 function renderBrakes(D) {
   const ref = D.ref, notes = [];
-  // bodky v sebe (najväčšia zelená dole, menšie navrch), aby bolo vidno všetky kolá aj na rovnakom mieste
-  cornerMap('bMap', D, M => D.laps.map((o, j) => o.s.map(s => { const [x, y] = M.P(s.kb); return `<circle cx="${x}" cy="${y}" r="${11 - j * 2.5}" fill="${LC[o.i]}" stroke="#fff" stroke-width="2"/>`; }).join('')).join(''));
+  // Michal 19.12.: mapa plyn/brzda – zelená = zrýchľuje (plyn), svetlomodrá = nezrýchľuje (plachtí, drží, jemne uberá), bordová = brzdí.
+  // Ukazuje zelené kolo; podržaním času iného kola sa ukáže to kolo (ako v Prevodoch).
+  const sv = $('bMap'), pics = D.laps.map(o => { const M = mapBase(sv, D.ref.run.shape, 440, 90), ph = phases(o); let g = M.base;
+    for (let k = 0; k < NP;) { let e = k; while (e < NP && ph[e] === ph[k]) e++; g += M.line(k, e, PHC[ph[k]], 9); k = e; }
+    g += M.start; D.ref.s.forEach((s, i) => { const [x, y] = M.P(D.apexK ? D.apexK[i] : s.kmin); g += badge(x, y, i + 1); }); M.fin(g); return sv.innerHTML; });
+  const show1 = j => { sv.innerHTML = pics[j]; const x = D.laps[j]; $('bHoldT').innerHTML = `<span class="${kc(x.i)}"><b class="gmh"><i></i>${fT(x.lap.dur / 1000)}</b></span> <span class="sm">${LN[x.i]} kolo · ${esc(skDate(x.run.date))}, ${x.lap.n}. kolo</span>`;
+    for (const b of $('bHold').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.j === j); };
+  $('bHold').innerHTML = D.laps.slice(1).map((x, j) => `<button class="ghb ${kc(x.i)}" data-j="${j + 1}"><i></i>${LN[x.i]} ${fT(x.lap.dur / 1000)}</button>`).join('') + `<p class="gexp" style="margin:2px 0 0;flex-basis:100%">${D.laps.length > 1 ? '<b>Podrž čas kola</b>, ktoré chceš vidieť na mape. ' : ''}<span class="phl"><i style="background:${PHC[0]}"></i>plyn</span> <span class="phl"><i style="background:${PHC[1]}"></i>nezrýchľuje (plachtí, jemne uberá)</span> <span class="phl"><i style="background:${PHC[2]}"></i>brzdí</span></p>`;
+  for (const b of $('bHold').querySelectorAll('button')) { const on = e => { e.preventDefault(); show1(+b.dataset.j); }, off = () => show1(0);
+    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); b.addEventListener('contextmenu', e => e.preventDefault()); }
+  show1(0);
   let maxI = 0, maxD = -1;
   const ex = x => (x.flat ? 'v plnom, bez ubratia plynu' : x.nob ? 'len ubral plyn, bez brzdy' : `plachtí ${D.m(x.kB) - D.m(x.kb)} m · pustí ${D.m(x.kmin) - D.m(x.kR)} m pred vrcholom`) + (x.pm >= 4 ? ` · na výjazde nie naplno ${x.pm} m` : ' · na výjazde naplno');
   const cards = D.segs.map((_, i) => { const r = ref.s[i];
@@ -714,7 +728,7 @@ function brakeZoom(D, i) {
   let lx = ax + nx * 55 * sd, ly = ay + ny * 55 * sd;
   let anc = Math.abs(nx) < 0.3 ? 'middle' : nx * sd > 0 ? 'start' : 'end';
   { const tw = 115, l0 = anc === 'start' ? lx : anc === 'end' ? lx - tw : lx - tw / 2; if (l0 < 4) { anc = 'start'; lx = 4; } else if (l0 + tw > M.W - 4) { anc = 'end'; lx = M.W - 4; } } // popis sa neoreže
-  g += `<line x1="${ax}" y1="${ay}" x2="${lx}" y2="${ly}" stroke="var(--mute)" stroke-width="1.5"/><text x="${lx + (anc === 'start' ? 4 : anc === 'end' ? -4 : 0)}" y="${ly + (ny * sd > 0.3 ? 16 : ny * sd < -0.3 ? -6 : 5)}" class="ct" text-anchor="${anc}">vrchol zákruty</text><circle cx="${ax}" cy="${ay}" r="6" fill="var(--ink)"/>`;
+  g += `<circle cx="${ax}" cy="${ay}" r="6" fill="var(--ink)"/>`; // vrchol zákruty (vysvetlené v legende nad mapou)
   D.laps.forEach((o, j) => { const s = o.s[i]; // zelené najväčšie dole, ďalšie kolá menšie navrch – vidno všetky
     // čiarka = ubral plyn (začiatok plachtenia), guľôčka = začal brzdiť, štvorček = pustil brzdu
     const [tx, ty] = P(s.kb), [ux, uy] = P(s.kb + 1), dl = Math.hypot(ux - tx, uy - ty) || 1, mx = -(uy - ty) / dl * 14, my = (ux - tx) / dl * 14;
@@ -726,7 +740,7 @@ function brakeZoom(D, i) {
   const mpp = D.len / NP, n = Math.min(pts.length - 1, 4), p0 = M.P(0), p1 = M.P(n), px = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / (n * mpp) * 5;
   g += `<g transform="translate(16 ${M.H - 18})"><line x1="0" x2="${px}" y1="0" y2="0" stroke="var(--ink)" stroke-width="4"/><line x1="0" x2="0" y1="-6" y2="6" stroke="var(--ink)" stroke-width="2"/><line x1="${px}" x2="${px}" y1="-6" y2="6" stroke="var(--ink)" stroke-width="2"/><text x="${px + 8}" y="5" class="ax" text-anchor="start">5 m</text></g>`;
   M.fin(g);
-  $('bZoomTitle').innerHTML = `Detail zákruty ${i + 1} <span class="mute">– ťukni na inú zákrutu nižšie</span><br><span class="sm mute">▎čiarka = ubral plyn · ● guľôčka = začal brzdiť · ■ štvorček = pustil brzdu</span>`;
+  $('bZoomTitle').innerHTML = `Detail zákruty ${i + 1} <span class="mute">– ťukni na inú zákrutu nižšie</span><div class="zkey"><span><svg width="26" height="22"><line x1="13" y1="2" x2="13" y2="20" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/></svg> <b>čiarka</b> = ubral plyn</span><span><svg width="26" height="22"><circle cx="13" cy="11" r="9" fill="var(--ink)"/></svg> <b>guľôčka</b> = začal brzdiť</span><span><svg width="26" height="22"><rect x="5" y="3" width="16" height="16" fill="var(--ink)"/></svg> <b>štvorček</b> = pustil brzdu</span><span><svg width="26" height="22"><circle cx="13" cy="11" r="6" fill="var(--ink)" stroke="var(--mute)" stroke-width="0"/></svg> <b>čierna bodka</b> = vrchol zákruty</span><span class="sm mute">Farba značky = farba kola.</span></div>`;
   $('bZoomLeg').innerHTML = D.laps.map(o => { const s = o.s[i], dm = D.m(s.kb) - D.m(r.kb); return `<li>${chip(o.i)} ${num(o.i, o.i ? (Math.abs(dm) <= 2 ? 'ubral plyn na rovnakom mieste' : `ubral plyn o ${Math.abs(dm)} m ${dm < 0 ? 'skôr' : 'neskôr'}`) : `ubral plyn ${D.m(r.kmin) - D.m(s.kb)} m pred vrcholom zákruty`)}, ${Math.round(s.vmax)} km/h → v zákrute ${Math.round(s.vmin)} km/h<br><span class="sm">${s.nob ? 'tu len ubral plyn, bez brzdy' : `po ubratí plynu plachtí ${num(o.i, (D.m(s.kB) - D.m(s.kb)) + ' m')}, brzdu pustí ${num(o.i, (D.m(s.kmin) - D.m(s.kR)) + ' m')} pred vrcholom`}</span></li>`; }).join('')
     + `<li class="sm">Vzor v tejto zákrute (najrýchlejší celý prejazd, ${esc(D.target[i].w)}): v strede <b>${Math.round(D.target[i].v)} km/h</b>, výjazd <b>${Math.round(D.target[i].e)} km/h</b></li>`;
 }
