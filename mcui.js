@@ -368,11 +368,16 @@ const PHC = ['#1f9d55', '#4fc3f7', '#8b1a2b'];
 function phases(o) { const L = o.lap, a = accelOf(L), p = partThrottle(o.run, L), n = L.v.length;
   const ph = a.map((x, k) => x <= -0.2 ? 2 : (p[k] || x < 0.03) ? 1 : 0);
   return ph.map((_, k) => { const w = []; for (let j = k - 2; j <= k + 2; j++) w.push(ph[Math.max(0, Math.min(n - 1, j))]); w.sort(); return w[2]; }); }
-function exitStats(D, o) { // pre každú zákrutu: koľko metrov na výjazde nešiel naplno
-  const p = partThrottle(o.run, o.lap), n = D.segs.length, A = D.apexK || o.s.map(q => q.kmin), d3 = Math.max(1, Math.round(3 / (o.lap.len / NP)));
-  o.s.forEach((s, i) => { const k0 = Math.max(A[i], s.kmin) + d3, k1 = i + 1 < n ? o.s[i + 1].kb : NP - 1; let c = 0, t = 0, f = -1, l = -1;
-    for (let k = k0; k < k1 && k < NP; k++) if (p[k]) { c++; t += tAt(o.lap, k + 1) - tAt(o.lap, k); if (f < 0) f = k; l = k; }
-    s.pm = Math.round(c * o.lap.len / NP); s.pt = t; s.pk = [f, l]; });
+function exitStats(D, o) { // Michal 19.12.: na výjazde plyn otvára postupne (motorka je naklonená) – to nie je chyba.
+  // Meria sa: s.fm = koľko metrov za vrcholom už ide naplno (zrýchľuje ≥50 % obálky aspoň 3 m), s.pm/s.pt = či potom ešte UBRAL plyn pred ďalšou zákrutou.
+  const L = o.lap, p = partThrottle(o.run, L), a = accelOf(L), n = D.segs.length, A = D.apexK || o.s.map(q => q.kmin), d3 = Math.max(1, Math.round(3 / (L.len / NP))), mp = L.len / NP;
+  const full = k => !p[k] && a[k] >= 0.03;
+  o.s.forEach((s, i) => { const k0 = Math.max(A[i], s.kmin), k1 = i + 1 < n ? o.s[i + 1].kb : NP - 1; let kf = -1;
+    for (let k = k0; k < k1 - d3 && k < NP - d3; k++) { let ok = true; for (let j = 0; j <= d3; j++) if (!full(k + j)) { ok = false; break; } if (ok) { kf = k; break; } }
+    s.fm = kf < 0 ? null : Math.round((kf - k0) * mp);
+    let c = 0, t = 0, f = -1, l = -1;
+    if (kf >= 0) for (let k = kf + d3; k < k1 && k < NP; k++) if (p[k]) { c++; t += tAt(L, k + 1) - tAt(L, k); if (f < 0) f = k; l = k; }
+    s.pm = Math.round(c * mp); s.pt = t; s.pk = [f, l]; });
 }
 
 // ---------- dáta pre záložky ----------
@@ -686,7 +691,9 @@ function renderBrakes(D) {
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); b.addEventListener('contextmenu', e => e.preventDefault()); }
   show1(0);
   let maxI = 0, maxD = -1;
-  const ex = x => (x.flat ? 'v plnom, bez ubratia plynu' : x.nob ? 'len ubral plyn, bez brzdy' : `plachtí ${D.m(x.kB) - D.m(x.kb)} m · pustí ${D.m(x.kmin) - D.m(x.kR)} m pred vrcholom`) + (x.pm >= 4 ? ` · na výjazde nie naplno ${x.pm} m` : ' · na výjazde naplno');
+  // Michal 19.12.: každý údaj na vlastný riadok, všade rovnako
+  const vyj = x => x.fm == null ? 'Plný plyn: nedal pred ďalšou zákrutou' : `Plný plyn: ${x.fm} m za vrcholom` + (x.pm >= 5 ? `<br>Potom ubral plyn: ${x.pm} m` : '');
+  const ex = x => (x.flat ? 'V plnom, bez ubratia plynu' : x.nob ? 'Len ubral plyn, bez brzdy' : `Plachtí: ${D.m(x.kB) - D.m(x.kb)} m<br>Púšťa brzdu: ${D.m(x.kmin) - D.m(x.kR)} m pred vrcholom`) + '<br>' + vyj(x);
   const cards = D.segs.map((_, i) => { const r = ref.s[i];
     const allFlat = D.laps.every(o => o.s[i].flat); // rýchla zákruta v plnom: brzdný bod nemá zmysel
     return card(`Zákruta ${i + 1}`, allFlat ? 'v plnom, bez brzdenia' : `brzdí na ${D.m(r.kb)} m`, D.laps.map(o => {
@@ -702,11 +709,11 @@ function renderBrakes(D) {
     if (!s.nob && cm >= 8 && s.coastT >= 0.25) notes.push({ w: 25 + cm, t: `<b class="wa">Plachtí</b> – zákruta ${i + 1}: v ${LL[o.i]} kole po ubratí plynu ${num(o.i, `${cm} m (${fS(s.coastT, 1)} s)`)} bez brzdy. Ideálne je brzdiť hneď.` });
     if (o.i && !s.nob && !r.nob && rr - rel >= 4) notes.push({ w: 25 + rr - rel, t: `<b class="no">Dobrzďuje</b> – zákruta ${i + 1}: v ${LL[o.i]} kole pustil brzdu až ${num(o.i, rel + ' m')} pred vrcholom (v zelenom ${num(0, rr + ' m')}) a v zákrute mal ${num(o.i, Math.round(s.vmin) + ' km/h')} (zelené ${num(0, Math.round(r.vmin))}).` });
   }));
-  // nie naplno na výjazde (rozdiel od zeleného aspoň 5 m, alebo zelené samo aspoň 8 m)
+  // výjazd: neskorší plný plyn ako v zelenom (≥5 m) a ubratie plynu po tom, čo už išiel naplno (≥5 m; v zelenom ≥8 m)
   D.segs.forEach((_, i) => { const nx = i + 1 < D.segs.length ? `za ${i + 1}. zákrutou (pred ${i + 2}.)` : `za ${i + 1}. zákrutou (cieľová rovinka)`, r = ref.s[i];
     D.laps.forEach(o => { const s = o.s[i];
-      if (o.i && s.pm - r.pm >= 5) notes.push({ w: 30 + 4 * (s.pm - r.pm), t: `<b class="wa">Nie naplno</b> – ${nx}: v ${LL[o.i]} kole ${num(o.i, `${s.pm} m bez plného plynu (${fS(s.pt, 1)} s)`)}, v zelenom ${num(0, r.pm + ' m')}.` });
-      if (!o.i && s.pm >= 8) notes.push({ w: 30 + 3 * s.pm, t: `<b class="wa">Nie naplno</b> – ${nx}: aj v zelenom kole ${num(0, `${s.pm} m bez plného plynu (${fS(s.pt, 1)} s)`)}. Tu sa dá ísť skôr naplno.` }); }); });
+      if (o.i && s.fm != null && r.fm != null && s.fm - r.fm >= 5) notes.push({ w: 28 + 3 * (s.fm - r.fm), t: `<b class="wa">Neskôr plný plyn</b> – ${nx}: v ${LL[o.i]} kole naplno až ${num(o.i, s.fm + ' m')} za vrcholom, v zelenom už ${num(0, r.fm + ' m')}.` });
+      if (s.pm >= (o.i ? 5 : 8) && (!o.i || (r.fm != null && s.pm - r.pm >= 5))) notes.push({ w: 30 + 3 * s.pm, t: `<b class="wa">Ubral plyn</b> – ${nx}: v ${LL[o.i]} kole už išiel naplno a potom ${num(o.i, `${s.pm} m nešiel naplno (${fS(s.pt, 1)} s)`)}${o.i ? `, v zelenom ${num(0, r.pm + ' m')}` : ''}. Tu sa dá držať plný plyn.` }); }); });
   notes.sort((a, b) => b.w - a.w);
   $('bNotes').innerHTML = whyList(notes.map(n => n.t), D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : '<p>Brzdné body sú vo všetkých kolách na rovnakom mieste (rozdiel do 2 m, to je presnosť GPS).</p>');
   if (st.zoom == null || st.zoom >= D.segs.length) st.zoom = maxI;
