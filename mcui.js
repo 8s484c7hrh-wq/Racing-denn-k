@@ -877,7 +877,7 @@ function renderSectors(D) {
   const bd = D.ref.s.map((q, i) => D.apexK ? D.apexK[i] : q.kmin);
   // štítok sektora: miesto v sektore čo najďalej od čísel zákrut, hraníc, iných štítkov a iných častí trate (Michal 19.12.: nesmú sa prekrývať)
   const placed = [];
-  if (!st.ideal) cornerMap('sMap', D, M => G.map((g, n) => { if (!n) placed.length = 0; const B = bd.map(k => M.P(k)).concat(G.map(h => M.P(h.a))), T = []; let best = -1, mid = g.a;
+  const drawSec = () => cornerMap('sMap', D, M => G.map((g, n) => { if (!n) placed.length = 0; const B = bd.map(k => M.P(k)).concat(G.map(h => M.P(h.a))), T = []; let best = -1, mid = g.a;
     for (let k = 0; k < NP; k += 3) if (k < g.a - 2 || k > g.b + 2) T.push(M.P(k));
     for (let k = g.a + 3; k < g.b - 3; k += 2) { const [px, py] = M.P(k), dd = (A, add = 0) => Math.min(1e9, ...A.map(([u, v]) => Math.hypot(u - px, v - py) + add)), d = Math.min(dd(B), dd(placed, -10), dd(T, 12)); if (d > best) { best = d; mid = k; } }
     const [x, y] = M.P(mid); placed.push([x, y]);
@@ -892,11 +892,17 @@ function renderSectors(D) {
   const segT = (o, i) => o.s[i].t;
   const src = D.segs.map((_, i) => D.laps.reduce((x, o) => segT(o, i) < x.t ? { o, t: segT(o, i) } : x, { o: null, t: 1e9 }));
   const ideal = src.reduce((s2, x) => s2 + x.t, 0), sIdeal = G.reduce((s2, g) => s2 + Math.min(...D.laps.map(o => tS(o, g))), 0);
-  if (st.ideal) cornerMap('sMap', D, M => G.map((g, n) => n ? M.gate(g.a).svg : '').join(''), i => LC[src[i].o.i]);
-  $('sNotes').innerHTML = `<div class="idl2"><button class="idl idlA${st.ideal ? ' on' : ''}" id="idlBtn"><span>Ideálne kolo</span><b>${fT(ideal)}</b><small>z porovnávaných kôl · ${st.ideal ? 'ťukni = späť ▲' : 'ťukni = ukáž na mape ▼'}</small></button><div class="idl idlB"><span>Ideálne kolo zo sektorov</span><b>${fT(sIdeal)}</b><small>najlepší sektor z porovnávaných kôl</small></div></div>`;
+  // Michal 19.12.: základ mapy = ideálne kolo zo sektorov (farba sektora = najrýchlejšie kolo v ňom);
+  // PODRŽ oranžové tlačidlo → mapa ukáže ideálne kolo zo zákrut (farba úseku = kolo s najlepším prejazdom), pustíš → späť.
+  const drawIdl = () => cornerMap('sMap', D, M => G.map((g, n) => n ? M.gate(g.a).svg : '').join(''), i => LC[src[i].o.i]);
+  st.ideal = false;
+  const onMap = hold => `<span class="sonl">Na mape:</span> <b>${hold ? `Ideálne kolo zo zákrut ${fT(ideal)}` : `Ideálne kolo zo sektorov ${fT(sIdeal)}`}</b><br><span class="sonl">${hold ? 'farba úseku = kolo s najlepším prejazdom zákruty' : 'farba sektora = kolo, ktoré ho prešlo najrýchlejšie'}</span>`;
+  $('sNotes').innerHTML = `<div class="idl2"><button class="idl idlA" id="idlBtn"><span>Ideálne kolo zo zákrut</span><b>${fT(ideal)}</b><small>najlepší prejazd každej zákruty · <u>PODRŽ</u> = ukáže na mape</small></button><div class="idl idlB"><span>Ideálne kolo zo sektorov</span><b>${fT(sIdeal)}</b><small>najlepší sektor z porovnávaných kôl</small></div></div><p class="sonmap" id="sOnMap">${onMap(false)}</p>`;
   $('sBest').innerHTML = `Najrýchlejšie kolo <b>${fT(ref.lap.dur / 1000)}</b>`;
-  const idl = st.ideal ? `<details class="anl idlist"><summary>Ideálne kolo je poskladané takto <span>▼</span></summary><div class="gcard">${src.map((x, i) => `<div class="${kc(x.o.i)}">Zákruta ${i + 1}: <b>${LN[x.o.i]} kolo</b> · ${fS(x.t)} s</div>`).join('')}</div></details>` : '';
-  $('idlBtn').onclick = () => { st.ideal = !st.ideal; render(); };
+  const idl = D.laps.length > 1 ? `<details class="anl idlist"><summary>Ideálne kolo zo zákrut je poskladané takto <span>▼</span></summary><div class="gcard">${src.map((x, i) => `<div class="${kc(x.o.i)}">Zákruta ${i + 1}: <b>${LN[x.o.i]} kolo</b> · ${fS(x.t)} s</div>`).join('')}</div></details>` : '';
+  drawSec();
+  { const b = $('idlBtn'), on = e => { e.preventDefault(); b.classList.add('on'); $('sOnMap').innerHTML = onMap(true); drawIdl(); }, off = () => { if (!b.classList.contains('on')) return; b.classList.remove('on'); $('sOnMap').innerHTML = onMap(false); drawSec(); };
+    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); b.addEventListener('contextmenu', e => e.preventDefault()); }
   if (st.ss != null && st.ss >= G.length) st.ss = null;
   $('sTable').innerHTML = `${idl}<h3 class="zlh">Sektory – ťukni na sektor</h3><div class="zlist">${rows.map(([sub, rr], n) => `<div class="zitem${n === st.ss ? ' zon' : ''}"><button class="zbtn" data-ss="${n}"><b>Sektor ${n + 1}</b><span>${sub}</span><i>${n === st.ss ? '▲' : '▼'}</i></button>${n === st.ss ? `<div class="gcard"><svg id="ssMap" class="mmap"></svg>${rr.join('')}</div>` : ''}</div>`).join('')}</div><div class="gcards">${foot}</div>`;
   if (st.ss != null && $('ssMap')) { const g = G[st.ss], w = fastestIn(g), M = mapBase($('ssMap'), D.shape, 300); let h = M.base + M.line(g.a, g.b, LC[w.i], 10) + M.start + G.map((q, n) => n ? M.gate(q.a).svg : '').join('');
