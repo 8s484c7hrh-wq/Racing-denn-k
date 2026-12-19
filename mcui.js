@@ -992,28 +992,31 @@ function drawCharts() {
   M.fin(g); D.P = M.P;
   setCur(curK);
 }
+// priblíženie grafov dvoma prstami (Michal 19.12.): zv = viditeľný úsek kola v bodoch 0..NP
+let zv = { a: 0, b: NP };
 function chart(id, series, o) {
+  const K0 = Math.max(0, Math.floor(zv.a) - 1), K1 = Math.min(NP - 1, Math.ceil(zv.b) + 1);
   const D = cur, svg = $(id), W = Math.max(300, svg.parentElement.clientWidth), H = o.h, L = 54, R = 10, T = 22, Bm = 18;
   let mn = o.min ?? Infinity, mx = o.max ?? -Infinity;
-  if (o.min == null) for (const s of series) for (const v of s.a) { if (v < mn) mn = v; if (v > mx) mx = v; }
+  if (o.min == null) for (const s of series) for (let k = K0; k <= K1; k++) { const v = s.a[k]; if (v < mn) mn = v; if (v > mx) mx = v; }
   if (o.zero) { const q = Math.max(Math.abs(mn), Math.abs(mx), 0.1); mn = -q; mx = q; }
   else if (o.min == null) { const p = (mx - mn) * 0.06 || 1; mn -= p; mx += p; }
-  const x = k => L + (W - L - R) * k / NP, y = v => T + (H - T - Bm) * (1 - (v - mn) / (mx - mn));
-  let g = `<text x="${L}" y="14" class="ct">${esc(o.title)}</text>`;
+  const x = k => L + (W - L - R) * (k - zv.a) / (zv.b - zv.a), y = v => T + (H - T - Bm) * (1 - (v - mn) / (mx - mn));
+  let g = `<text x="${L}" y="14" class="ct">${esc(o.title)}</text><clipPath id="cp-${id}"><rect x="${L}" y="0" width="${W - L - R}" height="${H}"/></clipPath><g clip-path="url(#cp-${id})">`;
   D.segs.forEach(([a, b], i) => {
     if (i % 2) g += `<rect x="${x(a)}" y="${T}" width="${x(b) - x(a)}" height="${H - T - Bm}" class="sband"/>`;
-    g += `<line x1="${x(a)}" x2="${x(a)}" y1="${T}" y2="${H - Bm}" class="sline"/><text x="${(x(a) + x(b)) / 2}" y="${H - 4}" class="sn">${i + 1}</text>`;
+    g += `<line x1="${x(a)}" x2="${x(a)}" y1="${T}" y2="${H - Bm}" class="sline"/><text x="${(x(Math.max(a, zv.a)) + x(Math.min(b, zv.b))) / 2}" y="${H - 4}" class="sn">${i + 1}</text>`;
   });
   const ticks = o.ticks || [mn + (mx - mn) * 0.1, (mn + mx) / 2, mx - (mx - mn) * 0.1].map(v => o.zero ? v : Math.round(v / (mx > 1000 ? 500 : 5)) * (mx > 1000 ? 500 : 5));
   if (o.zero) ticks.splice(1, 1, 0);
-  for (const v of ticks) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 6}" y="${y(v) + 4}" class="ax">${esc(o.fmt(v))}</text>`;
+  let tk = ''; for (const v of ticks) tk += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 6}" y="${y(v) + 4}" class="ax">${esc(o.fmt(v))}</text>`;
   for (const s of series) {
     let p = '';
-    for (let k = 0; k < NP; k++) { const v = s.a[k] + (s.off || 0); if (o.step && k) p += `${x(k).toFixed(1)},${y(s.a[k - 1] + (s.off || 0)).toFixed(1)} `; p += `${x(k).toFixed(1)},${y(v).toFixed(1)} `; }
+    for (let k = K0; k <= K1; k++) { const v = s.a[k] + (s.off || 0); if (o.step && k > K0) p += `${x(k).toFixed(1)},${y(s.a[k - 1] + (s.off || 0)).toFixed(1)} `; p += `${x(k).toFixed(1)},${y(v).toFixed(1)} `; }
     g += `<polyline points="${p}" fill="none" stroke="${s.c}" stroke-width="2.4" stroke-linejoin="round"/>`;
   }
-  if (o.brakes) for (const l of D.laps) for (const r of l.s) g += `<circle cx="${x(r.kb)}" cy="${y(l.lap.v[r.kb])}" r="5" fill="${LC[l.i]}" stroke="#fff" stroke-width="1.5"/>`;
-  g += `<line class="cur" x1="-9" x2="-9" y1="${T}" y2="${H - Bm}"/>`;
+  if (o.brakes) for (const l of D.laps) for (const r of l.s) if (r.kb >= K0 && r.kb <= K1) g += `<circle cx="${x(r.kb)}" cy="${y(l.lap.v[r.kb])}" r="5" fill="${LC[l.i]}" stroke="#fff" stroke-width="1.5"/>`;
+  g += `</g>${tk}<line class="cur" x1="-9" x2="-9" y1="${T}" y2="${H - Bm}"/>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
   svg.innerHTML = g; svg.dataset.l = L; svg.dataset.r = R; svg.dataset.w = W;
 }
@@ -1022,11 +1025,11 @@ function setCur(k) {
   curK = k; const D = cur; if (!D) return;
   for (const id of ['mcDelta', 'mcSpeed', 'mcRpm', 'mcGear']) {
     const svg = $(id), l = svg.querySelector('.cur'); if (!l) continue;
-    const L = +svg.dataset.l, W = +svg.dataset.w, R = +svg.dataset.r, xx = k < 0 ? -9 : L + (W - L - R) * k / NP;
+    const L = +svg.dataset.l, W = +svg.dataset.w, R = +svg.dataset.r, xx = k < 0 || k < zv.a || k > zv.b ? -9 : L + (W - L - R) * (k - zv.a) / (zv.b - zv.a);
     l.setAttribute('x1', xx); l.setAttribute('x2', xx);
   }
   const dot = $('mcDot'), out = $('mcRead');
-  if (k < 0) { if (dot) dot.setAttribute('cx', -20); out.innerHTML = 'Prejdi myšou (alebo prstom) po grafe a uvidíš hodnoty na tom mieste trate.'; return; }
+  if (k < 0) { if (dot) dot.setAttribute('cx', -20); out.innerHTML = 'Prejdi prstom po grafe a uvidíš hodnoty na tom mieste trate. Dvoma prstami graf priblížiš a posunieš po kole.'; return; }
   if (dot && D.P) { const [px, py] = D.P(k); dot.setAttribute('cx', px); dot.setAttribute('cy', py); }
   out.innerHTML = `<b>${D.m(k)} m</b>` + D.laps.map(o => { const L = o.lap, d = L.t[k] - D.ref.lap.t[k];
     return `<span class="rd">${chip(o.i)} ${num(o.i, `${Math.round(L.v[k])} km/h · ${fN(L.r[k])} ot. · ${L.g[k]}. st.${o.i ? ` · ${d >= 0 ? '+' : '−'}${fS(d)} s` : ''}`)}</span>`; }).join('');
@@ -1034,7 +1037,7 @@ function setCur(k) {
 function kFromEvent(e, svg) {
   const r = svg.getBoundingClientRect(), L = +svg.dataset.l, W = +svg.dataset.w, R = +svg.dataset.r;
   const x = (e.clientX - r.left) * W / r.width;
-  return Math.max(0, Math.min(NP - 1, Math.round((x - L) / (W - L - R) * NP)));
+  return Math.max(0, Math.min(NP - 1, Math.round(zv.a + (x - L) / (W - L - R) * (zv.b - zv.a))));
 }
 
 // ---------- udalosti ----------
@@ -1103,11 +1106,29 @@ function init() {
     $('mcEdit').textContent = edit ? 'Hotovo so sektormi' : 'Upraviť sektory';
     $('mcEditHint').hidden = !edit;
   });
+  $('mcZoomOut').addEventListener('click', () => { zv = { a: 0, b: NP }; $('mcZoomOut').hidden = true; drawCharts(); });
   $('mcAuto').addEventListener('click', () => { st.sectors = null; save(); render(); });
   for (const id of ['mcDelta', 'mcSpeed', 'mcRpm', 'mcGear']) {
     const svg = $(id);
-    svg.addEventListener('pointermove', e => setCur(kFromEvent(e, svg)));
-    svg.addEventListener('pointerleave', () => { if (!edit) setCur(-1); });
+    // 1 prst = čiara s hodnotami (pomalšie, menej citlivé), 2 prsty = priblížiť/oddialiť a posúvať po kole
+    const ptr = new Map(); let one = null, two = null, raf = 0;
+    const frac = cx => { const r = svg.getBoundingClientRect(), L = +svg.dataset.l, W = +svg.dataset.w, R = +svg.dataset.r; return ((cx - r.left) * W / r.width - L) / (W - L - R); };
+    const pxK = dx => { const r = svg.getBoundingClientRect(), L = +svg.dataset.l, W = +svg.dataset.w, R = +svg.dataset.r; return dx * W / r.width / (W - L - R) * (zv.b - zv.a); };
+    const startOne = e => { one = { x: e.clientX, k: kFromEvent(e, svg) }; setCur(one.k); };
+    const startTwo = () => { const [p, q] = [...ptr.values()]; two = { d: Math.abs(p.x - q.x) || 1, a: zv.a, b: zv.b, km: zv.a + frac((p.x + q.x) / 2) * (zv.b - zv.a) }; };
+    svg.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; svg.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.clientX }); if (ptr.size === 1) startOne(e); else if (ptr.size === 2) startTwo(); });
+    svg.addEventListener('pointermove', e => {
+      if (e.pointerType === 'mouse') { setCur(kFromEvent(e, svg)); return; }
+      if (!ptr.has(e.pointerId)) return; ptr.get(e.pointerId).x = e.clientX;
+      if (ptr.size >= 2 && two) { const [p, q] = [...ptr.values()], d = Math.abs(p.x - q.x) || 1;
+        const span = Math.max(15, Math.min(NP, (two.b - two.a) * two.d / d)), f = frac((p.x + q.x) / 2);
+        let a = two.km - f * span; a = Math.max(0, Math.min(NP - span, a)); zv = { a, b: a + span };
+        if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawCharts(); $('mcZoomOut').hidden = zv.b - zv.a > NP - 1; }); }
+      else if (one) setCur(Math.max(0, Math.min(NP - 1, Math.round(one.k + pxK(e.clientX - one.x) * 0.5))));
+    });
+    const up = e => { ptr.delete(e.pointerId); if (ptr.size < 2) two = null; if (ptr.size === 1) { const [p] = [...ptr.values()]; one = { x: p.x, k: curK }; } if (!ptr.size) one = null; };
+    svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+    svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !edit) setCur(-1); });
     svg.addEventListener('click', e => {
       if (!edit || !cur) return;
       const k = kFromEvent(e, svg);
