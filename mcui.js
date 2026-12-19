@@ -521,9 +521,14 @@ function mapBase(svg, pts, maxH = 520, pad = 60) {
   const P = k => { k = Math.min(pts.length - 1, Math.max(0, k)); return [ox + (xs[k] - x0) * s, oy + (ys[k] - y0) * s]; };
   const line = (a, b, col, w) => { const ps = []; for (let k = a; k <= Math.min(b, pts.length - 1); k++) ps.push(P(k).map(v => v.toFixed(1)).join(',')); if (b >= NP) ps.push(P(0).join(',')); return `<polyline points="${ps.join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`; };
   const [sx, sy] = P(0);
-  const start = `<line x1="${sx - 9}" y1="${sy}" x2="${sx + 9}" y2="${sy}" stroke="var(--ink)" stroke-width="4"/><text x="${sx + 12}" y="${sy - 8}" class="ax" text-anchor="start">štart</text>`;
+  // priečna čiara cez trať v bode k (štart, hranica sektora)
+  const gate = (k, h = 14) => { const n = pts.length, [x1, y1] = P((k - 3 + n) % n), [x2, y2] = P((k + 3) % n), [x, y] = P(k), tl = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / tl * h, ny = (x2 - x1) / tl * h;
+    return { x, y, nx, ny, svg: `<line x1="${x - nx}" y1="${y - ny}" x2="${x + nx}" y2="${y + ny}" stroke="#fff" stroke-width="10" stroke-linecap="round"/><line x1="${x - nx}" y1="${y - ny}" x2="${x + nx}" y2="${y + ny}" stroke="#1b2a4a" stroke-width="6" stroke-linecap="round"/>` }; };
+  const sg = gate(0), fx = sg.x + sg.nx * 1.15, fy = sg.y + sg.ny * 1.15, fl = fx < W - 40 ? 1 : -1;
+  let chk = ''; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) chk += `<rect x="${fx + fl * (c * 5) + (fl < 0 ? -5 : 0)}" y="${fy - 30 + r * 5}" width="5" height="5" fill="${(r + c) % 2 ? '#fff' : '#111'}"/>`;
+  const start = sg.svg + `<line x1="${fx}" y1="${fy}" x2="${fx}" y2="${fy - 30}" stroke="#111" stroke-width="2"/><rect x="${fl > 0 ? fx : fx - 20}" y="${fy - 30}" width="20" height="15" fill="#fff" stroke="#111" stroke-width="1"/>` + chk;
   const fin = g => { svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H); svg.innerHTML = g; };
-  return { P, line, start, fin, W, H, base: `<polyline points="${pts.map((_, k) => P(k).join(',')).join(' ')} ${P(0).join(',')}" fill="none" class="mbase"/>` };
+  return { P, line, start, gate, fin, W, H, base: `<polyline points="${pts.map((_, k) => P(k).join(',')).join(' ')} ${P(0).join(',')}" fill="none" class="mbase"/>` };
 }
 const badge = (x, y, t) => `<g class="mlab"><circle cx="${x}" cy="${y}" r="13"/><text x="${x}" y="${y + 5}">${t}</text></g>`;
 function cornerMap(svgId, D, marks, colorSeg) {
@@ -868,7 +873,7 @@ function renderSectors(D) {
   cornerMap('sMap', D, M => G.map((g, n) => { const [x1, y1] = M.P(g.a), B = bd.map(k => M.P(k)).concat(G.map(h => M.P(h.a))); let best = -1, mid = g.a;
     for (let k = g.a + 3; k < g.b - 3; k += 2) { const [px, py] = M.P(k), d = Math.min(...B.map(([u, v]) => Math.hypot(u - px, v - py))); if (d > best) { best = d; mid = k; } }
     const [x, y] = M.P(mid);
-    return `${n ? `<circle cx="${x1}" cy="${y1}" r="7" fill="#1b2a4a" stroke="#fff" stroke-width="2"/>` : ''}<rect x="${x - 20}" y="${y - 14}" width="40" height="28" rx="8" fill="#e8892b" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y + 6}" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">S${n + 1}</text>`; }).join(''), i => LC[fastestIn(G[gOf(i)]).i]);
+    return `${n ? M.gate(g.a).svg : ''}<rect x="${x - 20}" y="${y - 14}" width="40" height="28" rx="8" fill="#e8892b" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y + 6}" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">S${n + 1}</text>`; }).join(''), i => LC[fastestIn(G[gOf(i)]).i]);
   const rows = G.map((g, n) => { const w = fastestIn(g), rt = tS(ref, g), rl = lS(ref, g);
     return card(`Sektor ${n + 1}`, `zákruty ${g.f + 1}–${g.t + 1}`, D.laps.map(o => { const t = tS(o, g), d = t - rt, l = lS(o, g);
       return crow(o.i, `${fS(t)} s${o.i ? ` · ${Math.abs(d) < 0.005 ? 'rovnako' : (d > 0 ? '+' : '−') + fS(d)}` : ''}`, l != null ? `stopa ${Math.round(l)} m${o.i && rl != null ? ` (${lineTxt(l - rl)})` : ''}` : '', D.laps.length > 1 && o === w ? 'good' : ''); })); });
