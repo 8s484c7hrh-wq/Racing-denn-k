@@ -715,7 +715,9 @@ function renderBrakes(D) {
       if (o.i && s.fm != null && r.fm != null && s.fm - r.fm >= 5) notes.push({ w: 28 + 3 * (s.fm - r.fm), t: `<b class="wa">Neskôr plný plyn</b> – ${nx}: v ${LL[o.i]} kole naplno až ${num(o.i, s.fm + ' m')} za vrcholom, v zelenom už ${num(0, r.fm + ' m')}.` });
       if (s.pm >= (o.i ? 5 : 8) && (!o.i || (r.fm != null && s.pm - r.pm >= 5))) notes.push({ w: 30 + 3 * s.pm, t: `<b class="wa">Prerušil zrýchľovanie</b> – ${nx}: v ${LL[o.i]} kole ${num(o.i, `${s.pm} m (${fS(s.pt, 1)} s)`)}${o.i ? `, v zelenom ${num(0, r.pm + ' m')}` : ''}. Tu sa dá držať plný plyn.` }); }); });
   notes.sort((a, b) => b.w - a.w);
-  $('bNotes').innerHTML = whyList(notes.map(n => n.t), D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : '<p>Brzdné body sú vo všetkých kolách na rovnakom mieste (rozdiel do 2 m, to je presnosť GPS).</p>');
+  // Michal 19.12.: analýza v rozklikávacom okienku (nezaberá miesto), vnútri všetky zistenia
+  $('bNotes').innerHTML = D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : !notes.length ? '<p>Brzdné body sú vo všetkých kolách na rovnakom mieste (rozdiel do 2 m, to je presnosť GPS).</p>'
+    : `<details class="anl"><summary>📊 Analýza <span>${notes.length} ${notes.length === 1 ? 'zistenie' : notes.length < 5 ? 'zistenia' : 'zistení'}</span></summary><p class="anlp">Každé porovnávané kolo oproti zelenému (vzor). Najdôležitejšie sú hore.</p><ul class="why">${notes.slice(0, 20).map(n => `<li>${n.t}</li>`).join('')}</ul></details>`;
   // Michal 19.12.: najprv len zoznam zákrut; ťuknutím sa otvorí mapka zákruty aj čísla (ďalším ťuknutím zavrie)
   if (st.zoom != null && st.zoom >= D.segs.length) st.zoom = null;
   const box = $('bZoomBox');
