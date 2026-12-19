@@ -198,6 +198,10 @@ function show(msg) {
   $('cloudForm').hidden = !!user; $('cloudVer').hidden = !user || user.emailVerified;
   $('cloudOut').hidden = !user; $('cloudNow').hidden = !ok();
   $('cloudWho').textContent = user ? (ok() ? '✓ Prihlásený: ' : 'Prihlásený: ') + (user.email || '') : '';
+  // zbalený riadok na strane Okruh (Michal 19.12.): len malé zelené „✓ Prihlásený · uložené 23:40“, pri probléme červené a otvorí sa
+  const sm = $('cloudSum'); if (sm) { const good = ok() && !lastErr && lastOk && navigator.onLine, bad = !user || !!lastErr || (user && !user.emailVerified);
+    sm.textContent = !user ? 'Nie si prihlásený – ťukni sem' : lastErr ? 'Problém s internetom – ťukni sem' : !user.emailVerified ? 'Treba overiť e-mail – ťukni sem' : !navigator.onLine ? 'Bez signálu – uloží sa neskôr' : good ? '✓ Prihlásený · uložené ' + t.split(' ').pop() : 'Prihlásený, ukladám…';
+    sm.className = good ? 'good' : bad ? 'bad' : ''; if (bad && !msg) $('cloud').open = true; }
 }
 const ERR = { 'auth/invalid-email': 'E-mail nie je napísaný správne.', 'auth/missing-password': 'Napíš heslo.', 'auth/weak-password': 'Heslo musí mať aspoň 6 znakov.',
   'auth/email-already-in-use': 'Účet s týmto e-mailom už existuje. Ťukni na Prihlásiť.', 'auth/invalid-credential': 'Nesprávny e-mail alebo heslo. Ak ešte nemáš účet, ťukni na „Prvýkrát: vytvoriť účet“.',

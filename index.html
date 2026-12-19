@@ -257,7 +257,7 @@ h2{color:var(--ink)}
 .info .ezok{border-color:var(--navy);background:var(--sandl)}
 .gch b{color:var(--ink)}
 .gcard{border-color:light-dark(#c3d0e4,#33353a)}
-</style>
+.minis{display:grid;gap:8px;padding:10px 12px}.mini{border-radius:12px;background:light-dark(#fff,#1e1f23)}.mini>summary{display:flex;align-items:center;gap:10px;padding:10px 4px;cursor:pointer;list-style:none;font-size:17px;font-weight:700;color:var(--ink)}.mini>summary::-webkit-details-marker{display:none}.mini>summary span{flex:1}.mini>summary i{font-style:normal;color:var(--red)}.mini[open]>summary i{transform:rotate(180deg)}.mini[open]{padding:0 4px 10px}.mini[open]>*:not(summary){margin-top:8px}#cloudSum{font-weight:700}#cloudSum.good{color:#1f9d55}#cloudSum.bad{color:#c62828}</style>
 </head>
 <body>
 <header>
@@ -376,18 +376,17 @@ h2{color:var(--ink)}
       <details class="csel" id="csel"><summary><b>Vybrať okruh</b><span id="ccount"></span><i>▼</i></summary>
       <ul class="hist clist" id="clist"></ul></details>
     </section>
-    <section>
-      <h2>Nový okruh</h2>
+    <!-- Michal 19.12. 23:41: menej vecí na prvej strane – Nový okruh, Dáta na internete a Záloha sú zbalené riadky, ťuknutím sa otvoria -->
+    <section class="minis">
+      <details class="mini" id="miniNew"><summary><span>➕ Nový okruh</span><i>▼</i></summary>
       <p class="mute" id="addInfo">Použi len vtedy, keď stojíš na novom okruhu. Aplikácia nájde okruhy v okolí na mape.</p>
       <div class="btns"><button id="findBtn">Hľadať okruh tu na mape</button></div>
       <div id="cands" class="btns" style="margin-top:8px"></div>
       <div id="addForm" hidden>
         <div class="form" style="margin-top:8px"><label class="wide">Názov okruhu<input id="newName" placeholder="napríklad Aspar"></label></div>
         <div class="btns" style="margin-top:8px"><button class="main" id="addBtn">Pridať okruh</button></div>
-      </div>
-    </section>
-    <section class="bk" id="cloud">
-      <h2>☁️ Dáta na internete</h2>
+      </div></details>
+      <details class="mini" id="cloud"><summary><span>☁️ <b id="cloudSum">Dáta na internete</b></span><i>▼</i></summary>
       <p id="cloudWho" class="mute" style="margin:0"></p>
       <p id="cloudInfo" class="cloudinfo"></p>
       <div id="cloudForm" class="form">
@@ -398,13 +397,11 @@ h2{color:var(--ink)}
       </div>
       <div id="cloudVer" class="btns" hidden><button class="main" id="cloudVerOk">E-mail som overil</button><button id="cloudVerAgain">Poslať e-mail znova</button></div>
       <div class="btns"><button class="main" id="cloudNow" hidden>Synchronizovať teraz</button><button id="cloudOut" hidden>Odhlásiť</button></div>
-      <p class="mute" style="margin:0">Po prihlásení sa všetko ukladá na internet samo. Bez signálu sa ukladá v zariadení a odošle sa, keď bude signál.</p>
-    </section>
-    <section class="bk">
-      <h2>Záloha dát</h2>
+      <p class="mute" style="margin:0">Po prihlásení sa všetko ukladá na internet samo. Bez signálu sa ukladá v zariadení a odošle sa, keď bude signál.</p></details>
+      <details class="mini"><summary><span>💾 Záloha do súboru</span><i>▼</i></summary>
       <p class="mute" id="bkInfo" style="margin:0"></p>
       <div class="btns"><button class="main" id="bkSave">Uložiť zálohu</button><label class="filebtn" style="background:var(--card);color:var(--ink);border:1px solid var(--line)"><input type="file" id="bkLoad" accept=".json,application/json">Načítať zálohu</label></div>
-      <p class="mute" id="bkNote" style="margin:0"></p>
+      <p class="mute" id="bkNote" style="margin:0"></p></details>
     </section>
   </div>
 
