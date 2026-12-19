@@ -536,7 +536,12 @@ function mapBase(svg, pts, maxH = 520, pad = 60) {
   // priečna čiara cez trať v bode k (štart, hranica sektora)
   const gate = (k, h = 14) => { const n = pts.length, [x1, y1] = P((k - 3 + n) % n), [x2, y2] = P((k + 3) % n), [x, y] = P(k), tl = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / tl * h, ny = (x2 - x1) / tl * h;
     return { x, y, nx, ny, svg: `<line x1="${x - nx}" y1="${y - ny}" x2="${x + nx}" y2="${y + ny}" stroke="#fff" stroke-width="10" stroke-linecap="round"/><line x1="${x - nx}" y1="${y - ny}" x2="${x + nx}" y2="${y + ny}" stroke="#1b2a4a" stroke-width="6" stroke-linecap="round"/>` }; };
-  const sg = gate(0), fx = sg.x + sg.nx * 1.15, fy = sg.y + sg.ny * 1.15, fl = fx < W - 40 ? 1 : -1;
+  // vlajka na tú stranu štartu, kde je najďalej od trate (Michal 19.12.: prekrývala trať)
+  const sg = gate(0); let fx, fy, fl, bestD = -1;
+  for (const sd of [1, -1]) for (const f of [1, -1]) { const x = sg.x + sd * sg.nx * 1.15, y = sg.y + sd * sg.ny * 1.15, cx = x + f * 10, cy = y - 20;
+    if (cx - 12 < 0 || cx + 12 > W || cy - 12 < 0) continue; let d = 1e9; for (let k = 0; k < pts.length; k += 2) { const [px, py] = P(k); d = Math.min(d, Math.hypot(Math.max(Math.abs(px - cx) - 10, 0), Math.max(Math.abs(py - cy) - 10, 0)), Math.hypot(px - x, py - y + 15) + 4); }
+    if (d > bestD) { bestD = d; fx = x; fy = y; fl = f; } }
+  if (fx === undefined) { fx = sg.x + sg.nx * 1.15; fy = sg.y + sg.ny * 1.15; fl = fx < W - 40 ? 1 : -1; }
   let chk = ''; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) chk += `<rect x="${fx + fl * (c * 5) + (fl < 0 ? -5 : 0)}" y="${fy - 30 + r * 5}" width="5" height="5" fill="${(r + c) % 2 ? '#fff' : '#111'}"/>`;
   const start = sg.svg + `<line x1="${fx}" y1="${fy}" x2="${fx}" y2="${fy - 30}" stroke="#111" stroke-width="2"/><rect x="${fl > 0 ? fx : fx - 20}" y="${fy - 30}" width="20" height="15" fill="#fff" stroke="#111" stroke-width="1"/>` + chk;
   const fin = g => { svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H); svg.innerHTML = g; };
