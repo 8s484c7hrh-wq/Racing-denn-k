@@ -462,7 +462,7 @@ function dnkItems(c, cls) {
   for (const run of runs) if (!used.has(run.id)) { const bl = bestLap(run); out.push({ kind: 'mc', run, iso: run.date, time: run.time, best: bl ? bl.dur / 1000 : 1e9 }); }
   return out.sort((a, b) => (b.iso + b.time) < (a.iso + a.time) ? -1 : (b.iso + b.time) > (a.iso + a.time) ? 1 : 0);
 }
-function dnkRun(it, c, ci, rec) {
+function dnkRun(it, c, ci, rec, no) {
   const pick = st.pick || [], s = it.s, run = it.run, riv = it.kind === 'r';
   const src = s && s.stopky ? 'stopky + MyChron' : run || (s && (s.src || s.mc)) ? 'MyChron' : 'stopky';
   const who = riv ? `<span class="rvs">Súper ${s.num ? '#' + esc(s.num) + ' ' : ''}${esc(s.name || '')}</span>` : '';
@@ -479,7 +479,7 @@ function dnkRun(it, c, ci, rec) {
   const ed = run && st.editRun === run.id;
   const stp = !riv && src === 'stopky';
   return `<div class="drun${riv ? ' riv' : ''}${stp ? ' stp' : ''}${rec ? ' recr' : ''}" data-ci="${ci}" data-kind="${it.kind}" data-i="${it.i ?? ''}" data-rid="${run ? esc(run.id) : ''}">
-    <div class="drh"><b>${rec ? esc(skDate(it.iso)) + ' ' : ''}${esc(it.time)}</b>${who}${type ? `<span class="pill ${type === 'Preteky' ? 'race' : ''}">${esc(type)}</span>` : ''}<span class="src ${run || src !== 'stopky' ? 'mc' : 'stp'}">${src}</span><span class="bt">${it.best < 1e9 ? fmt(it.best) : '–'}</span></div>
+    <div class="drh">${no ? `<span class="dno">${no}. výjazd</span>` : ''}<b>${rec ? esc(skDate(it.iso)) + ' ' : ''}${esc(it.time)}</b>${who}${type ? `<span class="pill ${type === 'Preteky' ? 'race' : ''}">${esc(type)}</span>` : ''}<span class="src ${run || src !== 'stopky' ? 'mc' : 'stp'}">${src}</span><span class="bt">${it.best < 1e9 ? fmt(it.best) : '–'}</span></div>
     ${inf ? `<div class="dinfo">${inf}</div>` : ''}
     <details class="dlaps"><summary class="mute">Kolá (${run ? run.laps.length : s.laps.length})<i class="arw" aria-hidden="true"></i></summary>${laps}</details>
     ${ed ? `<div class="mrow">
@@ -513,7 +513,7 @@ function renderRuns() {
     return `<section><details class="dc" data-c="${esc(c.name)}"${open ? ' open' : ''}><summary><h2>${esc(c.name)}${c.id && RD.csub ? RD.csub(c) : ''}</h2><span class="rec">${rec ? (rec.run && !rec.s ? fT(rec.best) : (rec.s.mc || rec.s.src ? fT : RD.fmtLap)(rec.best)) : ''}</span><span class="mute">${items.length} ${plural(items.length, 'výjazd', 'výjazdy', 'výjazdov')}${rec ? ' · rekord' : ''}</span><i class="arw" aria-hidden="true"></i></summary>
       ${rec ? `<p class="rechead">🏆 Rekordný výjazd</p>${dnkRun(rec, c, ci, true)}` : ''}
       ${days.map(d => { const bi = d.items.filter(x => x.kind !== 'r').reduce((a, x) => !a || x.best < a.best ? x : a, null), best = bi ? bi.best : 1e9, bf = bi && (bi.run || (bi.s && (bi.s.mc || bi.s.src))) ? fT : RD.fmtLap, key = c.name + '|' + d.iso;
-        return `<details class="dday" data-d="${esc(key)}"${st.openD === key ? ' open' : ''}><summary><b>${esc(skDate(d.iso))}</b><em>${best < 1e9 ? bf(best) : ''}</em><span class="mute">${d.items.length} ${plural(d.items.length, 'výjazd', 'výjazdy', 'výjazdov')}${d.items.some(x => x.kind === 'r') ? ' · aj súperi' : ''}</span><i class="arw" aria-hidden="true"></i></summary>${d.items.map(it => dnkRun(it, c, ci)).join('')}</details>`; }).join('')}
+        return `<details class="dday" data-d="${esc(key)}"${st.openD === key ? ' open' : ''}><summary><b>${esc(skDate(d.iso))}</b><em>${best < 1e9 ? bf(best) : ''}</em><span class="mute">${d.items.length} ${plural(d.items.length, 'výjazd', 'výjazdy', 'výjazdov')}${d.items.some(x => x.kind === 'r') ? ' · aj súperi' : ''}</span><i class="arw" aria-hidden="true"></i></summary>${(() => { const own = d.items.filter(x => x.kind !== 'r'); return d.items.map(it => dnkRun(it, c, ci, false, it.kind !== 'r' ? own.length - own.indexOf(it) : 0)).join(''); })()}</details>`; }).join('')}
       ${!items.length ? `<p class="mute">Zatiaľ žiadny výjazd na motorke ${esc(cls)}.</p>` : ''}
       ${items.length > n ? `<button class="more" data-more="${esc(c.name)}">Zobraziť staršie (${items.length - n})</button>` : ''}
     </details></section>`;
