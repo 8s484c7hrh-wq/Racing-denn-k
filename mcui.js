@@ -392,7 +392,11 @@ function phases(o) { const L = o.lap, a = accelOf(L), p = partThrottle(o.run, L)
   const gas = (x, k) => !p[k] && (x >= 0.03 || (x > 0.005 && EL[k] != null && x >= 0.5 * EL[k]) || (x > -0.03 && L.r[k] >= 0.95 * rmx));
   const ph = a.map((x, k) => x <= -0.3 ? 2 : gas(x, k) ? 0 : 1); // pod 0,3 g to môže byť aj samotné ubratie plynu (vzor BRK)
   // zákruta, kde len ubral plyn (priemer < BRK), je celá svetlomodrá – nie bordová (Michal 19.12. DlhaK 3, 5, 6, 11)
-  for (const s of o.s || []) if (s.nob) for (let k = s.kb; k <= s.kmin; k++) if (ph[k] === 2) ph[k] = 1;
+  // brzdová zákruta: brzda je jeden súvislý úsek od začiatku brzdenia po pustenie brzdy (Michal 19.12. Aprilia 1: „brzda, uber, brzda“ – GPS šum)
+  for (const s of o.s || []) {
+    if (s.nob) { for (let k = s.kb; k <= s.kmin; k++) if (ph[k] === 2) ph[k] = 1; }
+    else for (let k = s.kB; k <= s.kR; k++) ph[k] = 2;
+  }
   return ph.map((_, k) => { const w = []; for (let j = k - 2; j <= k + 2; j++) w.push(ph[Math.max(0, Math.min(n - 1, j))]); w.sort(); return w[2]; }); }
 function exitStats(D, o) { // Michal 19.12.: na výjazde plyn otvára postupne (motorka je naklonená) – to nie je chyba.
   // Meria sa: s.fm = koľko metrov za vrcholom už ide naplno (zrýchľuje ≥50 % obálky aspoň 3 m), s.pm/s.pt = či potom ešte UBRAL plyn pred ďalšou zákrutou.
@@ -727,6 +731,7 @@ const lineTxt = d => Math.abs(d) < 1 ? 'rovnako dlhá' : `o ${Math.round(Math.ab
 const brakeCls = dm => Math.abs(dm) <= 2 ? '' : Math.abs(dm) === 3 ? 'warn' : dm < 0 ? 'bad' : 'good';
 function renderBrakes(D) {
   const ref = D.ref, notes = [];
+  if ($('bWarn')) $('bWarn').hidden = String(D.ref.run.cls || '110') === '110'; // Michal 19.12.: iné motorky ešte neoverené
   // Michal 19.12.: mapa plyn/brzda – zelená = zrýchľuje (plyn), svetlomodrá = nezrýchľuje (plachtí, drží, jemne uberá), bordová = brzdí.
   // Ukazuje zelené kolo; podržaním času iného kola sa ukáže to kolo (ako v Prevodoch).
   const sv = $('bMap'), pics = D.laps.map(o => { const M = mapBase(sv, D.ref.run.shape, 440, 90), ph = phases(o); let g = M.base;
