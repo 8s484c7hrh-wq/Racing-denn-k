@@ -187,7 +187,8 @@ function decel(L) { // spomalenie v g (kladné = spomaľuje), uložené pri kole
   for (let k = 0; k < n; k++) { const a = Math.max(0, k - 2), b = Math.min(n - 1, k + 2), dt = tAt(L, b) - tAt(L, a); g[k] = dt > 0 ? -(v[b] - v[a]) / 3.6 / dt / 9.81 : 0; }
   Object.defineProperty(L, '_g', { value: g, enumerable: false }); return g;
 }
-function stats(L, a, b, ap, from) {
+const BRK = 0.36; // priemerné spomalenie (g) od ubratia plynu po vrchol, od ktorého je to brzda
+function stats(L, a, b, ap, from, brk) {
   const e = Math.min(b, NP) - 1; let vmin = 1e9, kmin = a, rmax = 0, vmax = 0;
   // vrchol zákruty: najnižšia rýchlosť blízko známeho vrcholu (±15 m); bez neho najnižšia v celom úseku.
   // (pri rýchlej zákrute bez spomalenia by najnižšia rýchlosť v úseku bola na jeho začiatku – to nie je zákruta)
@@ -201,10 +202,13 @@ function stats(L, a, b, ap, from) {
   // Overené 19.12. na 6 okruhoch: Ohvale brzdí väčšinou 0,25–0,45 g (max ~0,65), samotné ubratie plynu (odstredivá spojka, odpor vzduchu) ~0,1–0,15 g.
   // brzda = spomalenie aspoň 0,2 g a aspoň 50 % najprudšieho v zákrute; pod 0,2 g nebrzdil (len ubral plyn); pustil brzdu = spomalenie kleslo pod 0,15 g
   const G = decel(L); let gp = 0; for (let k = kb; k <= kmin; k++) gp = Math.max(gp, G[k]);
-  const nob = gp < 0.2, th = Math.max(0.2, gp * 0.5);
+  // Michal 19.12. (DlhaK): na rýchlejšom nájazde samotné ubratie plynu (motor + vzduch + náklon) spomalí aj na 0,3–0,4 g na chvíľu.
+  // Rozhoduje PRIEMERNÉ spomalenie od ubratia plynu po vrchol: brzda ≥0,36 g (DlhaK 1,2,4,9: 0,41–0,49), len ubral plyn 0,20–0,33 (3,6,11).
+  const dist = Math.max(1, (kmin - kb) * (L.len || 1000) / NP), ga = ((L.v[kb] / 3.6) ** 2 - (vmin / 3.6) ** 2) / (2 * 9.81 * dist);
+  const nob = gp < 0.2 || (brk === undefined ? ga < BRK : !brk), th = Math.max(0.2, gp * 0.5);
   let kB = kb; if (!nob) { while (kB < kmin && G[kB] < th) kB++; } if (kB >= kmin) kB = kb;
   let kR = kmin; if (!nob) { while (kR > kB && G[kR] < 0.15) kR--; } else kR = kb;
-  return { t: tAt(L, b) - tAt(L, a), vmin, kmin, rmax, vmax, kb, kB, kR, nob, gp, flat: gp < 0.1, kx: Math.min(kmin + 15, e), coastT: tAt(L, kB) - tAt(L, kb), gmin: L.g[kmin], dn: downs(L, a, b) };
+  return { t: tAt(L, b) - tAt(L, a), vmin, kmin, rmax, vmax, kb, kB, kR, nob, gp, ga, flat: gp < 0.1, kx: Math.min(kmin + 15, e), coastT: tAt(L, kB) - tAt(L, kb), gmin: L.g[kmin], dn: downs(L, a, b) };
 }
 
 
@@ -369,6 +373,8 @@ function partThrottle(run, L) { const E = envelope(run), a = accelOf(L);
 const PHC = ['#1f9d55', '#4fc3f7', '#8b1a2b'];
 function phases(o) { const L = o.lap, a = accelOf(L), p = partThrottle(o.run, L), n = L.v.length;
   const ph = a.map((x, k) => x <= -0.2 ? 2 : (p[k] || x < 0.03) ? 1 : 0);
+  // zákruta, kde len ubral plyn (priemer < BRK), je celá svetlomodrá – nie bordová (Michal 19.12. DlhaK 3, 5, 6, 11)
+  for (const s of o.s || []) if (s.nob) for (let k = s.kb; k <= s.kmin; k++) if (ph[k] === 2) ph[k] = 1;
   return ph.map((_, k) => { const w = []; for (let j = k - 2; j <= k + 2; j++) w.push(ph[Math.max(0, Math.min(n - 1, j))]); w.sort(); return w[2]; }); }
 function exitStats(D, o) { // Michal 19.12.: na výjazde plyn otvára postupne (motorka je naklonená) – to nie je chyba.
   // Meria sa: s.fm = koľko metrov za vrcholom už ide naplno (zrýchľuje ≥50 % obálky aspoň 3 m), s.pm/s.pt = či potom ešte UBRAL plyn pred ďalšou zákrutou.
@@ -393,6 +399,9 @@ function data() {
   const apexK = fixed && !(st.sectors && st.sectors.length) && fixed.length === segs.length ? fixed.map(f => Math.round(f * NP)) : null; // vrcholy zákrut (SKC od Michala, inde automaticky) – čísla zákrut na mape
   const AP = i => apexK ? apexK[i] : null, FR = i => apexK && i ? apexK[i - 1] + 3 : null;
   for (const o of P.laps) o.s = segs.map(([a, b], i) => stats(o.lap, a, b, AP(i), FR(i)));
+  // brzda / len ubral plyn sa určí pre zákrutu spoločne zo všetkých porovnávaných kôl (medián), aby mapa neblikala medzi kolami
+  const isB = segs.map((_, i) => { const g = P.laps.map(o => o.s[i].ga).sort((x, y) => x - y), m = g.length ? (g.length % 2 ? g[g.length >> 1] : (g[g.length / 2 - 1] + g[g.length / 2]) / 2) : 0; return m >= BRK; });
+  for (const o of P.laps) o.s = segs.map(([a, b], i) => stats(o.lap, a, b, AP(i), FR(i), isB[i]));
   // vzorový prejazd zákruty = najrýchlejší čas celého úseku (vstup + stred + výjazd), nie najvyššia rýchlosť v strede
   // (Michal: rýchly nájazd s pomalým výjazdom nie je dobrý prejazd). Cieľ = rýchlosť v strede a na výjazde z toho prejazdu.
   const target = segs.map(() => ({ t: 1e9, v: 0, e: 0, w: '' }));
@@ -1189,6 +1198,6 @@ function selfCheck() {
     for (const l of r.laps || []) { out.laps++; if (!l.t || !l.t.length || !l.v || !l.v.length) out.issues.push(`kolo bez dát: ${r.circuit} ${r.date} ${r.time} kolo ${l.n}`); } }
   return out;
 }
-window.MCUI = { show: () => { render(); sample(); }, closeDnk, test: { st: () => st, render, check: selfCheck } };
+window.MCUI = { show: () => { render(); sample(); }, closeDnk, test: { st: () => st, render, check: selfCheck, data: () => data() } };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
