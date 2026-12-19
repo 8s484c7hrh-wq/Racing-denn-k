@@ -849,20 +849,33 @@ function trackEdges(D, k0, k1) {
 }
 
 // ---------- Sektory ----------
+// veľké sektory: po ~3 zákrutách, 3–5 sektorov na kolo (Michal 19.12.)
+function bigSectors(D) {
+  const n = D.segs.length, k = n >= 13 ? 5 : n >= 8 ? 4 : Math.min(3, n), G = [];
+  for (let g = 0; g < k; g++) { const f = Math.round(g * n / k), t = Math.round((g + 1) * n / k) - 1; G.push({ f, t, a: D.segs[f][0], b: D.segs[t][1] }); }
+  return G;
+}
 function renderSectors(D) {
-  const ref = D.ref;
-  const fastestIn = i => D.laps.reduce((x, o) => o.s[i].t < x.s[i].t ? o : x);
-  cornerMap('sMap', D, null, i => LC[fastestIn(i).i]);
-  const rows = D.segs.map(([a, b], i) => { const w = fastestIn(i);
-    return card(`Úsek ${i + 1}`, `${D.m(a)}–${D.m(b)} m`, D.laps.map(o => { const t = o.s[i].t, d = t - ref.s[i].t;
-      return crow(o.i, `${fS(t)} s`, [o.i ? (Math.abs(d) < 0.005 ? 'rovnako' : (d > 0 ? '+' : '−') + fS(d) + ' s') : '', o.sl ? `stopa ${Math.round(o.sl[i])} m${o.i && ref.sl ? ` (${lineTxt(o.sl[i] - ref.sl[i])})` : ''}` : ''].filter(Boolean).join(' · '), D.laps.length > 1 && o === w ? 'good' : ''); })); });
+  const ref = D.ref, G = bigSectors(D);
+  const tS = (o, g) => { let t = 0; for (let i = g.f; i <= g.t; i++) t += o.s[i].t; return t; };
+  const lS = (o, g) => { if (!o.sl) return null; let t = 0; for (let i = g.f; i <= g.t; i++) t += o.sl[i]; return t; };
+  const fastestIn = g => D.laps.reduce((x, o) => tS(o, g) < tS(x, g) ? o : x);
+  const gOf = i => G.findIndex(g => i >= g.f && i <= g.t);
+  const bd = D.ref.s.map((q, i) => D.apexK ? D.apexK[i] : q.kmin);
+  cornerMap('sMap', D, M => G.map((g, n) => { const [x1, y1] = M.P(g.a), B = bd.map(k => M.P(k)).concat(G.map(h => M.P(h.a))); let best = -1, mid = g.a;
+    for (let k = g.a + 3; k < g.b - 3; k += 2) { const [px, py] = M.P(k), d = Math.min(...B.map(([u, v]) => Math.hypot(u - px, v - py))); if (d > best) { best = d; mid = k; } }
+    const [x, y] = M.P(mid);
+    return `${n ? `<circle cx="${x1}" cy="${y1}" r="7" fill="#1b2a4a" stroke="#fff" stroke-width="2"/>` : ''}<rect x="${x - 20}" y="${y - 14}" width="40" height="28" rx="8" fill="#e8892b" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y + 6}" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">S${n + 1}</text>`; }).join(''), i => LC[fastestIn(G[gOf(i)]).i]);
+  const rows = G.map((g, n) => { const w = fastestIn(g), rt = tS(ref, g), rl = lS(ref, g);
+    return card(`Sektor ${n + 1}`, `zákruty ${g.f + 1}–${g.t + 1}`, D.laps.map(o => { const t = tS(o, g), d = t - rt, l = lS(o, g);
+      return crow(o.i, `${fS(t)} s${o.i ? ` · ${Math.abs(d) < 0.005 ? 'rovnako' : (d > 0 ? '+' : '−') + fS(d)}` : ''}`, l != null ? `stopa ${Math.round(l)} m${o.i && rl != null ? ` (${lineTxt(l - rl)})` : ''}` : '', D.laps.length > 1 && o === w ? 'good' : ''); })); });
   const foot = `<div class="gcard tot"><div class="gch"><b>Celé kolo</b><span>stopa = dĺžka podľa GPS</span></div>${D.laps.map(o => { const d = (o.lap.dur - ref.lap.dur) / 1000, dl = o.lap.len - ref.lap.len;
     return crow(o.i, fT(o.lap.dur / 1000), `${o.i ? (d > 0 ? '+' : '−') + fS(d, 3) + ' s · ' : ''}stopa ${fN(o.lap.len)} m${o.i && dl ? ` (${dl > 0 ? '+' : '−'}${Math.abs(dl)} m)` : ''}`); }).join('')}</div>`;
-  // ideálne kolo dňa zo všetkých vybraných kôl dňa
+  // ideálne kolo dňa = súčet najlepších sektorov zo všetkých vybraných kôl dňa
   const day = D.list.filter(o => o.run.date === D.ref.run.date && o.run.circuit === D.ref.run.circuit && o.lap.sel);
-  const ideal = D.segs.reduce((sum, [a, b]) => sum + Math.min(...day.map(o => tAt(o.lap, b) - tAt(o.lap, a))), 0);
+  const ideal = G.reduce((sum, g) => sum + Math.min(...day.map(o => tAt(o.lap, g.b) - tAt(o.lap, g.a))), 0);
   const bestDay = fastest(day);
-  $('sNotes').innerHTML = `<div class="gcards" style="margin:0 0 10px"><div class="gcard"><span class="mute">Ideálne kolo dňa (najlepšie úseky z ${day.length} kôl)</span><b class="big2">${fT(ideal)}</b></div><div class="gcard"><span class="mute">Najlepšie odjazdené kolo dňa</span><b class="big2">${fT(bestDay.lap.dur / 1000)}</b><span class="sm">rezerva ${fS(bestDay.lap.dur / 1000 - ideal)} s</span></div></div>`;
+  $('sNotes').innerHTML = `<div class="idl2"><div class="idl idlA"><span>Ideálne kolo dňa</span><b>${fT(ideal)}</b><small>najlepšie sektory z ${day.length} kôl</small></div><div class="idl idlB"><span>Najrýchlejšie kolo dňa</span><b>${fT(bestDay.lap.dur / 1000)}</b><small>rezerva ${fS(bestDay.lap.dur / 1000 - ideal)} s</small></div></div>`;
   $('sTable').innerHTML = `<div class="gcards">${rows.join('')}${foot}</div>`;
 }
 
