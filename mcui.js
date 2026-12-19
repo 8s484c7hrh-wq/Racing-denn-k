@@ -391,7 +391,9 @@ function accelBest(L) { const a = accelOf(L), n = a.length, out = new Array(n);
 function partThrottle(run, L) { const E = envelope(run), EL = locEnvelope(run, L), a = accelBest(L);
   return L.v.map((v, k) => { let e = E[L.g[k] + '_' + Math.round(v / 3)]; if (e && EL[k] != null) e = Math.min(e, EL[k]); return e && e >= 0.08 && a[k] > -0.2 && a[k] < 0.5 * e ? 1 : 0; }); }
 // fáza v každom bode kola: 0 = plyn (zrýchľuje), 1 = nezrýchľuje (plachtí / drží / jemne uberá), 2 = brzdí (≥0,2 g)
-const PHC = ['#1f9d55', '#4fc3f7', '#8b1a2b', '#ff00d4'];
+// Michal 19.12.: odtiene zelenej = plyn, odtiene červenej = brzda: 0 plný plyn, 1 nezrýchľuje, 2 silná brzda, 3 obmedzovač, 4 zrýchľuje ale nie naplno, 5 jemná brzda / silné brzdenie motorom
+const PHC = ['#16803c', '#4fc3f7', '#8b1a2b', '#ff00d4', '#9be07f', '#f08080'];
+const BRK_STRONG = 0.40; // priemer spomalenia od ubratia plynu po vrchol: DlhaK silné brzdy 1,2,4,9 = 0,41–0,49 g, DlhaK 5 = 0,35–0,43, Panov vracák 0,31–0,35
 // obmedzovač (Michal 19.12.: zvýrazniť kriklavou farbou, aby sa dalo dávať pozor): strop otáčok motorky = 95. percentil maxím kôl
 // tej istej motorky zo všetkých okruhov (Ohvale 110 ≈ 11 400 ot., 1408 kôl: 106 kôl 11 400–11 500, nad 11 500 len 6); obmedzovač = do 200 ot. pod stropom
 const limCache = {};
@@ -404,7 +406,7 @@ function phases(o) { const L = o.lap, a = accelOf(L), ab = accelBest(L), p = par
   const lim = k => { for (let j = Math.max(0, k - 4); j <= Math.min(n - 1, k + 4); j++) if (L.r[j] >= 0.95 * rmx) return true; return false; };
   // plyn = zrýchľuje (≥0,03 g, alebo do kopca / na konci rovinky aspoň polovicu toho, čo na tom mieste v najlepších kolách),
   // alebo drží vysoké otáčky bez spomaľovania (koniec rovinky pri obmedzovači)
-  const gas = (x, k) => (!p[k] && (x >= 0.03 || (x > 0.005 && EL[k] != null && x >= 0.5 * EL[k]))) || (a[k] > -0.15 && lim(k));
+  const gas = (x, k) => (x >= 0.03 || (x > 0.005 && EL[k] != null && x >= 0.5 * EL[k])) || (a[k] > -0.15 && lim(k)); // zrýchľuje (naplno alebo nie)
   const ph = a.map((x, k) => x <= -0.3 ? 2 : gas(ab[k], k) ? 0 : 1); // pod 0,3 g to môže byť aj samotné ubratie plynu (vzor BRK)
   // zákruta, kde len ubral plyn (priemer < BRK), je celá svetlomodrá – nie bordová (Michal 19.12. DlhaK 3, 5, 6, 11)
   // brzdová zákruta: brzda je jeden súvislý úsek od začiatku brzdenia po pustenie brzdy (Michal 19.12. Aprilia 1: „brzda, uber, brzda“ – GPS šum)
@@ -413,6 +415,10 @@ function phases(o) { const L = o.lap, a = accelOf(L), ab = accelBest(L), p = par
     else for (let k = s.kB; k <= s.kR; k++) ph[k] = 2;
   }
   const out = ph.map((_, k) => { const w = []; for (let j = k - 2; j <= k + 2; j++) w.push(ph[Math.max(0, Math.min(n - 1, j))]); w.sort(); return w[2]; });
+  // zrýchľuje, ale nie naplno (pod 50 % obálky) – väčšina z 5 bodov, aby rovinka neblikala; pri obmedzovači vždy naplno
+  for (let k = 0; k < n; k++) if (out[k] === 0 && !(a[k] > -0.15 && lim(k))) { let c = 0, m = 0; for (let j = Math.max(0, k - 2); j <= Math.min(n - 1, k + 2); j++) { m++; c += p[j]; } if (c * 2 > m) out[k] = 4; }
+  // brzdová zákruta s priemerom pod 0,40 g = jemná brzda (alebo silné brzdenie motorom pri vysokých otáčkach a krátkom prevode – Michal 19.12.)
+  for (const s of o.s || []) if (!s.nob && s.ga < BRK_STRONG) for (let k = s.kB; k <= s.kR; k++) if (out[k] === 2) out[k] = 5;
   const cap = limCap(o.run.cls); if (cap) { let last = -99; // obmedzovač navrch (aj krátky dotyk); medzera do 6 bodov medzi dotykmi = skákanie na obmedzovači
     for (let k = 0; k < n; k++) if (L.r[k] >= cap - 200 && out[k] !== 2) { if (k - last <= 6) for (let j = last + 1; j < k; j++) if (out[j] !== 2) out[j] = 3; out[k] = 3; last = k; } }
   return out; }
@@ -757,7 +763,7 @@ function renderBrakes(D) {
     g += M.start; D.ref.s.forEach((s, i) => { const [x, y] = M.P(D.apexK ? D.apexK[i] : s.kmin); g += badge(x, y, i + 1); }); M.fin(g); return sv.innerHTML; });
   const show1 = j => { sv.innerHTML = pics[j]; const x = D.laps[j]; $('bHoldT').innerHTML = `<span class="${kc(x.i)}"><b class="gmh"><i></i>${fT(x.lap.dur / 1000)}</b></span> <span class="sm">${LN[x.i]} kolo · ${esc(skDate(x.run.date))}, ${x.lap.n}. kolo</span>`;
     for (const b of $('bHold').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.j === j); };
-  $('bHold').innerHTML = D.laps.slice(1).map((x, j) => `<button class="ghb ${kc(x.i)}" data-j="${j + 1}"><i></i>${LN[x.i]} ${fT(x.lap.dur / 1000)}</button>`).join('') + `<p class="gexp" style="margin:2px 0 0;flex-basis:100%">${D.laps.length > 1 ? '<b>Podrž čas kola</b>, ktoré chceš vidieť na mape.' : ''}<span class="phll"><span class="phl"><i style="background:${PHC[0]}"></i>plyn</span> <span class="phl"><i style="background:${PHC[1]}"></i>nezrýchľuje (plachtí, jemne uberá)</span> <span class="phl"><i style="background:${PHC[2]}"></i>brzdí</span> <span class="phl"><i style="background:${PHC[3]}"></i>obmedzovač</span></span></p>`;
+  $('bHold').innerHTML = D.laps.slice(1).map((x, j) => `<button class="ghb ${kc(x.i)}" data-j="${j + 1}"><i></i>${LN[x.i]} ${fT(x.lap.dur / 1000)}</button>`).join('') + `<p class="gexp" style="margin:2px 0 0;flex-basis:100%">${D.laps.length > 1 ? '<b>Podrž čas kola</b>, ktoré chceš vidieť na mape.' : ''}<span class="phll"><span class="phl"><i style="background:${PHC[0]}"></i>plný plyn</span> <span class="phl"><i style="background:${PHC[4]}"></i>zrýchľuje, nie naplno</span> <span class="phl"><i style="background:${PHC[1]}"></i>nezrýchľuje (uberá, drží)</span> <span class="phl"><i style="background:${PHC[5]}"></i>jemná brzda</span> <span class="phl"><i style="background:${PHC[2]}"></i>silná brzda</span> <span class="phl"><i style="background:${PHC[3]}"></i>obmedzovač</span></span></p>`;
   for (const b of $('bHold').querySelectorAll('button')) { const on = e => { e.preventDefault(); show1(+b.dataset.j); }, off = () => show1(0);
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); b.addEventListener('contextmenu', e => e.preventDefault()); }
   show1(0);
