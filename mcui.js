@@ -596,7 +596,7 @@ function renderGears(D) {
     const sv = $('gMap'), pics = D.laps.map(x => { draw(sv, x, false, null); return sv.innerHTML; });
     const show1 = j => { sv.innerHTML = pics[j]; const x = D.laps[j]; $('gHoldT').innerHTML = `<span class="${kc(x.i)}"><b class="gmh"><i></i>${fT(x.lap.dur / 1000)}</b></span> <span class="sm">${LN[x.i]} kolo · ${esc(skDate(x.run.date))}, ${x.lap.n}. kolo</span>`;
       for (const b of $('gHold').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.j === j); };
-    $('gHold').innerHTML = many ? D.laps.slice(1).map((x, j) => `<button class="ghb ${kc(x.i)}" data-j="${j + 1}"><i></i>${LN[x.i]} ${fT(x.lap.dur / 1000)}</button>`).join('') + `<p class="gexp" style="margin:2px 0 0;flex-basis:100%"><b>Podrž</b> tlačidlo kola → na mape sa ukáže to kolo. Pustíš → späť zelené (najrýchlejšie).</p>` : '';
+    $('gHold').innerHTML = many ? D.laps.slice(1).map((x, j) => `<button class="ghb ${kc(x.i)}" data-j="${j + 1}"><i></i>${LN[x.i]} ${fT(x.lap.dur / 1000)}</button>`).join('') + `<p class="gexp" style="margin:2px 0 0;flex-basis:100%"><b>Podrž čas kola</b>, ktoré chceš vidieť na mape.</p>` : '';
     for (const b of $('gHold').querySelectorAll('button')) {
       const on = e => { e.preventDefault(); show1(+b.dataset.j); }, off = () => show1(0);
       b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); b.addEventListener('contextmenu', e => e.preventDefault());
@@ -606,7 +606,7 @@ function renderGears(D) {
   $('gHold').hidden = $('gHoldT').hidden = !hold;
   $('gLegend').innerHTML = [2, 3, 4].map(n => `<span><i style="background:${GC[n]}"></i>${n}. stupeň</span>`).join('') + (diff
     ? `${dl.length ? `<ul class="gdiffl">${dl.join('')}</ul>` : `<span class="gexp">Všetky kolá išli všade na rovnakých stupňoch ako zelené.</span>`}<span class="gexp"><b>Ako to čítať:</b><br>• Farba čiary = stupeň v ${chip(0)} kole (fialová 2., tyrkysová 3., ružová 4.). Čierne ▲ = tu zelené kolo preradilo hore, ▼ = podradilo.<br>• Hrubý farebný lem s písmenom = tu iné kolo išlo na inom stupni ako zelené. Čo presne, píše sa vyššie pri písmene.<br>• Farebné ▲ ▼ = tu radilo iné kolo (inde ako zelené).</span>`
-    : hold ? `<span class="gexp"><b>Ako to čítať:</b> mapa ukazuje jedno kolo (hore jeho čas a farba). Farba trate = stupeň, na ktorom tam išiel. ▲ = tu preradil hore, ▼ = tu podradil. Čísla v krúžkoch = zákruty.</span>`
+    : hold ? ''
     : `<span class="gexp"><b>Ako to čítať:</b> každá mapka je jedno kolo (čas a farba kola hore). Farba trate = stupeň, na ktorom tam išiel. ▲ = tu preradil hore, ▼ = tu podradil. Čísla v krúžkoch = zákruty.</span>`);
 
   // Michal 19.12.: bez tabuľky – pre každé kolo jedna veta o prevode (rozety) + 2–3 najdôležitejšie rozdiely v radení
