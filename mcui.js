@@ -348,6 +348,28 @@ function autoCorners(ref) {
   return (cornerCache[key] = C.length >= 2 ? C.map(c => c.k / NP) : null);
 }
 
+// ---------- plný plyn (Michal 19.12.: dôležité nie je, či plachtil alebo jemne brzdil, ale kde NEŠIEL NAPLNO) ----------
+// Pre každý stupeň a rýchlosť sa z kôl na okruhu zistí, ako motorka zrýchľuje naplno (90. percentil). Kde zrýchľuje menej
+// ako polovicou toho (a nebrzdí), nemal plný plyn. Sleduje sa výjazd: od 3 m za najpomalším miestom zákruty po ubratie plynu pred ďalšou zákrutou.
+const envCache = {};
+function accelOf(L) { const n = L.v.length, a = new Array(n).fill(0); for (let k = 0; k < n; k++) { const p = Math.max(0, k - 2), q = Math.min(n - 1, k + 2), dt = tAt(L, q) - tAt(L, p); a[k] = dt > 0 ? (L.v[q] - L.v[p]) / 3.6 / dt / 9.81 : 0; } return a; }
+function envelope(run) {
+  const key = `${run.circuit}|${run.cls}|${st.runs.length}`; if (envCache[key]) return envCache[key];
+  const B = {};
+  for (const r of st.runs) if (r.circuit === run.circuit && r.cls === run.cls) for (const L of r.laps) { if (L.sel === false || !L.g) continue; const a = accelOf(L);
+    for (let k = 0; k < L.v.length; k++) if (a[k] > 0) { const q = L.g[k] + '_' + Math.round(L.v[k] / 3); (B[q] = B[q] || []).push(a[k]); } }
+  const E = {}; for (const q in B) { const x = B[q].sort((u, v) => u - v); if (x.length >= 8) E[q] = x[Math.floor(x.length * 0.9)]; }
+  return (envCache[key] = E);
+}
+function partThrottle(run, L) { const E = envelope(run), a = accelOf(L);
+  return L.v.map((v, k) => { const e = E[L.g[k] + '_' + Math.round(v / 3)]; return e && e >= 0.08 && a[k] > -0.2 && a[k] < 0.5 * e ? 1 : 0; }); }
+function exitStats(D, o) { // pre každú zákrutu: koľko metrov na výjazde nešiel naplno
+  const p = partThrottle(o.run, o.lap), n = D.segs.length, A = D.apexK || o.s.map(q => q.kmin), d3 = Math.max(1, Math.round(3 / (o.lap.len / NP)));
+  o.s.forEach((s, i) => { const k0 = Math.max(A[i], s.kmin) + d3, k1 = i + 1 < n ? o.s[i + 1].kb : NP - 1; let c = 0, t = 0, f = -1, l = -1;
+    for (let k = k0; k < k1 && k < NP; k++) if (p[k]) { c++; t += tAt(o.lap, k + 1) - tAt(o.lap, k); if (f < 0) f = k; l = k; }
+    s.pm = Math.round(c * o.lap.len / NP); s.pt = t; s.pk = [f, l]; });
+}
+
 // ---------- dáta pre záložky ----------
 function data() {
   const P = picks(); if (P.laps.length < 1) return null;
@@ -366,7 +388,7 @@ function data() {
     segs.forEach(([a, b], i) => { const x = stats(l, a, b, AP(i), FR(i)); if (x.t < target[i].t) target[i] = { t: x.t, v: x.vmin, e: l.v[x.kx], s: x, lap: l, run, w: `${skDate(run.date)} ${run.time}, ${l.n}. kolo` }; });
   const len = ref.lap.len, m = k => Math.round(k * len / NP);
   const D = { ...P, ref, segs, len, m, shape: ref.run.shape, target, refXY: xy(ref.run, ref.lap), apexK };
-  for (const o of P.laps) o.sl = segLens(D, o.run, o.lap);
+  for (const o of P.laps) { o.sl = segLens(D, o.run, o.lap); exitStats(D, o); }
   target.forEach((q, i) => { if (q.lap) { const sl = segLens(D, q.run, q.lap); q.len = sl ? sl[i] : null; } });
   D.hasLine = P.laps.every(o => o.sl);
   return D;
@@ -650,7 +672,7 @@ function renderBrakes(D) {
   // bodky v sebe (najväčšia zelená dole, menšie navrch), aby bolo vidno všetky kolá aj na rovnakom mieste
   cornerMap('bMap', D, M => D.laps.map((o, j) => o.s.map(s => { const [x, y] = M.P(s.kb); return `<circle cx="${x}" cy="${y}" r="${11 - j * 2.5}" fill="${LC[o.i]}" stroke="#fff" stroke-width="2"/>`; }).join('')).join(''));
   let maxI = 0, maxD = -1;
-  const ex = x => x.flat ? 'v plnom, bez ubratia plynu' : x.nob ? 'len ubral plyn, bez brzdy' : `plachtí ${D.m(x.kB) - D.m(x.kb)} m · pustí ${D.m(x.kmin) - D.m(x.kR)} m pred vrcholom`;
+  const ex = x => (x.flat ? 'v plnom, bez ubratia plynu' : x.nob ? 'len ubral plyn, bez brzdy' : `plachtí ${D.m(x.kB) - D.m(x.kb)} m · pustí ${D.m(x.kmin) - D.m(x.kR)} m pred vrcholom`) + (x.pm >= 4 ? ` · na výjazde nie naplno ${x.pm} m` : ' · na výjazde naplno');
   const cards = D.segs.map((_, i) => { const r = ref.s[i];
     const allFlat = D.laps.every(o => o.s[i].flat); // rýchla zákruta v plnom: brzdný bod nemá zmysel
     return card(`Zákruta ${i + 1}`, allFlat ? 'v plnom, bez brzdenia' : `brzdí na ${D.m(r.kb)} m`, D.laps.map(o => {
@@ -666,6 +688,11 @@ function renderBrakes(D) {
     if (!s.nob && cm >= 8 && s.coastT >= 0.25) notes.push({ w: 25 + cm, t: `<b class="wa">Plachtí</b> – zákruta ${i + 1}: v ${LL[o.i]} kole po ubratí plynu ${num(o.i, `${cm} m (${fS(s.coastT, 1)} s)`)} bez brzdy. Ideálne je brzdiť hneď.` });
     if (o.i && !s.nob && !r.nob && rr - rel >= 4) notes.push({ w: 25 + rr - rel, t: `<b class="no">Dobrzďuje</b> – zákruta ${i + 1}: v ${LL[o.i]} kole pustil brzdu až ${num(o.i, rel + ' m')} pred vrcholom (v zelenom ${num(0, rr + ' m')}) a v zákrute mal ${num(o.i, Math.round(s.vmin) + ' km/h')} (zelené ${num(0, Math.round(r.vmin))}).` });
   }));
+  // nie naplno na výjazde (rozdiel od zeleného aspoň 5 m, alebo zelené samo aspoň 8 m)
+  D.segs.forEach((_, i) => { const nx = i + 1 < D.segs.length ? `za ${i + 1}. zákrutou (pred ${i + 2}.)` : `za ${i + 1}. zákrutou (cieľová rovinka)`, r = ref.s[i];
+    D.laps.forEach(o => { const s = o.s[i];
+      if (o.i && s.pm - r.pm >= 5) notes.push({ w: 30 + 4 * (s.pm - r.pm), t: `<b class="wa">Nie naplno</b> – ${nx}: v ${LL[o.i]} kole ${num(o.i, `${s.pm} m bez plného plynu (${fS(s.pt, 1)} s)`)}, v zelenom ${num(0, r.pm + ' m')}.` });
+      if (!o.i && s.pm >= 8) notes.push({ w: 30 + 3 * s.pm, t: `<b class="wa">Nie naplno</b> – ${nx}: aj v zelenom kole ${num(0, `${s.pm} m bez plného plynu (${fS(s.pt, 1)} s)`)}. Tu sa dá ísť skôr naplno.` }); }); });
   notes.sort((a, b) => b.w - a.w);
   $('bNotes').innerHTML = whyList(notes.map(n => n.t), D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : '<p>Brzdné body sú vo všetkých kolách na rovnakom mieste (rozdiel do 2 m, to je presnosť GPS).</p>');
   if (st.zoom == null || st.zoom >= D.segs.length) st.zoom = maxI;
