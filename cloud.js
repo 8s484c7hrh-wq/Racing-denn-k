@@ -147,17 +147,26 @@ async function sync() {
         if (!l && r) { if (b === r) { dels.push(runDoc(id)); } else { keep.push(id); ids[id] = r; } continue; }
         if (b === l) { keep.push(id); ids[id] = r; } else { ids[id] = l; writes.push(...blobWrites(runDoc(id), lRuns.get(id))); }
       }
-      for (const id of keep) { const x = await readBlob(runDoc(id)); if (x) { runs.set(id, x.v); ids[id] = x.h; changed = true; } else delete ids[id]; }
       const mMeta = rv ? merge3(base.mc, meta, rv.meta || {}) : meta;
-      if (changed || !same(mMeta, meta)) {
+      const persist = async () => {
         const order = st.runs.map(r => String(r.id)).filter(id => runs.has(id)); for (const id of runs.keys()) if (!order.includes(id)) order.push(id);
         const next = Object.assign({}, st, mMeta, { runs: order.map(id => runs.get(id)) });
         for (const k of Object.keys(st)) if (!(k in mMeta) && k !== 'runs' && !UI_ONLY.includes(k)) delete next[k];
         await MCDATA.put(next, true);
+      };
+      // Michal 19.12.: v telefóne chýbali výjazdy z MyChronu – sťahuje sa po kúskoch a ukladá priebežne;
+      // výjazd, ktorý sa nestiahol, sa skúsi znova (nezapíše sa do base, takže sa nikde nezmaže)
+      const failed = new Set(); let got = 0;
+      for (const id of keep) {
+        let x; try { x = await readBlob(runDoc(id)); } catch (e) { console.warn('run', id, e); failed.add(id); continue; }
+        if (x) { runs.set(id, x.v); ids[id] = x.h; changed = true; got++; if (got % 10 === 0) { show(`Sťahujem výjazdy z MyChronu… ${got} z ${keep.length}`); await persist(); } } else delete ids[id];
       }
+      if (changed || !same(mMeta, meta)) await persist();
+      if (failed.size) { lastErr = `Nepodarilo sa stiahnuť ${failed.size} výjazdov z MyChronu, skúsim znova o chvíľu.`; soon(60000); }
       const mcStr = J({ meta: mMeta, ids }), mcH = hash(mcStr);
       if (!remM || remM.h !== mcH) writes.push(...blobWrites('mc', mcStr));
-      base.mc = mMeta; base.ids = ids; base.mcH = mcH;
+      const bI = Object.assign({}, ids); for (const id of failed) delete bI[id];
+      base.mc = mMeta; base.ids = bI; base.mcH = mcH;
     }
 
     await commit(writes, dels);
@@ -182,6 +191,7 @@ function show(msg) {
   if (!user) st.textContent = msg || lastErr || 'Nie si prihlásený. Dáta sú zatiaľ len v tomto zariadení.';
   else if (!user.emailVerified) st.textContent = msg || lastErr || 'Ešte treba overiť e-mail: v pošte otvor správu od Racing denník (noreply@racing-dennik…), klikni na odkaz a potom tu ťukni „E-mail som overil“.';
   else st.textContent = msg || (lastErr ? lastErr : (navigator.onLine ? (t ? 'Všetko uložené na internete · ' + t : 'Prihlásený, čakám na prvú synchronizáciu…') : 'Bez signálu. Uložené v zariadení, odošle sa, keď bude signál.'));
+  try { const n = window.MCDATA && MCDATA.get() ? (MCDATA.get().runs || []).length : 0; if (user && n) st.textContent += ` · v zariadení ${n} výjazdov z MyChronu`; } catch (e) {}
   st.classList.toggle('bad', !!(lastErr && !msg));
   st.classList.toggle('good', !!(ok() && !lastErr && !msg && lastOk && navigator.onLine));
   $('cloudWho').classList.toggle('good', ok());

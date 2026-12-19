@@ -29,7 +29,7 @@ Appka: stopky na okruhu, denník výjazdov, rozbor dát z MyChronu (.xrk), synch
 Projekt `racing-dennik`, Firestore nam5, kolekcia `d`: `db`, `mc` ({meta, ids{runId:hash}}), `r_<hash>` (jeden výjazd); dlhé reťazce po 300 000 znakov (`name~1…`).
 Prihlásenie e-mail+heslo (Google okno bolo blokované). Pravidlá: čítať/písať len overený e-mail v zozname → nového člena tímu treba pridať do pravidiel v Firebase konzole.
 Sync: trojcestné spájanie `merge3(base, local, remote)`; polia s kľúčom id/k/mc/src/n; per zariadenie (nesynchronizuje sa): current, cls, backupAt, pick, tab, a, b, editRun, sectors.
-Spúšťa sa 15 s po uložení (`rd-save`), pri online/visibility, každých 10 min; nie počas bežiacich stopiek (`RD.busy`).
+Výjazdy MyChronu sa sťahujú po jednom, ukladajú priebežne (každých 10) a výjazd, ktorý sa nestiahne (chyba/neúplný), sa preskočí a nezapíše do base → skúsi sa znova o 60 s, nikde sa nezmaže (Michal 19.12.: v telefóne chýbali, jedna chyba predtým zastavila celé sťahovanie). Na strane Okruh: „… · v zariadení N výjazdov z MyChronu“. Spúšťa sa 15 s po uložení (`rd-save`), pri online/visibility, každých 10 min; nie počas bežiacich stopiek (`RD.busy`).
 
 ## Strany (spodné menu: Okruh · Stopky · Denník · Analýza)
 - Otvára sa na **Okruh**; ak GPS nájde známy okruh a menu sa nedotkol → rovno **Stopky**.
