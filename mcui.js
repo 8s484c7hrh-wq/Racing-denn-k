@@ -801,7 +801,7 @@ function renderCorners(D) {
     + (gains.length ? `<div class="anlsec">Tu sa dá ešte získať</div><p class="anlp">Toto nie je z porovnávaných kôl. Sú to <b>iné jazdy</b> na tomto okruhu, kde Matias prešiel zákrutu rýchlejšie ako v zelenom kole.</p>${gains.slice(0, 8).map(n => n.t).join('')}` : '') + '</details>';
   if (st.zz != null && st.zz >= D.segs.length) st.zz = null;
   setTimeout(() => { if (st.zz != null && $('zzMap')) lineMap($('zzMap'), D, st.zz); }, 0);
-  $('zTable').innerHTML = `<h3 class="zlh">Zákruty – ťukni na zákrutu</h3><div class="zlist">${items.map(([sub, rows, T], i) => `<div class="zitem${i === st.zz ? ' zon' : ''}"><button class="zbtn" data-zz="${i}"><b>Zákruta ${i + 1}</b><span>${sub}</span><i>${i === st.zz ? '▲' : '▼'}</i></button>${i === st.zz ? `<div class="gcard"><svg id="zzMap" class="mmap zzmap"></svg><p class="zzleg">Čiara = stopa kola podľa GPS. Čierna bodka = vrchol zákruty.<br><small>Stopa môže mať malé odchýlky podľa GPS signálu.</small></p><p class="sm" style="margin:0 0 4px">Najlepší prejazd (${esc(T.w)}): vrchol <b>${Math.round(T.v)} km/h</b>, výjazd <b>${Math.round(T.e)} km/h</b></p>${rows.join('')}</div>` : ''}</div>`).join('')}</div>`;
+  $('zTable').innerHTML = `<h3 class="zlh">Zákruty – ťukni na zákrutu</h3><div class="zlist">${items.map(([sub, rows, T], i) => `<div class="zitem${i === st.zz ? ' zon' : ''}"><button class="zbtn" data-zz="${i}"><b>Zákruta ${i + 1}</b><span>${sub}</span><i>${i === st.zz ? '▲' : '▼'}</i></button>${i === st.zz ? `<div class="gcard"><svg id="zzMap" class="mmap zzmap"></svg><p class="zzleg">Čiara = stopa kola podľa GPS. Čierna bodka = vrchol zákruty.<br>Sivá plocha = kade jazdil Matias vo všetkých kolách na tomto okruhu.<br><small>Stopa môže mať malé odchýlky podľa GPS signálu.</small></p><p class="sm" style="margin:0 0 4px">Najlepší prejazd (${esc(T.w)}): vrchol <b>${Math.round(T.v)} km/h</b>, výjazd <b>${Math.round(T.e)} km/h</b></p>${rows.join('')}</div>` : ''}</div>`).join('')}</div>`;
 }
 
 // Michal 19.12.: detail zákruty so stopou každého kola podľa GPS (farba kola; zelené najhrubšie dole)
@@ -811,17 +811,42 @@ function lineMap(svg, D, i) {
   const ap = D.apexK ? D.apexK[i] : D.ref.s[i].kmin, w = Math.round(30 / (D.len / NP)), k0 = Math.max(0, Math.max(a, ap - w)), k1 = Math.min(NP - 1, Math.min(b, ap + w));
   const L = D.laps.map(o => { const P = xy(o.run, o.lap); if (!P) return null; let ox = 0, oy = 0; for (let k = 0; k < NP; k++) { ox += P[k][0] - R0[k][0]; oy += P[k][1] - R0[k][1]; } ox /= NP; oy /= NP;
     return { o, pts: P.slice(k0, k1 + 1).map(([x, y]) => [x - ox, y - oy]) }; }).filter(Boolean);
-  const all = L.flatMap(l => l.pts), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  const E = trackEdges(D, k0, k1), all = L.flatMap(l => l.pts).concat(E ? E.flat() : []), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), W = 420, pad = 26;
   const sc = Math.min((W - 2 * pad) / Math.max(1, x1 - x0), (380 - 2 * pad) / Math.max(1, y1 - y0)), H = Math.round((y1 - y0) * sc + 2 * pad);
   const P = ([x, y]) => [(pad + (x - x0) * sc).toFixed(1), (H - pad - (y - y0) * sc).toFixed(1)];
   const ln = pts => pts.map(p => P(p).join(',')).join(' ');
   const ref = L.find(l => !l.o.i) || L[0];
-  let g = `<polyline points="${ln(ref.pts)}" fill="none" stroke="#dfe6f1" stroke-width="${Math.max(14, 8 * sc)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  // dráha = kde jazdil vo všetkých jazdách na okruhu (okraje = krajné stopy), inak len pás okolo zeleného kola
+  let g = E ? `<polygon points="${ln(E[0].concat(E[1].slice().reverse()))}" fill="#dfe6f1" stroke="#b8c6dc" stroke-width="2" stroke-linejoin="round"/>`
+    : `<polyline points="${ln(ref.pts)}" fill="none" stroke="#dfe6f1" stroke-width="${Math.max(14, 8 * sc)}" stroke-linecap="round" stroke-linejoin="round"/>`;
   L.forEach((l, j) => { g += `<polyline points="${ln(l.pts)}" fill="none" stroke="${LC[l.o.i]}" stroke-width="${Math.max(2.5, 6 - j * 1.2)}" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/>`; });
   const ak = ap - k0; if (ak >= 0 && ak < ref.pts.length) { const [x, y] = P(ref.pts[ak]); g += `<circle cx="${x}" cy="${y}" r="6" fill="var(--ink)"/>`; }
   const px = 5 * sc; g += `<g transform="translate(14 ${H - 20})"><line x1="0" x2="${px}" y1="0" y2="0" stroke="var(--ink)" stroke-width="4"/><text x="${px + 8}" y="6" class="ax" text-anchor="start">5 m</text></g>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
+}
+
+// Okraje dráhy v okolí zákruty z jázd na okruhu: bočná odchýlka každého kola od zeleného (GPS posun výjazdu odčítaný),
+// 3. a 97. percentil + 0,5 m. Ak je kôl málo (<12), vráti null.
+const edgeCache = {};
+function trackEdges(D, k0, k1) {
+  const R0 = D.refXY, key = `${D.ref.run.circuit}|${D.ref.run.id}|${D.ref.lap.n}|${k0}|${k1}|${st.runs.length}`; if (edgeCache[key] !== undefined) return edgeCache[key];
+  const laps = []; for (const r of st.runs) if (r.circuit === D.ref.run.circuit) for (const L of r.laps) if (L.sel !== false && L.p && Math.abs(L.len - D.ref.lap.len) < D.ref.lap.len * 0.04) laps.push({ r, L });
+  laps.sort((u, v) => u.L.dur - v.L.dur);
+  const bins = Array.from({ length: k1 - k0 + 1 }, () => []);
+  for (const { r, L } of laps.slice(0, 120)) { const P = xy(r, L); if (!P || P.length < NP) continue; let ox = 0, oy = 0; for (let k = 0; k < NP; k++) { ox += P[k][0] - R0[k][0]; oy += P[k][1] - R0[k][1]; } ox /= NP; oy /= NP;
+    if (Math.hypot(ox, oy) > 25) continue;
+    for (let k = Math.max(0, k0 - 3); k <= Math.min(NP - 1, k1 + 3); k++) { const qx = P[k][0] - ox, qy = P[k][1] - oy; let bj = -1, bd = 1e9;
+      for (let j = k0; j <= k1; j++) { const d = Math.hypot(R0[j][0] - qx, R0[j][1] - qy); if (d < bd) { bd = d; bj = j; } }
+      if (bj < 0 || bd > 12 || ((bj === k0 || bj === k1) && bd > 4)) continue; const j2 = Math.min(NP - 1, bj + 1), j1 = Math.max(0, bj - 1), tx = R0[j2][0] - R0[j1][0], ty = R0[j2][1] - R0[j1][1], tl = Math.hypot(tx, ty) || 1;
+      bins[bj - k0].push((tx * (qy - R0[bj][1]) - ty * (qx - R0[bj][0])) / tl); } }
+  if (bins.filter(b => b.length >= 12).length < bins.length * 0.8) return (edgeCache[key] = null);
+  const q = (a, f) => a[Math.min(a.length - 1, Math.max(0, Math.floor(a.length * f)))];
+  let lo = bins.map(b => b.length >= 12 ? q(b.sort((u, v) => u - v), 0.03) - 0.5 : null), hi = bins.map(b => b.length >= 12 ? q(b, 0.97) + 0.5 : null);
+  const fill = a => a.map((v, j) => v != null ? v : a.find(x => x != null)); lo = fill(lo); hi = fill(hi);
+  const sm = a => a.map((_, j) => { let s = 0, n = 0; for (let t = j - 2; t <= j + 2; t++) if (a[t] != null) { s += a[t]; n++; } return s / n; }); lo = sm(lo); hi = sm(hi);
+  const side = (a) => a.map((d, j) => { const k = k0 + j, j2 = Math.min(NP - 1, k + 1), j1 = Math.max(0, k - 1), tx = R0[j2][0] - R0[j1][0], ty = R0[j2][1] - R0[j1][1], tl = Math.hypot(tx, ty) || 1; return [R0[k][0] - ty / tl * d, R0[k][1] + tx / tl * d]; });
+  return (edgeCache[key] = [side(lo), side(hi)]);
 }
 
 // ---------- Sektory ----------
