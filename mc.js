@@ -74,19 +74,25 @@ function sectorStats(L,a,b){
   const n=L.v.length,e=b>=n?n-1:b;const t=(b>=n?L.t[n-1]+(L.t[n-1]-L.t[n-2]):L.t[b])-L.t[a];
   let vmin=1e9,vmax=0,rmax=0,rmin=1e9,km=a;for(let k=a;k<=e;k++){if(L.v[k]<vmin){vmin=L.v[k];km=k;}vmax=Math.max(vmax,L.v[k]);rmax=Math.max(rmax,L.r[k]);rmin=Math.min(rmin,L.r[k]);}
   return {t,vmin,vmax,rmax,rmin,kmin:km};}
-// prevodový stupeň z pomeru otáčky / rýchlosť (Ohvale má 4 stupne, najvyšší použitý = 4.)
+// prevodový stupeň z pomeru otáčky / rýchlosť (Ohvale: 4 stupne, najvyšší použitý = 4.)
+// Ohvale má odstredivú spojku: pri nízkych otáčkach prekĺzava (pomer je vyšší), pri brzdení sa rozpája (pomer klame).
+// Preto: 1) presné pomery stupňov sa hľadajú len pri vysokých otáčkach (spojka zopnutá), prevodovka má pevné kroky
+// 4. = R, 3. = 1,32·R, 2. = 1,93·R (overené na 150 výjazdoch, 9 okruhov); R závisí od roziet.
+// 2) pri akcelerácii/plyne: najvyšší stupeň, ktorého pomer je ≤ nameraný (prekĺzanie pomer len zvyšuje);
+// 3) pri brzdení sa stupeň preberie z miesta za brzdením (podraďuje sa na začiatku brzdenia).
+const GK=[1,1.32,1.93];
 function gears(laps){
-  const bins={},B=0.02;let tot=0;
-  for(const L of laps)for(let k=0;k<L.v.length;k++){const v=L.v[k],r=L.r[k];if(v>25&&r>3000){const q=Math.round(Math.log(r/v)/B);bins[q]=(bins[q]||0)+1;tot++;}}
-  const ks=Object.keys(bins).map(Number).sort((a,b)=>a-b),cnt=q=>{let c=0;for(let d=-3;d<=3;d++)c+=bins[q+d]||0;return c;};
-  let pk=[];for(const q of ks){const c=cnt(q);if(c<tot*0.04)continue;let top=true;for(let d=-8;d<=8;d++)if(d&&cnt(q+d)>c){top=false;break;}if(top&&!pk.some(p=>Math.abs(p-q)<10))pk.push(q);}
-  pk=pk.sort((a,b)=>a-b).slice(0,4);const peaks=pk.map(q=>Math.exp(q*B)); // vzostupne = najvyšší stupeň prvý
-  for(const L of laps){const g=[];let last=4;
-    for(let k=0;k<L.v.length;k++){const v=L.v[k],r=L.r[k];
-      if(v>12&&r>2500&&peaks.length){const lr=Math.log(r/v);let bi=0;for(let i=1;i<peaks.length;i++)if(Math.abs(Math.log(peaks[i])-lr)<Math.abs(Math.log(peaks[bi])-lr))bi=i;last=4-bi;}
-      g.push(last);}
-    // vyhladenie (medián z 7 bodov)
-    L.g=g.map((_,k)=>{const w=[];for(let j=k-3;j<=k+3;j++)w.push(g[Math.max(0,Math.min(g.length-1,j))]);w.sort();return w[3];});}
-  return peaks;}
+  const hi=[];for(const L of laps)for(let k=0;k<L.v.length;k++){const v=L.v[k],r=L.r[k];if(v>20&&r>=9000)hi.push(Math.log(r/v));}
+  let R=0,bs=-1;
+  for(let c=85;c<=125;c*=1.002){const lc=Math.log(c);let s=0;for(const m of hi)for(const k of GK)if(Math.abs(m-lc-Math.log(k))<0.03){s++;break;}if(s>bs){bs=s;R=c;}}
+  if(!hi.length||bs<hi.length*0.2){for(const L of laps)L.g=L.v.map(()=>4);return [];} // bez otáčok sa stupeň nedá určiť
+  const P=GK.map(k=>R*k);
+  for(const L of laps){const n=L.v.length,g=new Array(n).fill(0);
+    for(let k=0;k<n;k++){const v=L.v[k],r=L.r[k],a=L.v[Math.min(n-1,k+3)]-L.v[Math.max(0,k-3)];
+      if(v>8&&r>2500&&a>-1){const m=r/v;let gg=4;for(let i=2;i>=0;i--)if(P[i]<=m*1.05){gg=4-i;break;}g[k]=gg;}}
+    let nxt=g.find(x=>x)||4;for(let k=n-1;k>=0;k--){if(g[k])nxt=g[k];else g[k]=nxt;}
+    // vyhladenie (medián z 15 bodov ≈ 3 % kola)
+    L.g=g.map((_,k)=>{const w=[];for(let j=k-7;j<=k+7;j++)w.push(g[Math.max(0,Math.min(n-1,j))]);w.sort();return w[7];});}
+  return P;}
 G.MC={parse,lapData,events,autoSectors,sectorStats,gears,NP};
 })(typeof window!=='undefined'?window:globalThis);
