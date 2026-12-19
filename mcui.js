@@ -558,8 +558,11 @@ function renderRuns() {
   const cls = CLS(), names = db.circuits.map(c => c.name);
   const circs = db.circuits.map((c, ci) => ({ c, ci })).concat([...new Set(st.runs.filter(r => r.cls === cls && !names.includes(r.circuit)).map(r => r.circuit))].map(n => ({ c: { name: n, sessions: [], rivals: [] }, ci: -1 })));
   st.dnkN = st.dnkN || {};
-  const html = circs.map(({ c, ci }) => {
-    const items = dnkItems(c, cls); if (!items.length && ci < 0) return '';
+  // Michal 19.12.: okruh, kde sme boli naposledy, je hore; kde sme boli najdávnejšie, je dole (bez výjazdov úplne dole)
+  for (const x of circs) { x.items = dnkItems(x.c, cls); x.last = x.items.reduce((a, it) => it.iso > a ? it.iso : a, ''); }
+  circs.sort((u, v) => (v.last > u.last) - (v.last < u.last));
+  const html = circs.map(({ c, ci, items }) => {
+    if (!items.length && ci < 0) return '';
     const mine = items.filter(x => x.kind !== 'r'), rec = mine.length ? mine.reduce((a, x) => x.best < a.best ? x : a) : null;
     const n = st.dnkN[c.name] || PAGE, shown = items.slice(0, n), days = [];
     for (const it of shown) { let d = days[days.length - 1]; if (!d || d.iso !== it.iso) days.push(d = { iso: it.iso, items: [] }); d.items.push(it); }
