@@ -646,7 +646,8 @@ const lineTxt = d => Math.abs(d) < 1 ? 'rovnako dlhá' : `o ${Math.round(Math.ab
 const brakeCls = dm => Math.abs(dm) <= 2 ? '' : Math.abs(dm) === 3 ? 'warn' : dm < 0 ? 'bad' : 'good';
 function renderBrakes(D) {
   const ref = D.ref, notes = [];
-  cornerMap('bMap', D, M => D.laps.slice().reverse().map(o => o.s.map(s => { const [x, y] = M.P(s.kb); return `<circle cx="${x}" cy="${y}" r="${o.i ? 6 : 8}" fill="${LC[o.i]}" stroke="#fff" stroke-width="2"/>`; }).join('')).join(''));
+  // bodky v sebe (najväčšia zelená dole, menšie navrch), aby bolo vidno všetky kolá aj na rovnakom mieste
+  cornerMap('bMap', D, M => D.laps.map((o, j) => o.s.map(s => { const [x, y] = M.P(s.kb); return `<circle cx="${x}" cy="${y}" r="${11 - j * 2.5}" fill="${LC[o.i]}" stroke="#fff" stroke-width="2"/>`; }).join('')).join(''));
   let maxI = 0, maxD = -1;
   const ex = x => x.flat ? 'v plnom, bez ubratia plynu' : x.nob ? 'len ubral plyn, bez brzdy' : `plachtí ${D.m(x.kB) - D.m(x.kb)} m · pustí ${D.m(x.kmin) - D.m(x.kR)} m pred vrcholom`;
   const cards = D.segs.map((_, i) => { const r = ref.s[i];
@@ -682,14 +683,16 @@ function brakeZoom(D, i) {
   const [ppx, ppy] = P(r.kmin - 2), [qx, qy] = P(r.kmin + 2), tl = Math.hypot(qx - ppx, qy - ppy) || 1, nx = -(qy - ppy) / tl, ny = (qx - ppx) / tl;
   const free = (x, y) => Math.min(...all.map(([u, v]) => Math.hypot(u - x, v - y)));
   const sd = [1, -1].map(sg => ({ sg, d: free(ax + nx * 55 * sg, ay + ny * 55 * sg) })).sort((u, v) => v.d - u.d)[0].sg;
-  const lx = ax + nx * 55 * sd, ly = ay + ny * 55 * sd, anc = Math.abs(nx) < 0.3 ? 'middle' : nx * sd > 0 ? 'start' : 'end';
+  let lx = ax + nx * 55 * sd, ly = ay + ny * 55 * sd;
+  let anc = Math.abs(nx) < 0.3 ? 'middle' : nx * sd > 0 ? 'start' : 'end';
+  { const tw = 115, l0 = anc === 'start' ? lx : anc === 'end' ? lx - tw : lx - tw / 2; if (l0 < 4) { anc = 'start'; lx = 4; } else if (l0 + tw > M.W - 4) { anc = 'end'; lx = M.W - 4; } } // popis sa neoreže
   g += `<line x1="${ax}" y1="${ay}" x2="${lx}" y2="${ly}" stroke="var(--mute)" stroke-width="1.5"/><text x="${lx + (anc === 'start' ? 4 : anc === 'end' ? -4 : 0)}" y="${ly + (ny * sd > 0.3 ? 16 : ny * sd < -0.3 ? -6 : 5)}" class="ct" text-anchor="${anc}">vrchol zákruty</text><circle cx="${ax}" cy="${ay}" r="6" fill="var(--ink)"/>`;
-  D.laps.slice().reverse().forEach(o => { const s = o.s[i];
+  D.laps.forEach((o, j) => { const s = o.s[i]; // zelené najväčšie dole, ďalšie kolá menšie navrch – vidno všetky
     // čiarka = ubral plyn (začiatok plachtenia), guľôčka = začal brzdiť, štvorček = pustil brzdu
     const [tx, ty] = P(s.kb), [ux, uy] = P(s.kb + 1), dl = Math.hypot(ux - tx, uy - ty) || 1, mx = -(uy - ty) / dl * 14, my = (ux - tx) / dl * 14;
     g += `<line x1="${tx - mx}" y1="${ty - my}" x2="${tx + mx}" y2="${ty + my}" stroke="${LC[o.i]}" stroke-width="5" stroke-linecap="round"/>`;
-    const [x2, y2] = P(s.kR); g += `<rect x="${x2 - 6}" y="${y2 - 6}" width="12" height="12" fill="${LC[o.i]}" stroke="#fff" stroke-width="2"/>`;
-    if (!s.nob) { const [x, y] = P(s.kB); g += `<circle cx="${x}" cy="${y}" r="11" fill="${LC[o.i]}" stroke="#fff" stroke-width="3"/>`; }
+    const [x2, y2] = P(s.kR), h = 8 - j * 1.5; g += `<rect x="${x2 - h}" y="${y2 - h}" width="${2 * h}" height="${2 * h}" fill="${LC[o.i]}" stroke="#fff" stroke-width="2"/>`;
+    if (!s.nob) { const [x, y] = P(s.kB); g += `<circle cx="${x}" cy="${y}" r="${14 - j * 3}" fill="${LC[o.i]}" stroke="#fff" stroke-width="3"/>`; }
   });
   // mierka 5 m
   const mpp = D.len / NP, n = Math.min(pts.length - 1, 4), p0 = M.P(0), p1 = M.P(n), px = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / (n * mpp) * 5;
