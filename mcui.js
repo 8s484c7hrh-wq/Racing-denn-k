@@ -883,9 +883,10 @@ function renderSectors(D) {
   // Michal 19.12.: interaktívne ideálne kolo LEN z porovnávaných kôl (najlepší prejazd každej zákruty), mapa vo farbách kôl
   const segT = (o, i) => o.s[i].t;
   const src = D.segs.map((_, i) => D.laps.reduce((x, o) => segT(o, i) < x.t ? { o, t: segT(o, i) } : x, { o: null, t: 1e9 }));
-  const ideal = src.reduce((s2, x) => s2 + x.t, 0);
+  const ideal = src.reduce((s2, x) => s2 + x.t, 0), sIdeal = G.reduce((s2, g) => s2 + Math.min(...D.laps.map(o => tS(o, g))), 0);
   if (st.ideal) cornerMap('sMap', D, M => G.map((g, n) => n ? M.gate(g.a).svg : '').join(''), i => LC[src[i].o.i]);
-  $('sNotes').innerHTML = `<div class="idl2"><button class="idl idlA${st.ideal ? ' on' : ''}" id="idlBtn"><span>Ideálne kolo</span><b>${fT(ideal)}</b><small>z porovnávaných kôl · ${st.ideal ? 'ťukni = späť ▲' : 'ťukni = ukáž na mape ▼'}</small></button><div class="idl idlB idlG"><span>Zelené kolo (najrýchlejšie)</span><b>${fT(ref.lap.dur / 1000)}</b><small>rezerva ${fS(ref.lap.dur / 1000 - ideal)} s</small></div></div>`;
+  $('sNotes').innerHTML = `<div class="idl2"><button class="idl idlA${st.ideal ? ' on' : ''}" id="idlBtn"><span>Ideálne kolo</span><b>${fT(ideal)}</b><small>z porovnávaných kôl · ${st.ideal ? 'ťukni = späť ▲' : 'ťukni = ukáž na mape ▼'}</small></button><div class="idl idlB"><span>Ideálne kolo zo sektorov</span><b>${fT(sIdeal)}</b><small>najlepší sektor z porovnávaných kôl</small></div></div>`;
+  $('sBest').innerHTML = `Najrýchlejšie kolo <b>${fT(ref.lap.dur / 1000)}</b>`;
   const idl = st.ideal ? `<div class="gcard idlist"><b>Ideálne kolo je poskladané takto:</b>${src.map((x, i) => `<div class="${kc(x.o.i)}">Zákruta ${i + 1}: <b>${LN[x.o.i]} kolo</b> · ${fS(x.t)} s</div>`).join('')}</div>` : '';
   $('idlBtn').onclick = () => { st.ideal = !st.ideal; render(); };
   if (st.ss != null && st.ss >= G.length) st.ss = null;
