@@ -453,8 +453,11 @@ function dnkItems(c, cls) {
   const runs = st.runs.filter(r => r.cls === cls && r.circuit === c.name), used = new Set(), out = [];
   // Michal 19.12. (telefón): výjazd z MyChronu sa ukázal ako zo stopiek a dvakrát – spájať aj podľa dňa + hh:mm, alebo dňa + najlepšieho kola
   const hm = t => String(t || '').slice(0, 5), bestS = r => { const b = bestLap(r); return b ? b.dur / 1000 : 0; };
-  const match = s => (s.mc && runs.find(r => r.id === s.mc)) || runs.find(r => skDate(r.date) === s.date && hm(r.time) === hm(s.time))
-    || ((s.mc || s.src) ? runs.find(r => skDate(r.date) === s.date && Math.abs(bestS(r) - Math.min(...s.laps)) < 0.002) : null);
+  // Michal 19.12. (telefón, AMZS): výjazd MyChronu mal v telefóne iný názov okruhu/motorku → hľadá sa aj medzi VŠETKÝMI výjazdmi
+  const all = st.runs, sameDay = (r, s) => skDate(r.date) === s.date;
+  const match = s => (s.mc && (runs.find(r => r.id === s.mc) || all.find(r => r.id === s.mc))) || runs.find(r => sameDay(r, s) && hm(r.time) === hm(s.time))
+    || ((s.mc || s.src) ? runs.find(r => sameDay(r, s) && Math.abs(bestS(r) - Math.min(...s.laps)) < 0.002)
+      || all.find(r => sameDay(r, s) && hm(r.time) === hm(s.time) && Math.abs(bestS(r) - Math.min(...s.laps)) < 0.002) : null);
   (c.sessions || []).forEach((s, i) => { if (s.cls !== cls || !s.laps || !s.laps.length) return; const run = match(s);
     if (run && used.has(run.id) && !s.stopky) return; // rovnaký výjazd z MyChronu druhýkrát – v Denníku sa neukáže (dáta ostávajú)
     if (run) used.add(run.id); out.push({ kind: 'm', s, i, run, iso: isoOf(s), time: s.time || '', best: Math.min(...s.laps) }); });
@@ -475,7 +478,7 @@ function dnkRun(it, c, ci, rec) {
   if (run) { const bl = bestLap(run);
     laps = `<div class="chips">${run.laps.map((l, li) => { const k = run.id + '#' + l.n, p0 = pick.indexOf(k), pi = p0 < 0 ? -1 : slot(p0, pick.length);
       return `<button class="chip${l.sel ? '' : ' out'}${l === bl ? ' fast' : ''}${pi >= 0 ? ' ' + kc(pi) : ''}" data-li="${li}" aria-pressed="${pi >= 0}">${pi >= 0 ? '<i></i>' : ''}${l.n}. <b>${fT(l.dur / 1000)}</b>${l === bl ? ' ●' : ''}</button>`; }).join('')}</div><p class="mute" style="margin:0">Ťukni na kolo a môžeš ho pridať do Analýzy.</p>`;
-  } else laps = RD.lapsList(s, riv) + (riv ? '' : s && (s.mc || s.src) ? '<p class="mcnote" style="margin:4px 0">⚠ Podrobné dáta z MyChronu k tomuto výjazdu ešte nie sú v tomto zariadení, preto sa kolo nedá pridať do Analýzy. Nechaj appku otvorenú s internetom – stiahnu sa samé (stav: Okruh → Dáta na internete).</p>' : '<p class="mute" style="margin:0">Kolá zo stopiek majú len čas, do Analýzy sa dajú dať len kolá z MyChronu.</p>');
+  } else laps = RD.lapsList(s, riv) + (riv ? '' : s && (s.mc || s.src) ? '<p class="mcnote" style="margin:4px 0">⚠ Podrobné dáta z MyChronu k tomuto výjazdu ešte nie sú v tomto zariadení, preto sa kolo nedá pridať do Analýzy. Nechaj appku otvorenú s internetom – stiahnu sa samé (stav: Okruh → Dáta na internete).<br><small style="opacity:.7">Pre Clauda: ' + esc(String(s.mc || s.src || '-')) + ' · ' + esc(s.date + ' ' + s.time + ' ' + (s.cls || '')) + ' · v ten deň: ' + esc(st.runs.filter(r => skDate(r.date) === s.date).map(r => r.time.slice(0, 5) + ' ' + r.circuit + ' ' + r.cls).join(', ') || 'nič') + '</small></p>' : '<p class="mute" style="margin:0">Kolá zo stopiek majú len čas, do Analýzy sa dajú dať len kolá z MyChronu.</p>');
   const ed = run && st.editRun === run.id;
   const stp = !riv && src === 'stopky';
   return `<div class="drun${riv ? ' riv' : ''}${stp ? ' stp' : ''}${rec ? ' recr' : ''}" data-ci="${ci}" data-kind="${it.kind}" data-i="${it.i ?? ''}" data-rid="${run ? esc(run.id) : ''}">
