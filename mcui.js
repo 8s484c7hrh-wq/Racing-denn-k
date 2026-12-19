@@ -849,11 +849,14 @@ function trackEdges(D, k0, k1) {
 }
 
 // ---------- Sektory ----------
-// veľké sektory: po ~3 zákrutách, 3–5 sektorov na kolo (Michal 19.12.)
+// 4 sektory (Michal 19.12.): S1 od štartu, ďalšie začínajú na hranici úsekov (v polovici medzi zákrutami, nie v zákrute),
+// čo najbližšie k štvrtinám dĺžky trate
 function bigSectors(D) {
-  const n = D.segs.length, k = n >= 13 ? 5 : n >= 8 ? 4 : Math.min(3, n), G = [];
-  for (let g = 0; g < k; g++) { const f = Math.round(g * n / k), t = Math.round((g + 1) * n / k) - 1; G.push({ f, t, a: D.segs[f][0], b: D.segs[t][1] }); }
-  return G;
+  const n = D.segs.length, k = Math.min(4, n), cut = [0]; // cut = index úseku, ktorým sektor začína
+  for (let q = 1; q < k; q++) { const T = q * NP / k; let bi = -1, bd = 1e9;
+    for (let i = cut[cut.length - 1] + 1; i <= n - (k - q); i++) { const d = Math.abs(D.segs[i][0] - T); if (d < bd) { bd = d; bi = i; } }
+    cut.push(bi); }
+  return cut.map((f, g) => { const t = g + 1 < cut.length ? cut[g + 1] - 1 : n - 1; return { f, t, a: D.segs[f][0], b: D.segs[t][1] }; });
 }
 function renderSectors(D) {
   const ref = D.ref, G = bigSectors(D);
