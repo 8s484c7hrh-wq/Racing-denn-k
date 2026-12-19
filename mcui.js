@@ -371,12 +371,26 @@ function envelope(run) {
   const E = {}; for (const q in B) { const x = B[q].sort((u, v) => u - v); if (x.length >= 8) E[q] = x[Math.floor(x.length * 0.9)]; }
   return (envCache[key] = E);
 }
-function partThrottle(run, L) { const E = envelope(run), a = accelOf(L);
-  return L.v.map((v, k) => { const e = E[L.g[k] + '_' + Math.round(v / 3)]; return e && e >= 0.08 && a[k] > -0.2 && a[k] < 0.5 * e ? 1 : 0; }); }
+// obálka podľa MIESTA na trati (Michal 19.12. Aprilia: štartová rovinka do kopca – naplno, ale zrýchľuje menej):
+// 90. percentil zrýchlenia v tom istom mieste (±2 body) zo všetkých kôl trate s podobnou dĺžkou → kopec, vietor aj povrch sú v nej
+const locCache = {};
+function locEnvelope(run, L) {
+  const key = `${run.circuit}|${run.cls}|${st.runs.length}|${Math.round((L.len || 0) / 30)}`; if (locCache[key]) return locCache[key];
+  const A = []; for (const r of st.runs) if (r.circuit === run.circuit && r.cls === run.cls) for (const M of r.laps) if (M.sel !== false && M.v && Math.abs((M.len || 0) - (L.len || 0)) < (L.len || 1) * 0.05) A.push(accelOf(M));
+  const n = L.v.length, out = new Array(n).fill(null);
+  if (A.length >= 5) for (let k = 0; k < n; k++) { const x = []; for (const a of A) for (let j = Math.max(0, k - 2); j <= Math.min(n - 1, k + 2); j++) if (a[j] != null) x.push(a[j]); x.sort((u, v) => u - v); out[k] = x[Math.floor(x.length * 0.9)]; }
+  return (locCache[key] = out);
+}
+function partThrottle(run, L) { const E = envelope(run), EL = locEnvelope(run, L), a = accelOf(L);
+  return L.v.map((v, k) => { let e = E[L.g[k] + '_' + Math.round(v / 3)]; if (e && EL[k] != null) e = Math.min(e, EL[k]); return e && e >= 0.08 && a[k] > -0.2 && a[k] < 0.5 * e ? 1 : 0; }); }
 // fáza v každom bode kola: 0 = plyn (zrýchľuje), 1 = nezrýchľuje (plachtí / drží / jemne uberá), 2 = brzdí (≥0,2 g)
 const PHC = ['#1f9d55', '#4fc3f7', '#8b1a2b'];
 function phases(o) { const L = o.lap, a = accelOf(L), p = partThrottle(o.run, L), n = L.v.length;
-  const ph = a.map((x, k) => x <= -0.3 ? 2 : (p[k] || x < 0.03) ? 1 : 0); // pod 0,3 g to môže byť aj samotné ubratie plynu (vzor BRK)
+  const EL = locEnvelope(o.run, L), rmx = Math.max(...L.r);
+  // plyn = zrýchľuje (≥0,03 g, alebo do kopca / na konci rovinky aspoň polovicu toho, čo na tom mieste v najlepších kolách),
+  // alebo drží vysoké otáčky bez spomaľovania (koniec rovinky pri obmedzovači)
+  const gas = (x, k) => !p[k] && (x >= 0.03 || (x > 0.005 && EL[k] != null && x >= 0.5 * EL[k]) || (x > -0.03 && L.r[k] >= 0.95 * rmx));
+  const ph = a.map((x, k) => x <= -0.3 ? 2 : gas(x, k) ? 0 : 1); // pod 0,3 g to môže byť aj samotné ubratie plynu (vzor BRK)
   // zákruta, kde len ubral plyn (priemer < BRK), je celá svetlomodrá – nie bordová (Michal 19.12. DlhaK 3, 5, 6, 11)
   for (const s of o.s || []) if (s.nob) for (let k = s.kb; k <= s.kmin; k++) if (ph[k] === 2) ph[k] = 1;
   return ph.map((_, k) => { const w = []; for (let j = k - 2; j <= k + 2; j++) w.push(ph[Math.max(0, Math.min(n - 1, j))]); w.sort(); return w[2]; }); }
