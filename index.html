@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f6f1e9,#111214);--card:light-dark(#fff,#1c1d21);--ink:light-dark(#1f2328,#f1f1ee);--mute:light-dark(#62645f,#a3a59f);--line:light-dark(#e4d9c8,#33353a);--red:#e8892b;--green:#1f9d55;--orange:#e07b00;--red2:#b5611a;--peach:#fbe3cb}
+:root{color-scheme:light dark;--bg:light-dark(#f3e3d3,#111214);--card:light-dark(#fff,#1c1d21);--ink:light-dark(#1b2a4a,#f1f1ee);--mute:light-dark(#4a6fa5,#a3a59f);--line:light-dark(#d3dceb,#33353a);--red:#e8892b;--green:#1f9d55;--orange:#e07b00;--navy:#1b2a4a;--steel:#4a6fa5;--sand:#f3e3d3;--sandl:light-dark(#faf1e8,#25262b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
@@ -246,6 +246,30 @@ table.gt .gv2{color:var(--mute);font-size:15px;font-weight:600}table.gt tr.gshif
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .brand{height:15px;vertical-align:-1px;background:#fff;border-radius:5px;padding:3px 5px;margin-right:2px}
+
+/* Michal 19.12.: farebná schéma č. 6 – oranžová + tmavomodrá (navy #1b2a4a, oceľová #4a6fa5, piesková #f3e3d3, biela). Farby kôl a mapy sa nemenia. */
+header{background:light-dark(var(--navy),var(--red));border-bottom:4px solid var(--red)}
+.cls button.on{background:var(--red);border-color:var(--red);color:#fff}
+section{border:0;box-shadow:0 1px 3px light-dark(#1b2a4a1f,#0000)}
+h2{color:var(--ink)}
+.mtabs button{border:2px solid light-dark(#c3d0e4,#33353a);color:var(--ink)}
+.mtabs button.on{background:var(--navy);color:#fff;border-color:var(--navy);box-shadow:inset 0 -4px 0 var(--red)}
+#tap{background:light-dark(var(--navy),#141414)}
+.laps li{background:var(--sandl)}
+.zitem{border:2px solid light-dark(#c3d0e4,#33353a);border-left:6px solid var(--red)}
+.zitem.zon{border-color:var(--navy);border-left-color:var(--red)}
+.zitem.zon .zbtn{background:var(--sandl)}
+.zbtn b{color:var(--ink)}.zbtn span{color:var(--mute)}.zbtn i{color:var(--red)}
+.zlh{color:var(--ink)}
+.anl{border:2px solid var(--navy);padding:0;overflow:hidden}
+.anl>summary{background:light-dark(var(--navy),#25262b);color:#fff;padding:14px}
+.anl>summary span{color:#f3e3d3}
+.anl>.anlp,.anl>.why{margin-left:14px;margin-right:14px}.anl>.anlp{margin-top:10px}.anl>.why{margin-bottom:12px;padding-inline-start:34px}
+.info>summary{color:var(--steel)}
+.info .ez b{color:var(--ink)}.info .ez span{color:light-dark(#2c3e60,#ccc)}
+.info .ezok{border-color:var(--navy);background:var(--sandl)}
+.gch b{color:var(--ink)}
+.gcard{border-color:light-dark(#c3d0e4,#33353a)}
 </style>
 </head>
 <body>
