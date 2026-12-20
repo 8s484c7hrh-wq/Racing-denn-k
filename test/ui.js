@@ -162,6 +162,22 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   t('Denník: variant trate na tom istom mieste s inou dĺžkou ostane zvlášť (Michal 20.12. Třinec)', dup.variant, JSON.stringify(dup));
   await p.evaluate(() => { RD.db.circuits = RD.db.circuits.filter(c => c.id !== 'cvar'); RD.save(); });
   await p.click('nav >> text=Okruh'); await W(200);
+  // Michal 20.12.: harmonogram v telefóne → tablet s odpočtom (tablet len číta)
+  await p.click('nav >> text=Stopky'); await W(300);
+  await p.evaluate(() => { document.getElementById('harmSec').open = true; }); await W(200);
+  await p.click('#hAdd'); await W(150);
+  const hp = await p.evaluate(() => { const r = HARM.parse('09:30 - 09:45 Volny trening 1 MiniGP 110\n10.10 Kvalifikacia Junior GP110\nObed'); return r.length === 2 && r[1].t === '10:10' && HARM.data.items.length >= 1 && /^[A-Za-z0-9]{16}$/.test(HARM.data.code); });
+  await p.click('[data-hs="10"]'); await W(150);
+  t('Harmonogram: pridať výjazd, čítanie časov z fotky, meškanie +10 min (Michal 20.12.)', hp && await p.evaluate(() => HARM.data.shift === 10));
+  { const c3 = await b.newContext({ viewport: { width: 1280, height: 800 } }); const tp = await c3.newPage(); tp.on('pageerror', e => errs.push(e.message));
+    const now = new Date(Date.now() + 4 * 60000 + 30000), pd = n => String(n).padStart(2, '0'), date = `${now.getFullYear()}-${pd(now.getMonth() + 1)}-${pd(now.getDate())}`;
+    const doc = { date, shift: 0, items: [{ t: pd(now.getHours()) + ':' + pd(now.getMinutes()), name: 'Tréning 2' }] };
+    await tp.route('**/firestore.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ fields: { s: { stringValue: JSON.stringify(doc) } } }) }));
+    await tp.goto(URL.replace('index.html', 'tablet.html#TESTCODE12345678')); await tp.waitForTimeout(1200); await tp.click('#goBtn'); await tp.waitForTimeout(500);
+    const tb = await tp.evaluate(() => ({ cls: document.body.className, cd: document.getElementById('cd').textContent, what: document.getElementById('what').textContent }));
+    t('Tablet: veľký odpočet do výjazdu, pod 5 min červený (Michal 20.12.)', /^r/.test(tb.cls) && /^[34]:\d\d$/.test(tb.cd) && tb.what === 'Tréning 2', JSON.stringify(tb));
+    await c3.close(); }
+  await p.click('nav >> text=Okruh'); await W(200);
   // Michal 20.12.: na telefóne bez nahrávania MyChronu, len veta + fotka výsledkov
   { const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await c2.addInitScript(() => { window.FB = undefined; });
     const q = await c2.newPage(); q.on('pageerror', e => errs.push(e.message)); await q.goto(URL); await q.waitForTimeout(2000);

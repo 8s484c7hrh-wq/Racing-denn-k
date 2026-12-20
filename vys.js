@@ -249,7 +249,7 @@
     $('mcRuns').addEventListener('click', e => { const b = e.target.closest('[data-vd]'); if (b) { e.stopPropagation(); del(b); } });
   }
   const G = typeof window !== 'undefined' ? window : globalThis;
-  G.VYS = { parse, dateOfText, dateOfBytes, forDays, html, files, pbUp, get items() { return items; } };
+  G.VYS = { parse, dateOfText, dateOfBytes, forDays, html, files, pbUp, ocr: (f, say) => ocr(f, say || (() => {})), get items() { return items; } };
   if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init(); }
   if (typeof module !== 'undefined') module.exports = G.VYS;
 })();

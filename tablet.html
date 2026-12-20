@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b2a4a">
+<title>LapCoach – odpočet výjazdu</title>
+<link rel="icon" href="icon-192.png">
+<style>
+/* Tablet v boxe (Michal 20.12.): len odpočet do ďalšieho výjazdu, veľké písmo, farba podľa času, pípanie. Nič iné z appky. */
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#1b2a4a;color:#fff;transition:background .6s;display:flex;flex-direction:column;overflow:hidden}
+body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}body.r.blink{animation:bl 1s steps(2) infinite}
+@keyframes bl{50%{background:#7a1010}}
+.top{display:flex;justify-content:space-between;align-items:center;padding:2vh 3vw;font-size:clamp(18px,3.2vw,34px);font-weight:700;opacity:.92}
+.main{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 3vw}
+.lbl{font-size:clamp(22px,4.5vw,52px);font-weight:700;letter-spacing:.02em}
+.cd{font-size:clamp(90px,24vw,330px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;margin:1vh 0}
+.what{font-size:clamp(24px,5vw,60px);font-weight:800}
+.when{font-size:clamp(20px,3.6vw,42px);opacity:.92;margin-top:.5vh}
+.next{padding:1.5vh 3vw 3vh;font-size:clamp(18px,3vw,32px);display:grid;gap:.6vh}
+.next div{display:flex;gap:2vw;background:#00000026;border-radius:12px;padding:1vh 2vw}.next b{min-width:5ch}
+.st{font-size:clamp(14px,2.2vw,22px);opacity:.85}
+#go{position:fixed;inset:0;background:#1b2a4a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:5vw;z-index:9}
+#go button{font-size:clamp(28px,6vw,64px);font-weight:800;background:#e8892b;color:#fff;border:0;border-radius:24px;padding:3vh 8vw}
+#go p{font-size:clamp(18px,3vw,30px);max-width:30em}
+</style>
+</head>
+<body>
+<div id="go"><button id="goBtn">▶ Spustiť</button><p>Tablet potom nezhasne a bude pípať 10, 5, 2 a 1 minútu pred výjazdom.</p></div>
+<div class="top"><span id="clock">--:--</span><span id="st" class="st"></span></div>
+<div class="main"><div class="lbl" id="lbl">Načítavam harmonogram…</div><div class="cd" id="cd"></div><div class="what" id="what"></div><div class="when" id="when"></div></div>
+<div class="next" id="next"></div>
+<script>
+(function () {
+  'use strict';
+  const KEY = 'AIzaSyBeLrc29awvbwFxc-eVBBzMVjKyVWgQgCU', PRJ = 'racing-dennik';
+  const code = (location.hash || '').slice(1).replace(/[^A-Za-z0-9]/g, '');
+  const $ = id => document.getElementById(id), pad = n => String(n).padStart(2, '0');
+  let H = null, lastOk = 0, err = '', beeped = {}, actx = null, lock = null;
+  try { H = JSON.parse(localStorage.getItem('tablet.h.' + code)); lastOk = +localStorage.getItem('tablet.at.' + code) || 0; } catch (e) {}
+
+  async function load() {
+    if (!code) { err = 'Chýba kód tabletu v adrese.'; return; }
+    try {
+      const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PRJ}/databases/(default)/documents/d/h_${code}?key=${KEY}`, { cache: 'no-store' });
+      if (r.status === 404) { err = 'Harmonogram ešte nebol poslaný z telefónu.'; return; }
+      if (!r.ok) { err = r.status === 403 ? 'Tablet nemá povolenie čítať (pravidlo vo Firebase).' : 'Chyba ' + r.status; return; }
+      const j = await r.json(), s = j.fields && j.fields.s && j.fields.s.stringValue; if (!s) return;
+      H = JSON.parse(s); lastOk = Date.now(); err = '';
+      localStorage.setItem('tablet.h.' + code, s); localStorage.setItem('tablet.at.' + code, lastOk);
+    } catch (e) { err = 'bez internetu'; }
+  }
+  const at = (date, t, shift) => { const [y, mo, d] = date.split('-').map(Number), [h, mi] = t.split(':').map(Number); return new Date(y, mo - 1, d, h, mi + (shift || 0)).getTime(); };
+  const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}:${pad(m)}:${pad(x)}` : `${m}:${pad(x)}`; };
+  const hm = ms => { const d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  function beep(n) {
+    if (!actx) return;
+    for (let i = 0; i < n; i++) { const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + i * 0.35; o.frequency.value = 1000; o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.9, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25); o.start(t0); o.stop(t0 + 0.3); }
+  }
+  function tick() {
+    const now = Date.now(), d = new Date(now); $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    $('st').textContent = (err ? '⚠ ' + err + (lastOk ? ' · ' : '') : '') + (lastOk ? 'harmonogram z ' + hm(lastOk) : '') + (H && H.shift ? ` · meškanie ${H.shift > 0 ? '+' : ''}${H.shift} min` : '');
+    const items = H && H.items ? H.items.map(x => ({ ...x, ms: at(H.date, x.t, H.shift) })).sort((a, b) => a.ms - b.ms) : [];
+    const up = items.filter(x => x.ms > now), cur = items.filter(x => x.ms <= now && now - x.ms < 10 * 60000).pop(), nx = up[0];
+    document.body.className = '';
+    if (!nx) {
+      $('lbl').textContent = items.length ? 'Dnes už žiadny výjazd' : (err || 'Harmonogram je prázdny'); $('cd').textContent = ''; $('what').textContent = cur ? 'Na trati: ' + cur.name : ''; $('when').textContent = ''; $('next').innerHTML = ''; return;
+    }
+    const left = nx.ms - now, min = left / 60000;
+    document.body.className = min > 15 ? 'g' : min > 5 ? 'o' : 'r' + (min <= 2 ? ' blink' : '');
+    $('lbl').textContent = 'Do výjazdu'; $('cd').textContent = fmt(left);
+    $('what').textContent = nx.name || 'Výjazd'; $('when').textContent = 'štart ' + hm(nx.ms) + (cur ? ' · teraz na trati: ' + cur.name : '');
+    $('next').innerHTML = up.slice(1, 4).map(x => `<div><b>${hm(x.ms)}</b><span>${String(x.name || '').replace(/[<&]/g, '')}</span></div>`).join('');
+    for (const [m, n] of [[10, 1], [5, 2], [2, 3], [1, 3]]) { const k = nx.ms + '|' + m; if (min <= m && min > m - 0.5 && !beeped[k]) { beeped[k] = 1; beep(n); } }
+    const k0 = nx.ms + '|0'; if (left < 1500 && !beeped[k0]) { beeped[k0] = 1; beep(5); }
+  }
+  async function wake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+  $('goBtn').onclick = () => {
+    try { actx = new (window.AudioContext || window.webkitAudioContext)(); beep(1); } catch (e) {}
+    wake(); $('go').hidden = true; $('go').style.display = 'none';
+    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { wake(); load().then(tick); } });
+  addEventListener('online', () => load().then(tick));
+  load().then(tick); setInterval(tick, 250); setInterval(load, 20000);
+  window.TAB = { load, tick, get data() { return H; } };
+})();
+</script>
+</body>
+</html>

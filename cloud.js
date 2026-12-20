@@ -234,6 +234,11 @@ function init() {
   document.addEventListener('visibilitychange', () => { if (ok() && document.visibilityState === 'hidden') sync(); if (ok() && document.visibilityState === 'visible') soon(3000); });
   setInterval(() => ok() && !busy && soon(1000), 10 * 60 * 1000);
 }
-window.CLOUD = { sync: () => sync(), merge3, hash, get user() { return user; } };
+// harmonogram pre tablet (Michal 20.12.): samostatný dokument d/h_<tajný kód>, tablet ho len číta (pravidlo vo Firebase)
+async function putDoc(id, data) {
+  if (!user) throw new Error('Nie si prihlásený – ⚙️ Nastavenia → Dáta na internete.');
+  await start(); const F = window.FB, b = F.writeBatch(fs); b.set(F.doc(fs, 'd', id), data); await b.commit();
+}
+window.CLOUD = { sync: () => sync(), merge3, hash, putDoc, get user() { return user; } };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
