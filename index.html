@@ -293,9 +293,7 @@ h2{color:var(--ink)}
       <div id="rq" class="rq" hidden><p class="vq">Koho si meral? Číslo alebo meno súpera</p>
         <div class="form"><label>Číslo motorky<input id="rq_num" inputmode="numeric" placeholder="napr. 26"></label><label>Meno<input id="rq_name" placeholder="napr. Novák"></label></div>
         <p id="rqMsg" class="rqmsg" hidden>⚠ Najprv napíš číslo alebo meno súpera, potom ulož.</p>
-        <p class="vq" style="margin-top:12px">Kam ho zaradiť?</p>
-        <div class="btns"><button type="button" data-cmp="1" class="on">Medzi naše výjazdy (modrou)</button><button type="button" data-cmp="0">Len medzi súperov</button></div>
-        <p class="mute" style="margin:0">Modrý výjazd súpera uvidíš medzi našimi a porovnáš. Keď ho už nepotrebuješ, vymažeš ho.</p></div>
+        <p class="mute" style="margin:0">Súper sa uloží do Denníka k tomuto okruhu, medzi Matiasove výjazdy podľa času, modrou farbou s menom a číslom. Keď ho už nepotrebuješ, vymažeš ho.</p></div>
       <div id="ask" class="ask">
         <p class="vq">Nahrať údaje o jazde?</p>
         <div class="btns"><button class="main voice" id="recBtn" type="button">🎤 Nahrať údaje</button><button id="skipBtn" type="button">Uložiť bez diktovania</button></div>
@@ -521,7 +519,7 @@ if (!db.cls) db.cls = '110';
 if (!db.bikes.includes(db.cls)) db.bikes.push(db.cls);
 for (const c of db.circuits) {
   for (const s of c.sessions || []) if (!s.cls) s.cls = '110';
-  for (const s of c.rivals || []) if (!s.cls) s.cls = '110';
+  for (const s of c.rivals || []) { if (!s.cls) s.cls = '110'; s.cmp = true; } // Michal 20.12.: súper vždy v Denníku, žiadny zvláštny zoznam
   if (!c.pbs) { c.pbs = {}; if (c.pb != null) c.pbs['110'] = { t: c.pb, note: c.pbNote || '' }; }
   if (!c.goals) { c.goals = {}; if (c.goal != null) c.goals['110'] = c.goal; }
 }
@@ -888,7 +886,7 @@ $('saveBtn').addEventListener('click', () => {
   db.cls = bike;
   const base = { date: new Date(run.wall).toLocaleDateString('sk'), time: new Date(run.wall).toLocaleTimeString('sk', { hour: '2-digit', minute: '2-digit' }), type: f('type'), cls: bike, laps: run.laps.map(t => Math.round(t * 10) / 10), note: f('note') };
   if (who === 'r') {
-    (cur.rivals = cur.rivals || []).push({ ...base, cmp: rivCmp, num: $('rq_num').value.trim(), name: $('rq_name').value.trim() });
+    (cur.rivals = cur.rivals || []).push({ ...base, cmp: true, num: $('rq_num').value.trim(), name: $('rq_name').value.trim() });
   } else {
     const s = { ...base, brand: f('brand'), tyre: f('tyre'), tcond: f('tcond'), front: f('front'), rear: f('rear'), pf: f('pf'), pr: f('pr'), air: f('air'), wx: f('wx') };
     cur.sessions.push(s);
@@ -1000,8 +998,6 @@ $('skipBtn').addEventListener('click', () => $('saveBtn').click());
 $('manSave').addEventListener('click', () => $('saveBtn').click());
 
 // súper: kam zaradiť
-let rivCmp = true;
-$('rq').addEventListener('click', e => { const b = e.target.closest('button[data-cmp]'); if (!b) return; rivCmp = b.dataset.cmp === '1'; for (const x of $('rq').querySelectorAll('button')) x.classList.toggle('on', x === b); });
 // mazanie výjazdu (2 ťuknutia) a porovnanie súpera
 function sortKey(s) { const m = String(s.date).match(/(\d+)\.\s*(\d+)\.\s*(\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')} ${s.time || ''}` : ''; }
 function delSession(kind, i) {
