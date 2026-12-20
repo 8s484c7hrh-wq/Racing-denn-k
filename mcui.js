@@ -990,8 +990,8 @@ function brakeZoom(D, i) {
   g += `<g transform="translate(16 ${M.H - 18})"><line x1="0" x2="${px}" y1="0" y2="0" stroke="var(--ink)" stroke-width="4"/><line x1="0" x2="0" y1="-6" y2="6" stroke="var(--ink)" stroke-width="2"/><line x1="${px}" x2="${px}" y1="-6" y2="6" stroke="var(--ink)" stroke-width="2"/><text x="${px + 8}" y="5" class="ax" text-anchor="start">5 m</text></g>`;
   M.fin(g);
   $('bZoomTitle').innerHTML = `<div class="zkey"><span><svg width="26" height="22"><line x1="13" y1="2" x2="13" y2="20" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/></svg> <b>čiarka</b> = ubral plyn</span><span><svg width="26" height="22"><circle cx="13" cy="11" r="9" fill="var(--ink)"/></svg> <b>guľôčka</b> = začal brzdiť</span><span><svg width="26" height="22"><rect x="5" y="3" width="16" height="16" fill="var(--ink)"/></svg> <b>štvorček</b> = pustil brzdu</span><span><svg width="26" height="22"><circle cx="13" cy="11" r="6" fill="var(--ink)" stroke="var(--mute)" stroke-width="0"/></svg> <b>čierna bodka</b> = vrchol zákruty</span><span class="sm mute">Farba značky = farba kola.</span></div>`;
-  $('bZoomLeg').innerHTML = D.laps.map(o => { const s = o.s[i], dm = D.m(s.kb) - D.m(r.kb); return `<li>${chip(o.i)} ${num(o.i, o.i ? (Math.abs(dm) <= 2 ? 'ubral plyn na rovnakom mieste' : `ubral plyn o ${Math.abs(dm)} m ${dm < 0 ? 'skôr' : 'neskôr'}`) : `ubral plyn ${D.m(r.kmin) - D.m(s.kb)} m pred vrcholom zákruty`)}, ${Math.round(s.vmax)} km/h → v zákrute ${Math.round(s.vmin)} km/h<br><span class="sm">${s.nob ? 'tu len ubral plyn, bez brzdy' : `po ubratí plynu plachtí ${num(o.i, (D.m(s.kB) - D.m(s.kb)) + ' m')}, brzdu pustí ${num(o.i, (D.m(s.kmin) - D.m(s.kR)) + ' m')} pred vrcholom`}</span></li>`; }).join('')
-    + `<li class="sm">Najlepší prejazd tejto zákruty (${esc(D.target[i].w)}): v strede <b>${Math.round(D.target[i].v)} km/h</b>, výjazd <b>${Math.round(D.target[i].e)} km/h</b></li>`;
+  // Michal 20.12.: rozpísaný text pod mapkou zrušený – všetko je v prehľade kôl pod ňou
+  $('bZoomLeg').innerHTML = ''; $('bZoomLeg').hidden = true;
 }
 // ---------- Zákruty ----------
 function renderCorners(D) {

@@ -45,6 +45,7 @@ const ignore = e => /overpass|nominatim|ERR_FAILED|ERR_TUNNEL|CORS|Failed to loa
           if (t === 'prevody' && !el.querySelector('.gnum')) return 'chýba Prevod v číslach (Michal 20.12.)';
           if (t === 'brzdy' && el.querySelector('.lrep') && el.querySelector('.lrp li.b .ln') && !el.querySelector('.lrp li.b em')) return 'tvrdé brzdy bez šípky ▲/▼ (Michal 20.12.)';
           if (t === 'zakruty' && el.querySelector('.zon') && !el.querySelector('.zon .ztab')) return 'detail zákruty bez tabuľky (Michal 20.12.)';
+          if (t === 'brzdy' && document.querySelector('#bZoomLeg li')) return 'pod mapkou zákruty je zase rozpísaný text (Michal 20.12.)';
           if (t === 'prevody') { const xb = el.querySelectorAll('.gexit button[data-z]'); if (!xb.length || el.querySelectorAll('.gexit button.def').length !== 1 || el.querySelectorAll('.gexit button.on').length !== 1 || el.querySelectorAll('.gnum .gnr[data-k] .gxb').length !== 4) return 'výjazd: chýba výber zákruty (4 tabuľky s tlačidlami, výjazd 1 predvolená) (Michal 20.12.)';  if ([...el.querySelectorAll('.gnum .gxb button')].some(b => b.classList.contains('on') !== b.classList.contains('def'))) return 'Prevod v číslach: po vykreslení nie sú len predvolené zákruty (Michal 20.12.)'; }
           if (t === 'brzdy' && pick.length > 1 && !el.querySelector('.lrep')) return 'chýba rozbor po kolách (Michal 20.12.)';
           const m = tx.match(/.{0,30}(NaN|undefined|Infinity|null m|\[object).{0,20}/); return m ? 'v texte: ' + m[0].replace(/\s+/g, ' ') : ''; }, [pick, t, k.split('|')[1]]);
