@@ -100,7 +100,7 @@
         <p>1. Na tablete otvor v Chrome túto adresu (pošli si ju napríklad správou):</p>
         <p class="hurl">${esc(tabUrl())}</p>
         <div class="btns"><button type="button" class="main" id="hShare">📤 Poslať adresu na tablet / telefón</button></div>
-        <p>2. Na tablete ťukni „Spustiť“ – tablet nezhasne a bude pípať 10, 6, 3 a 1 minútu pred výjazdom.</p>
+        <p>2. Na tablete ťukni „Spustiť“ – tablet nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (6 min), 4× pri červenej (3 min).</p>
         <p>3. Tablet vidí len harmonogram, nič iné z appky.</p></details>`;
   }
 
