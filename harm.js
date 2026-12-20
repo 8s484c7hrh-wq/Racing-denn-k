@@ -32,12 +32,12 @@
       ${picks ? `<div class="hpick"><p><b>Z fotky:</b> zaškrtnuté sú výjazdy triedy ${esc(RD.cls)}. Skontroluj a ťukni Pridať.</p>
         ${picks.map((x, i) => `<label class="hpk"><input type="checkbox" data-pk="${i}"${x.on ? ' checked' : ''}><b>${esc(x.t)}</b> ${esc(x.name)}</label>`).join('') || '<p>Na fotke som nenašiel žiadne časy. Zadaj ich ručne.</p>'}
         <div class="btns"><button class="main" type="button" id="hPickAdd">Pridať zaškrtnuté</button><button type="button" id="hPickNo">Zrušiť</button></div></div>` : ''}
-      <div class="hlist">${items.map(x => `<div class="hit"><input type="time" data-ht="${esc(x.id)}" value="${esc(x.t)}"><input data-hn="${esc(x.id)}" value="${esc(x.name)}" placeholder="napr. Tréning 2"><button type="button" class="hdel" data-hx="${esc(x.id)}" aria-label="Vymazať">✕</button></div>`).join('') || '<p class="mute">Zatiaľ žiadne výjazdy. Odfoť harmonogram alebo pridaj ručne.</p>'}</div>
+      <div class="hlist">${items.map(x => `<div class="hit"><input type="time" data-ht="${esc(x.id)}" value="${esc(x.t)}"><input data-hn="${esc(x.id)}" value="${esc(x.name)}" placeholder="napr. 110"><button type="button" class="hdel" data-hx="${esc(x.id)}" aria-label="Vymazať">✕</button></div>`).join('') || '<p class="mute">Zatiaľ žiadne výjazdy. Odfoť harmonogram alebo pridaj ručne.</p>'}</div>
       <div class="btns"><button type="button" id="hAdd">＋ Pridať výjazd</button><button type="button" id="hPhoto">📷 Odfoť harmonogram</button></div>
       <input type="file" id="hFile" accept="image/*" hidden>
       <div class="hshift"><span>Meškanie: <b>${h.shift > 0 ? '+' : ''}${h.shift} min</b></span><button type="button" data-hs="-5">−5</button><button type="button" data-hs="5">+5</button><button type="button" data-hs="10">+10</button>${h.shift ? '<button type="button" data-hs="0">0</button>' : ''}</div>
       <button class="main hsend" type="button" id="hSend">📡 Poslať na tablet</button>
-      <p id="hMsg" class="hmsg">${esc(h.msg || '')}</p>
+      <p id="hMsg" class="hmsg ${h.msgK || ''}">${esc(h.msg || '')}</p>
       <details class="info"${h.sent ? " open" : ""}><summary>📱 Ako zapnúť tablet</summary>
         <p>1. Na tablete otvor v Chrome túto adresu (pošli si ju napríklad správou):</p>
         <p class="hurl">${esc(tabUrl())}</p>
@@ -48,12 +48,13 @@
 
   async function send(quiet) {
     const h = H(); if (busy) return; busy = true;
+    h.msg = '⏳ Posielam na tablet…'; h.msgK = 'hwait'; draw();
     const data = { date: h.date, shift: h.shift || 0, cls: RD.cls, items: h.items.map(x => ({ t: x.t, name: x.name })).sort((a, b) => a.t.localeCompare(b.t)), at: Date.now() };
     try {
       if (!window.CLOUD || !CLOUD.putDoc) throw new Error('Dáta na internete nie sú pripravené.');
       await CLOUD.putDoc('h_' + h.code, { s: JSON.stringify(data) });
-      const d = new Date(); h.msg = `✓ Poslané na tablet o ${pad(d.getHours())}:${pad(d.getMinutes())}.`; h.sent = 1;
-    } catch (e) { h.msg = '⚠ Neposlalo sa: ' + (navigator.onLine === false ? 'nie je internet.' : (e && e.message) || 'chyba'); }
+      const d = new Date(); h.msg = `✓ Odoslané na tablet o ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` + (h.shift ? ` · meškanie ${h.shift > 0 ? '+' : ''}${h.shift} min` : ''); h.msgK = 'hok'; h.sent = 1;
+    } catch (e) { h.msgK = 'hbad'; h.msg = '⚠ Neodoslalo sa: ' + (navigator.onLine === false ? 'nie je internet.' : (e && e.message) || 'chyba'); }
     busy = false; RD.save(); draw();
   }
 
@@ -72,12 +73,12 @@
     sec.addEventListener('toggle', () => { if (sec.open) draw(); });
     sec.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return; const h = H();
-      if (b.id === 'hAdd') { const last = h.items.slice().sort((a, b) => a.t.localeCompare(b.t)).pop(); h.items.push({ id: rid(6), t: last ? last.t : '09:00', name: '' }); RD.save(); draw(); }
+      if (b.id === 'hAdd') { const last = h.items.slice().sort((a, b) => a.t.localeCompare(b.t)).pop(); h.items.push({ id: rid(6), t: last ? last.t : '09:00', name: last && last.name ? last.name : String(RD.cls || '') }); RD.save(); draw(); }
       else if (b.id === 'hPhoto') $('hFile').click();
       else if (b.dataset.hx) { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Naozaj?'; b.classList.add('main'); return; } h.items = h.items.filter(x => x.id !== b.dataset.hx); RD.save(); draw(); }
       else if (b.id === 'hPickAdd') { for (const x of picks || []) if (x.on) h.items.push({ id: rid(6), t: x.t, name: x.name }); picks = null; RD.save(); draw(); }
       else if (b.id === 'hPickNo') { picks = null; draw(); }
-      else if (b.dataset.hs != null) { const v = +b.dataset.hs; h.shift = v === 0 ? 0 : (h.shift || 0) + v; RD.save(); draw(); if (h.sent) send(true); }
+      else if (b.dataset.hs != null) { const v = +b.dataset.hs; h.shift = v === 0 ? 0 : (h.shift || 0) + v; RD.save(); draw(); if (h.sent) send(true); else { h.msg = 'Meškanie zmenené – ťukni Poslať na tablet.'; h.msgK = 'hwait'; draw(); } }
       else if (b.id === 'hSend') send();
       else if (b.id === 'hShare') { const u = tabUrl(); if (navigator.share) navigator.share({ title: 'LapCoach – tablet', url: u }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(u).then(() => { b.textContent = '✓ Skopírované'; }); }
     });

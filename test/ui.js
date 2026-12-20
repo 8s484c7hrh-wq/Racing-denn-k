@@ -169,6 +169,12 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   const hp = await p.evaluate(() => { const r = HARM.parse('09:30 - 09:45 Volny trening 1 MiniGP 110\n10.10 Kvalifikacia Junior GP110\nObed'); return r.length === 2 && r[1].t === '10:10' && HARM.data.items.length >= 1 && /^[A-Za-z0-9]{16}$/.test(HARM.data.code); });
   await p.click('[data-hs="10"]'); await W(150);
   t('Harmonogram: pridať výjazd, čítanie časov z fotky, meškanie +10 min (Michal 20.12.)', hp && await p.evaluate(() => HARM.data.shift === 10));
+  // Michal 20.12.: každé odoslanie viditeľne potvrdiť (zelený rámik s časom)
+  await p.evaluate(() => { window.__cl = window.CLOUD; window.CLOUD = { putDoc: async () => {} }; }); await p.click('#hSend'); await W(300);
+  t('Harmonogram: po odoslaní zelené potvrdenie s časom (Michal 20.12.)', await p.evaluate(() => { const m = document.getElementById('hMsg'); return m.classList.contains('hok') && /Odoslané na tablet o \d\d:\d\d/.test(m.textContent); }));
+  await p.click('[data-hs="5"]'); await W(300);
+  t('Harmonogram: zmena meškania sa odošle sama a potvrdí (Michal 20.12.)', await p.evaluate(() => /meškanie \+15 min/.test(document.getElementById('hMsg').textContent)));
+  await p.evaluate(() => { window.CLOUD = window.__cl; });
   { const c3 = await b.newContext({ viewport: { width: 1280, height: 800 } }); const tp = await c3.newPage(); tp.on('pageerror', e => errs.push(e.message));
     const now = new Date(Date.now() + 4 * 60000 + 30000), pd = n => String(n).padStart(2, '0'), date = `${now.getFullYear()}-${pd(now.getMonth() + 1)}-${pd(now.getDate())}`;
     const doc = { date, shift: 0, items: [{ t: pd(now.getHours()) + ':' + pd(now.getMinutes()), name: 'Tréning 2' }] };

@@ -15,12 +15,12 @@ body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}bo
 .top{display:flex;justify-content:space-between;align-items:center;padding:2vh 3vw;font-size:clamp(18px,3.2vw,34px);font-weight:700;opacity:.92}
 .main{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 3vw}
 .lbl{font-size:clamp(22px,4.5vw,52px);font-weight:700;letter-spacing:.02em}
-.cd{font-size:clamp(90px,24vw,330px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;margin:1vh 0}
+.cd{font-size:min(31vw,62vh);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;margin:1vh 0}
 .what{font-size:clamp(24px,5vw,60px);font-weight:800}
 .when{font-size:clamp(20px,3.6vw,42px);opacity:.92;margin-top:.5vh}
 .next{padding:1.5vh 3vw 3vh;font-size:clamp(18px,3vw,32px);display:grid;gap:.6vh}
 .next div{display:flex;gap:2vw;background:#00000026;border-radius:12px;padding:1vh 2vw}.next b{min-width:5ch}
-.st{font-size:clamp(14px,2.2vw,22px);opacity:.85}
+.st{font-size:clamp(14px,2.2vw,22px);opacity:.85}@media (max-height:500px){.next,.lbl{display:none}.cd{margin:0;font-size:min(31vw,72vh)}.top{padding:1vh 3vw}}
 #go{position:fixed;inset:0;background:#1b2a4a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:5vw;z-index:9}
 #go button{font-size:clamp(28px,6vw,64px);font-weight:800;background:#e8892b;color:#fff;border:0;border-radius:24px;padding:3vh 8vw}
 #go p{font-size:clamp(18px,3vw,30px);max-width:30em}
