@@ -97,9 +97,11 @@
       <button class="main hsend" type="button" id="hSend">📡 Poslať na tablet</button>
       <p id="hMsg" class="hmsg ${h.msgK || ''}">${esc(h.msg || '')}</p>
       <details class="info"${h.sent ? " open" : ""}><summary>📱 Ako zapnúť tablet</summary>
-        <p>1. Na tablete otvor v Chrome túto adresu (pošli si ju napríklad správou):</p>
+        <p>1. Ťukni <b>Spárovať tablet</b> a na tablete odfoť QR kód fotoaparátom. (Alebo pošli adresu správou.)</p>
         <p class="hurl">${esc(tabUrl())}</p>
-        <div class="btns"><button type="button" class="main" id="hShare">📤 Poslať adresu na tablet / telefón</button></div>
+        <div class="btns"><button type="button" class="main" id="hQr">📱 Spárovať tablet (QR kód)</button></div>
+        <div id="hQrBox" class="hqr" hidden><p><b>Na tablete otvor fotoaparát a namier ho sem.</b> Ťukni na odkaz, ktorý sa ukáže, a potom „▶ Spustiť“.</p><div id="hQrImg"></div></div>
+        <div class="btns"><button type="button" id="hShare">📤 Poslať adresu správou</button></div>
         <p>2. Na tablete ťukni „Spustiť“ – tablet nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (6 min), 4× pri červenej (3 min).</p>
         <p>3. Tablet vidí len harmonogram, nič iné z appky.</p></details>`;
   }
@@ -142,6 +144,11 @@
       else if (b.dataset.hs != null) { const v = +b.dataset.hs; h.shift = v === 0 ? 0 : (h.shift || 0) + v; RD.save(); draw(); if (h.sent) send(true); else { h.msg = 'Meškanie zmenené – ťukni Poslať na tablet.'; h.msgK = 'hwait'; draw(); } }
       else if (b.dataset.hc) { const cs = cats(), c = b.dataset.hc, i = cs.indexOf(c); if (i >= 0) { if (cs.length > 1) cs.splice(i, 1); } else cs.push(c); mark(); RD.save(); draw(); }
       else if (b.id === 'hSend') send();
+      else if (b.id === 'hQr') { // Michal 20.12.: spárovanie pre bežných ľudí – QR kód, fotoaparát na tablete, bez prihlasovania
+        const box = $('hQrBox'); if (!box.hidden) { box.hidden = true; return; }
+        const go = () => { const q = qrcode(0, 'M'); q.addData(tabUrl()); q.make(); $('hQrImg').innerHTML = q.createSvgTag({ cellSize: 8, margin: 3, scalable: true }); box.hidden = false; box.scrollIntoView({ block: 'center' }); };
+        if (window.qrcode) go(); else { const sc = document.createElement('script'); sc.src = 'qr.js'; sc.onload = go; sc.onerror = () => { $('hQrImg').textContent = 'QR kód sa nenačítal – skús s internetom.'; box.hidden = false; }; document.head.appendChild(sc); }
+      }
       else if (b.id === 'hShare') { const u = tabUrl(); if (navigator.share) navigator.share({ title: 'LapCoach – tablet', url: u }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(u).then(() => { b.textContent = '✓ Skopírované'; }); }
     });
     sec.addEventListener('change', e => {

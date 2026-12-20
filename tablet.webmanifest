@@ -1,0 +1,15 @@
+{
+  "id": "tablet",
+  "name": "LapCoach Odpočet",
+  "short_name": "Odpočet",
+  "start_url": "tablet.html",
+  "scope": "./tablet",
+  "display": "fullscreen",
+  "background_color": "#1b2a4a",
+  "theme_color": "#1b2a4a",
+  "lang": "sk",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -172,6 +172,8 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   // Michal 20.12.: každé odoslanie viditeľne potvrdiť (zelený rámik s časom)
   await p.evaluate(() => { window.__cl = window.CLOUD; window.CLOUD = { putDoc: async () => {} }; }); await p.click('#hSend'); await W(300);
   t('Harmonogram: po odoslaní zelené potvrdenie s časom (Michal 20.12.)', await p.evaluate(() => { const m = document.getElementById('hMsg'); return m.classList.contains('hok') && /Odoslané na tablet o \d\d:\d\d/.test(m.textContent); }));
+  await p.evaluate(() => document.getElementById('hQr').click()); await W(1500);
+  t('Harmonogram: Spárovať tablet ukáže QR kód s adresou tabletu (Michal 20.12.)', await p.evaluate(() => !document.getElementById('hQrBox').hidden && !!document.querySelector('#hQrImg svg')));
   await p.click('[data-hs="5"]'); await W(300);
   t('Harmonogram: zmena meškania sa odošle sama a potvrdí (Michal 20.12.)', await p.evaluate(() => /meškanie \+15 min/.test(document.getElementById('hMsg').textContent)));
   await p.evaluate(() => { window.CLOUD = window.__cl; });
@@ -185,7 +187,9 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
     const now = new Date(Date.now() + 2 * 60000 + 30000), pd = n => String(n).padStart(2, '0'), date = `${now.getFullYear()}-${pd(now.getMonth() + 1)}-${pd(now.getDate())}`;
     const doc = { date, shift: 0, items: [{ t: pd(now.getHours()) + ':' + pd(now.getMinutes()), name: 'Tréning 2' }] };
     await tp.route('**/firestore.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ fields: { s: { stringValue: JSON.stringify(doc) } } }) }));
-    await tp.goto(URL.replace('index.html', 'tablet.html#TESTCODE12345678')); await tp.waitForTimeout(1200); await tp.click('#goBtn'); await tp.waitForTimeout(500);
+    await tp.goto(URL.replace('index.html', 'tablet.html#TESTCODE12345678')); await tp.waitForTimeout(1200);
+    t('Tablet: tlačidlo „Pridať ikonku na plochu“ s návodom (Michal 20.12.)', await tp.evaluate(() => { const b = document.getElementById('instBtn'); if (b.hidden) return false; b.click(); return !document.getElementById('instHelp').hidden && /Pridať na plochu/.test(document.getElementById('instHelp').textContent) && !!localStorage.getItem('tablet.code'); }));
+    await tp.click('#goBtn'); await tp.waitForTimeout(500);
     const tb = await tp.evaluate(() => ({ cls: document.body.className, cd: document.getElementById('cd').textContent, what: document.getElementById('what').textContent }));
     t('Tablet: veľký odpočet do výjazdu, posledné 3 min červený a bliká (Michal 20.12.)', /^r blink/.test(tb.cls) && /^[12]:\d\d$/.test(tb.cd) && tb.what === 'Tréning 2', JSON.stringify(tb));
     const tk = await tp.evaluate(() => { const d = new Date(Date.now() + 90 * 60000), p2 = n => String(n).padStart(2, '0'); TAB.data.items[0].t = p2(d.getHours()) + ':' + p2(d.getMinutes()); TAB.tick(); return { cls: document.body.className, cd: document.getElementById('cd').textContent, what: document.getElementById('what').textContent }; });

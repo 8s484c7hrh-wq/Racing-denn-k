@@ -28,10 +28,12 @@ body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}bo
 #go{position:fixed;inset:0;background:#1b2a4a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:5vw;z-index:9}
 #go button{font-size:clamp(28px,6vw,64px);font-weight:800;background:#e8892b;color:#fff;border:0;border-radius:24px;padding:3vh 8vw}
 #go p{font-size:clamp(18px,3vw,30px);max-width:30em}
+#go #instBtn{background:#fff;color:#1b2a4a;font-size:clamp(22px,4.5vw,44px);padding:2vh 6vw}
+#instHelp{background:#fff;color:#1b2a4a;border-radius:16px;padding:2vh 4vw;font-size:clamp(18px,3vw,30px);max-width:30em;text-align:left;line-height:1.4}
 </style>
 </head>
 <body>
-<div id="go"><button id="goBtn">▶ Spustiť</button><p>Tablet potom nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (6 min), 4× pri červenej (3 min).</p></div>
+<div id="go"><button id="goBtn">▶ Spustiť</button><button id="instBtn" hidden>📲 Pridať ikonku na plochu</button><div id="instHelp" hidden></div><p>Tablet potom nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (6 min), 4× pri červenej (3 min).</p></div>
 <div class="top"><span id="clock">--:--</span><span id="st" class="st"></span></div>
 <div class="main"><div class="lbl" id="lbl">Načítavam harmonogram…</div><div class="cd" id="cd"></div><div class="what" id="what"></div><div class="when" id="when"></div></div>
 <div class="tipbar" id="tip"></div><div class="next" id="next"></div>
@@ -96,6 +98,21 @@ body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}bo
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { wake(); load().then(tick); } });
   addEventListener('online', () => load().then(tick));
   load().then(tick); setInterval(tick, 250); setInterval(load, 20000);
+  /* Ikonka na ploche (Michal 20.12.: po odfotení QR kódu nech sa nainštaluje, nabudúce len ťuknúť na ikonku). Kód je v localStorage; iPhone bez manifestu uloží adresu aj s kódom. */
+  const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const inApp = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
+  if (!iOS) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'tablet.webmanifest'; document.head.appendChild(l); }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  let bip = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); bip = e; });
+  addEventListener('appinstalled', () => { $('instBtn').hidden = true; $('instHelp').hidden = false; $('instHelp').textContent = '✓ Ikonka „Odpočet“ je na ploche. Nabudúce ťukni len na ňu.'; });
+  if (!inApp) $('instBtn').hidden = false;
+  $('instBtn').onclick = async () => {
+    if (bip) { bip.prompt(); try { await bip.userChoice; } catch (e) {} bip = null; return; }
+    const h = $('instHelp'); h.hidden = false;
+    h.innerHTML = iOS ? '<b>iPhone / iPad (Chrome):</b><br>1. Hore vpravo v riadku s adresou ťukni ikonku zdieľania ⬆<br>2. Ťukni „Pridať na plochu“<br>3. Ťukni „Pridať“'
+      : '<b>Tablet / telefón (Chrome):</b><br>1. Hore vpravo ťukni ⋮ (tri bodky)<br>2. Ťukni „Pridať na plochu“ alebo „Inštalovať aplikáciu“<br>3. Ťukni „Inštalovať“ / „Pridať“';
+  };
   window.TAB = { load, tick, get data() { return H; } };
 })();
 </script>
