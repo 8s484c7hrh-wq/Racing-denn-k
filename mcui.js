@@ -838,22 +838,22 @@ function lapReports(D) {
     const big = loss.find(c => c.d >= 0.5 || c.d >= 0.15 * c.b.s[c.i].t);
     const pot = dur - loss.slice(0, 2).reduce((a, c) => a + c.d, 0); // keby 2 najhoršie úseky zajazdil ako porovnávané kolo (len tie, ktoré záver menuje)
     const pl = c => `${c.i + 1}. zákruta`;
-    // Michal 20.12.: 3 PEVNÉ body pre každé kolo – 1) tvrdé brzdy, 2) svetlomodré metre, 3) rýchlosť v zákrutách (+ max. rýchlosť, stopa)
-    { const b = [], lat = hard.map(i => o.s[i].nob || o.s[i].flat ? null : { i, d: latest[i] - m(o.s[i].kb) }).filter(x => x && latest[i0(x)] != null);
-      if (!hard.length) pts.push(['b', `<b>Brzdy:</b> na tejto trati nie sú tvrdé brzdy (zákruty len s ubratím plynu alebo v plnom).`]);
-      else if (!lat.length) pts.push(['b', `<b>Tvrdé brzdy</b> (zákruty ${hard.map(i => i + 1).join(', ')}): v tomto kole sa nedali zmerať.`]);
-      else { const avg = lat.reduce((a, x) => a + x.d, 0) / lat.length, w = lat.reduce((a, x) => x.d > a.d ? x : a);
-        pts.push(['b', `<b>Tvrdé brzdy</b> (zákruty ${hard.map(i => i + 1).join(', ')}): ` + (Math.round(avg) <= 2 ? `brzdí neskoro – priemerne do ${num(o.i, '2 m')} od najneskoršieho brzdenia z porovnávaných kôl (presnosť GPS).` : `priemerne o ${num(o.i, Math.round(avg) + ' m')} skôr ako najneskoršie brzdenie z porovnávaných kôl.`)
-          + (w.d >= 4 ? ` Najskôr v ${w.i + 1}. zákrute: o ${num(o.i, w.d + ' m')}.` : '')]); } }
-    { const q = blue[li], mn = Math.min(...blue.map(x => x.m)), bo = L[blue.findIndex(x => x.m === mn)];
-      pts.push(['c', `<b>Svetlomodré</b> (ani nebrzdí, ani nepridáva): ${num(o.i, `${q.m} m (${fS(q.t, 1)} s)`)}${q.p >= 5 ? `, k tomu nie naplno ${num(o.i, q.p + ' m')}` : ''}. `
-        + (bo === o ? 'Najmenej zo všetkých porovnávaných kôl.' : `Najmenej má ${LN[bo.i]} kolo: ${num(bo.i, mn + ' m')}.`) + (q.w ? ` Najviac ${q.w} (${num(o.i, q.wm + ' m')}).` : '')]); }
-    { const sl = D.segs.map((_, i) => ({ i, d: Math.round(vbest[i] - o.s[i].vmin) })).filter(x => x.d >= 2).sort((a, b) => b.d - a.d), w = sl[0];
-      let t = `<b>Rýchlosť v zákrutách:</b> ` + (!sl.length ? `vo všetkých zákrutách najrýchlejší z porovnávaných kôl (do 2 km/h).` : `v ${num(o.i, sl.length)} ${sl.length === 1 ? 'zákrute' : 'zákrutách'} pomalší ako najrýchlejší prejazd z porovnávaných kôl. Najviac v ${w.i + 1}. zákrute o ${num(o.i, w.d + ' km/h')}.`);
-      if (w) { const x = o.s[w.i], bb = L.reduce((a, y) => y.s[w.i].vmin > a.s[w.i].vmin ? y : a), rel = m(x.kmin) - m(x.kR), rr = m(bb.s[w.i].kmin) - m(bb.s[w.i].kR);
-        if (!x.nob && !bb.s[w.i].nob && rr - rel >= 4) t += ` Pustil brzdu až ${num(o.i, Math.max(0, rel) + ' m')} pred vrcholom, ${LN[bb.i]} ${num(bb.i, rr + ' m')} – treba skôr pustiť brzdu.`; }
-      const vx = Math.round(Math.max(...o.lap.v)), dl = Math.round(o.lap.len - g.lap.len);
-      t += ` Max. rýchlosť ${num(o.i, vx + ' km/h')}${vx < vmaxB ? ` (najvyššia ${vmaxB} km/h)` : ' – najvyššia'}.` + (li && Math.abs(dl) >= 3 ? ` Stopa kola o ${num(o.i, Math.abs(dl) + ' m')} ${dl > 0 ? 'dlhšia' : 'kratšia'} ako zelené.` : '');
+    // Michal 20.12.: 3 PEVNÉ body pre každé kolo, LEN fakty o tomto kole (iné kolá nemiešať okrem porovnania so zeleným), jednoducho:
+    // 1) tvrdé brzdy = kde začal brzdiť (m pred vrcholom), 2) svetlomodré metre, 3) rýchlosť vo vrchole zákrut (len rozdiely ≥3 km/h) + max. rýchlosť, stopa
+    { const ref = li ? g : null, bm = (x, i) => m(x.s[i].kmin) - m(x.s[i].kb); // koľko m pred vrcholom začal brzdiť
+      if (!hard.length) pts.push(['b', `<b>Tvrdé brzdy:</b> na tejto trati nie sú (zákruty len s ubratím plynu alebo v plnom).`]);
+      else pts.push(['b', `<b>Tvrdé brzdy</b> – začal brzdiť pred vrcholom zákruty: ` + hard.map(i => { const x = o.s[i];
+        if (x.nob || x.flat) return `${i + 1}. zákruta: nebrzdil`;
+        const d = bm(o, i), rd = ref && !ref.s[i].nob && !ref.s[i].flat ? bm(ref, i) : null, df = rd == null ? 0 : d - rd;
+        return `${i + 1}. zákruta: ${num(o.i, d + ' m')}${rd == null ? '' : Math.abs(df) <= 2 ? ' (ako zelené)' : ` (o ${num(o.i, Math.abs(df) + ' m')} ${df > 0 ? 'skôr' : 'neskôr'} ako zelené)`}`; }).join(' · ') + '.']); }
+    { const q = blue[li];
+      pts.push(['c', `<b>Svetlomodré</b> (ani nebrzdí, ani nepridáva): ${num(o.i, `${q.m} m (${fS(q.t, 1)} s)`)}${q.p >= 5 ? `, k tomu nie naplno ${num(o.i, q.p + ' m')}` : ''}.` + (q.w ? ` Najdlhší úsek ${q.w} (${num(o.i, q.wm + ' m')}).` : '')]); }
+    { const base = i => li ? g.s[i].vmin : Math.max(...L.slice(1).map(x => x.s[i].vmin)), dv = D.segs.map((_, i) => ({ i, d: Math.round(o.s[i].vmin - base(i)) }));
+      const lo = dv.filter(x => x.d <= -3).sort((a, b) => a.d - b.d).slice(0, 2), hi = dv.filter(x => x.d >= 3).sort((a, b) => b.d - a.d).slice(0, 1), who = li ? 'ako zelené' : 'ako najrýchlejšie z ostatných kôl';
+      let t = `<b>Rýchlosť vo vrchole zákrut:</b> ` + (lo.length ? lo.map(x => `v ${x.i + 1}. zákrute pomalší o ${num(o.i, -x.d + ' km/h')}`).join(', ') + ` ${who}` : `nikde nebol pomalší o viac ako 2 km/h ${who}`) + '.'
+        + (hi.length ? ` V ${hi[0].i + 1}. zákrute rýchlejší o ${num(o.i, hi[0].d + ' km/h')}.` : '');
+      const vx = Math.round(Math.max(...o.lap.v)), vg = Math.round(Math.max(...g.lap.v)), dl = Math.round(o.lap.len - g.lap.len);
+      t += ` Max. rýchlosť ${num(o.i, vx + ' km/h')}${li && vx !== vg ? ` (o ${Math.abs(vx - vg)} km/h ${vx > vg ? 'viac' : 'menej'} ako zelené)` : ''}.` + (li && Math.abs(dl) >= 3 ? ` Stopa kola o ${num(o.i, Math.abs(dl) + ' m')} ${dl > 0 ? 'dlhšia' : 'kratšia'} ako zelené.` : '');
       pts.push(['v', t]); }
     // záver
     const top = loss.slice(0, 2).map(c => c.i + 1), why0 = loss[0] ? lapWhy(D, loss[0].b, o, loss[0].i) : ''; // čo urobilo lepšie kolo inak
@@ -916,7 +916,7 @@ function renderBrakes(D) {
   // Michal 20.12.: rozbor PO KOLÁCH od najrýchlejšieho – záver kola (podfarbený farbou kola) + max 3 body plus/mínus; starý zoznam zistení ostal dole rozklikávací.
   const all = notes.length ? `<details class="anlall"><summary>Všetky zistenia (${notes.length})</summary><ul class="why">${notes.slice(0, 20).map(n => `<li>${n.t}</li>`).join('')}</ul></details>` : '';
   $('bNotes').innerHTML = D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>'
-    : `<details class="anl"><summary>📊 Analýza <span>rozbor ${D.laps.length} kôl</span></summary><p class="anlp">Každé kolo zvlášť, od najrýchlejšieho. Hore záver, pod ním vždy 3 rovnaké body: 🛑 tvrdé brzdy, 🔵 svetlomodré (ani nebrzdí, ani nepridáva), 🏍️ rýchlosť v zákrutách.</p>${lapReports(D)}${all}</details>`;
+    : `<details class="anl"><summary>📊 Analýza <span>rozbor ${D.laps.length} kôl</span></summary>${lapReports(D)}${all}</details>`;
   // Michal 19.12.: najprv len zoznam zákrut; ťuknutím sa otvorí mapka zákruty aj čísla (ďalším ťuknutím zavrie)
   if (st.zoom != null && st.zoom >= D.segs.length) st.zoom = null;
   const box = $('bZoomBox');
