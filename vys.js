@@ -93,7 +93,8 @@
 
   // ---------- čítanie fotky (Tesseract v prehliadači, súbory v /ocr, po prvom stiahnutí offline) ----------
   let worker = null;
-  async function ocr(file, say) {
+  async function ocr(file, say, opt) {
+    opt = opt || {};
     if (!worker) {
       if (!window.Tesseract) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'ocr/tesseract.min.js'; s.onload = ok; s.onerror = () => no(new Error('Čítačku sa nepodarilo načítať – skús to s internetom.')); document.head.appendChild(s); });
       say('Pripravujem čítačku (prvýkrát sa sťahuje asi 7 MB)…');
@@ -101,11 +102,20 @@
       worker = await Tesseract.createWorker('eng', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base, gzip: true });
     }
     // tmavé tabuľky (Speedhive) aj svetlé (Live) – prevod na čiernobiele, tmavé otočí
-    const img = await createImageBitmap(file), cv = document.createElement('canvas'), k = img.width < 1000 ? 2 : 1;
+    const img = await createImageBitmap(file), cv = document.createElement('canvas'), k = img.width < (opt.max ? 1600 : 1000) ? 2 : 1;
     cv.width = img.width * k; cv.height = img.height * k; const g = cv.getContext('2d'); g.drawImage(img, 0, 0, cv.width, cv.height);
     const d = g.getImageData(0, 0, cv.width, cv.height), p = d.data; let sum = 0;
-    for (let i = 0; i < p.length; i += 4) { const y = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000; p[i] = p[i + 1] = p[i + 2] = y; sum += y; }
+    // harmonogram (Michal 20.12.): farebné riadky (červené/ružové) – max. kanál, čierny text ostane tmavý, farba pozadia zbelie
+    for (let i = 0; i < p.length; i += 4) { const y = opt.max ? Math.min(255, Math.max(p[i], p[i + 1], p[i + 2]) * 1.15) : (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000; p[i] = p[i + 1] = p[i + 2] = y; sum += y; }
     if (sum / (p.length / 4) < 110) for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = 255 - p[i];
+    if (opt.max) { // čiary tabuľky (Kecskemét) pletú čítanie – vybieli len SÚVISLÉ dlhé tmavé čiary (nie stĺpec časov pod sebou)
+      const W = cv.width, Hh = cv.height, dk = (x, y) => p[(y * W + x) * 4] < 140, wipe = (x, y) => { const i = (y * W + x) * 4; p[i] = p[i + 1] = p[i + 2] = 255; }, del = [];
+      // tmavé pásy (deň „SATURDAY | 08.08.2026“ bielym na čiernom) a vodorovné čiary: riadok z väčšej časti tmavý → otočiť farby
+      for (let y = 0; y < Hh; y++) { let n = 0; for (let x = 0; x < W; x++) if (dk(x, y)) n++; if (n > W * 0.4) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; p[i] = p[i + 1] = p[i + 2] = 255 - p[i]; } }
+      for (let y = 0; y < Hh; y++) for (let x = 0, r = 0; x <= W; x++) { if (x < W && dk(x, y)) r++; else { if (r > W * 0.2) for (let k = x - r; k < x; k++) del.push(k, y); r = 0; } }
+      for (let x = 0; x < W; x++) for (let y = 0, r = 0; y <= Hh; y++) { if (y < Hh && dk(x, y)) r++; else { if (r > Math.max(60, Hh * 0.03)) for (let k = y - r; k < y; k++) del.push(x, k); r = 0; } }
+      for (let i = 0; i < del.length; i += 2) wipe(del[i], del[i + 1]);
+    }
     g.putImageData(d, 0, 0);
     const r = await worker.recognize(cv);
     return r.data.text;
@@ -249,7 +259,7 @@
     $('mcRuns').addEventListener('click', e => { const b = e.target.closest('[data-vd]'); if (b) { e.stopPropagation(); del(b); } });
   }
   const G = typeof window !== 'undefined' ? window : globalThis;
-  G.VYS = { parse, dateOfText, dateOfBytes, forDays, html, files, pbUp, ocr: (f, say) => ocr(f, say || (() => {})), get items() { return items; } };
+  G.VYS = { parse, dateOfText, dateOfBytes, forDays, html, files, pbUp, ocr: (f, say, opt) => ocr(f, say || (() => {}), opt), get items() { return items; } };
   if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init(); }
   if (typeof module !== 'undefined') module.exports = G.VYS;
 })();

@@ -27,7 +27,7 @@ body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}bo
 </style>
 </head>
 <body>
-<div id="go"><button id="goBtn">▶ Spustiť</button><p>Tablet potom nezhasne a bude pípať 10, 5, 2 a 1 minútu pred výjazdom.</p></div>
+<div id="go"><button id="goBtn">▶ Spustiť</button><p>Tablet potom nezhasne a bude pípať 10, 3 a 1 minútu pred výjazdom (3 min = červená, štartuj motorku).</p></div>
 <div class="top"><span id="clock">--:--</span><span id="st" class="st"></span></div>
 <div class="main"><div class="lbl" id="lbl">Načítavam harmonogram…</div><div class="cd" id="cd"></div><div class="what" id="what"></div><div class="when" id="when"></div></div>
 <div class="next" id="next"></div>
@@ -73,11 +73,11 @@ body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}bo
       $('what').textContent = 'Ďalší výjazd ' + hm(nx.ms) + (nx.name ? ' · ' + nx.name : ''); $('when').textContent = 'odpočet sa zapne hodinu pred výjazdom';
       $('next').innerHTML = up.slice(1, 4).map(x => `<div><b>${hm(x.ms)}</b><span>${String(x.name || '').replace(/[<&]/g, '')}</span></div>`).join(''); return;
     }
-    document.body.className = min > 15 ? 'g' : min > 5 ? 'o' : 'r' + (min <= 2 ? ' blink' : '');
-    $('lbl').textContent = 'Do výjazdu'; $('cd').textContent = fmt(left);
+    document.body.className = min > 10 ? 'g' : min > 3 ? 'o' : 'r' + (min <= 1 ? ' blink' : ''); // Michal 20.12.: oranžová 10 min, červená 3 min = štartuj motorku
+    $('lbl').textContent = min > 10 ? 'Do výjazdu' : min > 3 ? 'Priprav sa – do výjazdu' : 'ŠTARTUJ MOTORKU!'; $('cd').textContent = fmt(left);
     $('what').textContent = nx.name || 'Výjazd'; $('when').textContent = 'štart ' + hm(nx.ms) + (cur ? ' · teraz na trati: ' + cur.name : '');
     $('next').innerHTML = up.slice(1, 4).map(x => `<div><b>${hm(x.ms)}</b><span>${String(x.name || '').replace(/[<&]/g, '')}</span></div>`).join('');
-    for (const [m, n] of [[10, 1], [5, 2], [2, 3], [1, 3]]) { const k = nx.ms + '|' + m; if (min <= m && min > m - 0.5 && !beeped[k]) { beeped[k] = 1; beep(n); } }
+    for (const [m, n] of [[10, 1], [3, 3], [1, 2]]) { const k = nx.ms + '|' + m; if (min <= m && min > m - 0.5 && !beeped[k]) { beeped[k] = 1; beep(n); } }
     const k0 = nx.ms + '|0'; if (left < 1500 && !beeped[k0]) { beeped[k0] = 1; beep(5); }
   }
   async function wake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen'); } catch (e) {} }

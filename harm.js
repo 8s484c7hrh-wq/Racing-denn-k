@@ -10,23 +10,74 @@
   const tabUrl = () => new URL('tablet.html#' + H().code, location.href).href;
   let picks = null, busy = false;
 
-  // riadok harmonogramu z fotky: „09:30 – 09:45 Voľný tréning 1 MiniGP 110“
+  // ---------- čítanie harmonogramu z fotky (Michal 20.12.) ----------
+  // Formáty: MotoMini Austria (viac dní, „08:30 - 08:45 110cc - Free Practice 1 Riders Track 0:15“),
+  // SMF (sekcie „VOĽNÉ TRÉNINGY Č.1“, „1. PRETEKY“, riadky „08:36 – 08:46 JUNIOR GP110 / MINIMOTARD 110“),
+  // Kecskemét (tabuľka, stĺpec Warm Up/Futam 1/Szabadedzés 1, trieda na 2 riadkoch, časy často bez dvojbodky).
+  // Kategórie: 110 = MiniGP/Junior GP/Ohvale 110, 160, 190 = aj GP2. Minimotard/Supermoto/Stock/Pitbike nie sú naše (ak nemajú GP).
+  const NOTOURS = /minimot|supermot|stock|pitbike|quad|babetta|jawa|pw\s?50/i;
+  function catsOf(text) {
+    const out = new Set();
+    for (const part of String(text).split(/[\/,;+]|\bés\b|\ba\b|\band\b/i)) {
+      if (NOTOURS.test(part) && !/gp/i.test(part)) continue;
+      if (/(^|\D)110(\D|$)/.test(part)) out.add('110');
+      if (/(^|\D)160(\D|$)/.test(part)) out.add('160');
+      if (/(^|\D)190(\D|$)|gp\s?2(\D|$)/i.test(part)) out.add('190');
+    }
+    return [...out];
+  }
+  const HU = [[/^ja/, 1], [/^f/, 2], [/^m[aá]r/, 3], [/^[aá]p/, 4], [/^m/, 5], [/^j[uú]n/, 6], [/^j[uú]l/, 7], [/^au/, 8], [/^sz/, 9], [/^o/, 10], [/^n/, 11], [/^d/, 12]];
+  function dayOf(l) {
+    let m = l.match(/(?:^|\D)(\d{1,2})\.\s?(\d{1,2})\.\s?(20\d\d)(?!\d)/);
+    if (m && +m[2] <= 12 && +m[1] <= 31) return `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`;
+    m = l.match(/(20\d\d)\.\s*([a-záéíóöőúüű]{1,})\.?\s*(\d{1,2})\.(?!\d)/i);
+    if (m) { const mo = (HU.find(([r]) => r.test(m[2].toLowerCase())) || [])[1]; if (mo && +m[3] <= 31) return `${m[1]}-${pad(mo)}-${pad(+m[3])}`; }
+    return null;
+  }
+  const num = h => { const m = h.match(/(?:[čc€]\s?\.?\s?|futam\s?|edz[eé]s\s?|practice\s?|training\s?|qualifying\s?|race\s?|^)(\d)(?!\d)/i); return m ? ' ' + m[1] : ''; };
+  function typeOf(h) {
+    h = String(h || ''); const n = num(h.replace(/\(.*?\)/g, ''));
+    if (/warm/i.test(h)) return 'Warm-up';
+    if (/m[eé]rt\s?edz/i.test(h)) return 'Meraný tréning';
+    if (/free|vo[lľ]n|tr[eé]ning|szabad/i.test(h)) return 'Voľný tréning' + n;
+    if (/qualif|kvalif|id[oő]m[eé]r/i.test(h)) return 'Kvalifikácia' + n;
+    if (/race|preteky|futam|verseny/i.test(h)) return 'Preteky' + n;
+    return '';
+  }
+  const T = '(?:[01]?\\d|2[0-3])[:.,][0-5]\\d', T2 = '(?:[01]?\\d|2[0-3])[:.,]?[0-5]\\d';
+  const RX2 = new RegExp(`^(.*?)(?:^|[^\\d])(${T2})\\s*[|\\[\\]\\-–—=~.iIlL:]*\\s*(${T2})(?!\\d)\\s*(.*)$`), RX1 = new RegExp(`^(.*?)(?:^|[^\\d])(${T})(?!\\d)\\s+(.*)$`);
+  const tm = x => { const d = x.replace(/\D/g, ''), h = +d.slice(0, -2), m = d.slice(-2); return h >= 5 && h <= 22 ? pad(h) + ':' + m : null; };
+  const clean = s => s.replace(/[|\[\]{}]/g, ' ').replace(/\b(Ri\w*ers|Teams|ALL|First Time|Track|Slovak Karting Center|Speedarena.*|Paddock|Ohvale Tent)\b.*$/i, '').replace(/\d+\s*(k[oôö]l|k[oö]r|perc).*$/i, '').replace(/(\s+\d{1,2}[:.]\d\d)+\s*$/, '').replace(/\s+/g, ' ').replace(/^[-–—:.\s]+|[-–—:.\s]+$/g, '').trim();
   function parse(text) {
-    const out = [];
+    const out = []; let day = null, type = '', pend = '', pendAge = 9;
     for (const raw of String(text).split(/\n/)) {
-      const l = raw.replace(/[|]/g, ' ').replace(/\s+/g, ' ').trim();
-      const m = l.match(/(?:^|\D)([01]?\d|2[0-3])[:.,]([0-5]\d)(?:\s*[-–—]\s*(?:[01]?\d|2[0-3])[:.,][0-5]\d)?\s+(.{3,})$/);
-      if (!m) continue;
-      const name = m[3].replace(/^[-–—:\s]+/, '').trim(); if (!/[a-záäčďéíĺľňóôŕšťúýž]{3}/i.test(name)) continue;
-      out.push({ t: pad(+m[1]) + ':' + m[2], name });
+      const l = raw.replace(/\s+/g, ' ').trim(); if (!l) continue; pendAge++;
+      const dd = dayOf(l); if (dd && !new RegExp(T + '\\s*[-–—=~]\\s*' + T).test(l)) { day = dd; type = ''; continue; }
+      let m = l.match(RX2), lbl, t, rest;
+      if (m && /[a-z]{3}.*\d{3}/i.test(m[1]) && !/[a-z]/i.test(m[1].slice(-3))) m = null; // „MiniGP 110, …“ nie je čas
+      if (m) { lbl = m[1]; t = tm(m[2]); rest = m[4]; if (!t || (!/[:.,]/.test(m[2]) && !/[:.,]/.test(m[3]) && /[a-z]/i.test(m[1]) && catsOf(m[1]).length)) t = null; }
+      if (!t) { const m1 = l.match(RX1); if (m1 && !catsOf(m1[1]).length) { lbl = m1[1]; t = tm(m1[2]); rest = m1[3]; } }
+      if (!t) { // riadok bez času: nadpis sekcie alebo prvá časť triedy (Kecskemét)
+        if (catsOf(l).length) { pend = l; pendAge = 0; } else if (typeOf(l) && l.length < 60) type = typeOf(l);
+        continue;
+      }
+      if (lbl && typeOf(lbl)) type = typeOf(lbl);
+      let prog = (pend && pendAge <= 2 ? pend + ', ' : '') + rest; pend = '';
+      const cs = catsOf(prog.replace(/\b\d{1,2}[:.]\d\d\b/g, ' ')), ty = typeOf(prog) || type, cl = clean(prog);
+      if (!/[a-záäčďéíĺľňóôŕšťúýž]{2}/i.test(cl)) continue;
+      out.push({ t, name: cs.length ? cs.join('/') + (ty ? ' · ' + ty : '') : cl, raw: cl, cats: cs, ty, day });
     }
     return out;
   }
-  const clsHit = (name, cls) => new RegExp('(^|\\D)' + cls + '(\\D|$)').test(name) || (cls === '110' && /GP\s?110|mini\s?gp\b(?!\s?1[69]0)/i.test(name)) || (cls === '190' && /junior\s?gp\s?2\b/i.test(name));
+  const clsHit = (name, cls) => catsOf(name).includes(String(cls)) || (!/^(110|160|190)$/.test(cls) && new RegExp('(^|\\W)' + cls + '(\\W|$)', 'i').test(name));
   // kategórie, ktoré nás v ten deň zaujímajú (Michal 20.12.: v harmonograme sú 110, 160, 190 – ukázať len vybrané)
   const CATS = () => [...new Set(['110', '160', '190', ...((RD.db.bikes || []).map(String))])];
   const cats = () => { const h = H(); if (!Array.isArray(h.cats) || !h.cats.length) h.cats = [String(RD.cls || '110')]; return h.cats; };
-  const mark = () => { const cs = cats(), any = (picks || []).some(r => /(^|\D)(110|160|190)(\D|$)|GP\s?1[169]0|junior\s?gp\s?2/i.test(r.name)); for (const r of picks || []) r.on = any ? cs.some(c => clsHit(r.name, c)) : true; };
+  const mark = () => { const cs = cats(), any = (picks || []).some(r => r.cats && r.cats.length); for (const r of picks || []) r.on = any ? cs.some(c => (r.cats || []).includes(c) || clsHit(r.raw || r.name, c)) : true; };
+  let pickDay = null, pickAll = false;
+  const fD = iso => { const m = String(iso || '').match(/(\d{4})-(\d\d)-(\d\d)/); if (!m) return ''; const d = new Date(+m[1], m[2] - 1, +m[3]); return ['Ne', 'Po', 'Ut', 'St', 'Št', 'Pi', 'So'][d.getDay()] + ' ' + (+m[3]) + '. ' + (+m[2]) + '.'; };
+  const pickRows = () => (picks || []).map((x, i) => ({ ...x, i })).filter(x => (!pickDay || !x.day || x.day === pickDay) && (pickAll || (x.cats && x.cats.length) || !(picks || []).some(r => r.cats && r.cats.length)));
+  const pickName = x => { const c = (x.cats || []).filter(c => cats().includes(c)); return x.cats && x.cats.length ? (c.length ? c : x.cats).join('/') + (x.ty ? ' · ' + x.ty : '') : x.name; };
 
   function draw() {
     const box = $('harmBody'); if (!box) return; const h = H();
@@ -34,9 +85,11 @@
     box.innerHTML = `
       <label class="hrow1">Dátum<input type="date" id="hDate" value="${esc(h.date)}"></label>
       <div class="hcats"><b>Naše kategórie v ten deň:</b><div>${CATS().map(c => `<button type="button" data-hc="${esc(c)}" class="${cats().includes(c) ? 'on' : ''}">${cats().includes(c) ? '✓ ' : ''}${esc(c)}</button>`).join('')}</div></div>
-      ${picks ? `<div class="hpick"><p><b>Z fotky:</b> zaškrtnuté sú výjazdy kategórií ${esc(cats().join(', '))}. Skontroluj a ťukni Pridať.</p>
-        ${picks.map((x, i) => `<label class="hpk"><input type="checkbox" data-pk="${i}"${x.on ? ' checked' : ''}><b>${esc(x.t)}</b> ${esc(x.name)}</label>`).join('') || '<p>Na fotke som nenašiel žiadne časy. Zadaj ich ručne.</p>'}
-        <div class="btns"><button class="main" type="button" id="hPickAdd">Pridať zaškrtnuté</button><button type="button" id="hPickNo">Zrušiť</button></div></div>` : ''}
+      ${picks ? (() => { const days = [...new Set(picks.map(x => x.day).filter(Boolean))].sort(), rows = pickRows(); return `<div class="hpick"><p><b>Z fotky:</b> zaškrtnuté sú výjazdy kategórií <b>${esc(cats().join(', '))}</b>. Skontroluj a ťukni Pridať.</p>
+        ${days.length > 1 ? `<div class="hdays">${days.map(d => `<button type="button" data-hd="${d}" class="${d === pickDay ? 'on' : ''}">${fD(d)}</button>`).join('')}</div>` : ''}
+        ${rows.map(x => `<label class="hpk"><input type="checkbox" data-pk="${x.i}"${x.on ? ' checked' : ''}><b>${esc(x.t)}</b> <span>${esc(pickName(x))}<small>${esc(x.raw || '')}</small></span></label>`).join('') || '<p>Na fotke som nenašiel žiadne časy. Zadaj ich ručne.</p>'}
+        <button type="button" id="hPickAll" class="hlink">${pickAll ? 'Ukázať len kategórie 110/160/190' : 'Ukázať všetky riadky z fotky'}</button>
+        <div class="btns"><button class="main" type="button" id="hPickAdd">Pridať zaškrtnuté</button><button type="button" id="hPickNo">Zrušiť</button></div></div>`; })() : ''}
       <div class="hlist">${items.map(x => `<div class="hit"><input type="time" data-ht="${esc(x.id)}" value="${esc(x.t)}"><input data-hn="${esc(x.id)}" value="${esc(x.name)}" placeholder="napr. 110"><button type="button" class="hdel" data-hx="${esc(x.id)}" aria-label="Vymazať">✕</button></div>`).join('') || '<p class="mute">Zatiaľ žiadne výjazdy. Odfoť harmonogram alebo pridaj ručne.</p>'}</div>
       <div class="btns"><button type="button" id="hAdd">＋ Pridať výjazd</button><button type="button" id="hPhoto">📷 Odfoť harmonogram</button></div>
       <input type="file" id="hFile" accept="image/*" hidden>
@@ -47,7 +100,7 @@
         <p>1. Na tablete otvor v Chrome túto adresu (pošli si ju napríklad správou):</p>
         <p class="hurl">${esc(tabUrl())}</p>
         <div class="btns"><button type="button" class="main" id="hShare">📤 Poslať adresu na tablet / telefón</button></div>
-        <p>2. Na tablete ťukni „Spustiť“ – tablet nezhasne a bude pípať 10, 5, 2 a 1 minútu pred výjazdom.</p>
+        <p>2. Na tablete ťukni „Spustiť“ – tablet nezhasne a bude pípať 10, 3 a 1 minútu pred výjazdom (3 min = červená, štartuj motorku).</p>
         <p>3. Tablet vidí len harmonogram, nič iné z appky.</p></details>`;
   }
 
@@ -66,8 +119,10 @@
   async function photo(f) {
     const m = $('hMsg'); const say = t => { if (m) m.textContent = t; };
     try {
-      say('Čítam fotku…'); const text = await VYS.ocr(f, say);
-      picks = parse(text).map(r => ({ ...r, on: true })); mark();
+      say('Čítam fotku…'); const text = await VYS.ocr(f, say, { max: 1 });
+      picks = parse(text).map(r => ({ ...r, on: true })); mark(); pickAll = false;
+      const h = H(), days = [...new Set(picks.map(x => x.day).filter(Boolean))].sort();
+      pickDay = days.includes(h.date) ? h.date : (days.find(d => picks.some(x => x.day === d && x.on)) || days[0] || null);
     } catch (e) { picks = []; }
     draw();
   }
@@ -80,7 +135,9 @@
       if (b.id === 'hAdd') { const last = h.items.slice().sort((a, b) => a.t.localeCompare(b.t)).pop(); h.items.push({ id: rid(6), t: last ? last.t : '09:00', name: last && last.name ? last.name : String(RD.cls || '') }); RD.save(); draw(); }
       else if (b.id === 'hPhoto') $('hFile').click();
       else if (b.dataset.hx) { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Naozaj?'; b.classList.add('main'); return; } h.items = h.items.filter(x => x.id !== b.dataset.hx); RD.save(); draw(); }
-      else if (b.id === 'hPickAdd') { for (const x of picks || []) if (x.on) h.items.push({ id: rid(6), t: x.t, name: x.name }); picks = null; RD.save(); draw(); }
+      else if (b.id === 'hPickAdd') { for (const x of pickRows()) if (x.on) h.items.push({ id: rid(6), t: x.t, name: pickName(x) }); if (pickDay) h.date = pickDay; picks = null; RD.save(); draw(); }
+      else if (b.dataset.hd) { pickDay = b.dataset.hd; draw(); }
+      else if (b.id === 'hPickAll') { pickAll = !pickAll; draw(); }
       else if (b.id === 'hPickNo') { picks = null; draw(); }
       else if (b.dataset.hs != null) { const v = +b.dataset.hs; h.shift = v === 0 ? 0 : (h.shift || 0) + v; RD.save(); draw(); if (h.sent) send(true); else { h.msg = 'Meškanie zmenené – ťukni Poslať na tablet.'; h.msgK = 'hwait'; draw(); } }
       else if (b.dataset.hc) { const cs = cats(), c = b.dataset.hc, i = cs.indexOf(c); if (i >= 0) { if (cs.length > 1) cs.splice(i, 1); } else cs.push(c); mark(); RD.save(); draw(); }
@@ -96,6 +153,6 @@
       else if (t.id === 'hFile' && t.files[0]) photo(t.files[0]);
     });
   }
-  window.HARM = { parse, draw, send, pickFrom: text => { picks = parse(text).map(r => ({ ...r, on: true })); mark(); const r = picks; picks = null; return r; }, get data() { return H(); } };
+  window.HARM = { parse, draw, send, pickFrom: text => { picks = parse(text).map(r => ({ ...r, on: true })); mark(); const r = picks; picks = null; return r; }, catsOf, get data() { return H(); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
