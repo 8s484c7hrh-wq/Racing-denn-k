@@ -674,7 +674,7 @@ function gearCheck(D, o) { // verdikt prevodu pre jedno kolo
   const over = ends.filter(e => e.r > T + 400);
   const ev = shifts(L), short = [];
   for (let j = 0; j + 1 < ev.length; j++) { const e = ev[j], f = ev[j + 1]; const dm = D.m(f.k) - D.m(e.k);
-    if (e.up && !f.up && dm < 45) short.push({ to: e.to, dm, i: o.s.findIndex((x, n) => e.k < (D.segs[n][1])) }); }
+    if (e.up && !f.up && dm < 25) short.push({ to: e.to, dm, i: o.s.findIndex((x, n) => e.k < (D.segs[n][1])) }); } // Michal 20.12.: 44 m na 4. stupni medzi 4. a 5. zákrutou SKC je OK (potiahne 4. a podradí do zákruty); zbytočné = ~10–20 m
   let verdict, cls;
   if (long.r > T + 400) { verdict = 'krátky – pretáča'; cls = 'bad'; }
   else if (long.r < T - 900) { verdict = 'dlhý – nedotočí'; cls = 'bad'; }
