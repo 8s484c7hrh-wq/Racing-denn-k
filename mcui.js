@@ -690,36 +690,46 @@ function exitAuto(D) {
   const run = i => (R[(i + 1) % n].kb - R[i].kmin + NP) % NP;
   return slow.reduce((a, i) => run(i) > run(a) ? i : a, slow[0]);
 }
+// Michal 20.12.: pod každou tabuľkou malé tlačidlá 1.…N. v jednom riadku – predvolené vyberie appka (oranžový rámik), dá sa zmeniť
+const zBtns = (D, on, def, multi) => `<p class="gxh">${multi ? 'Zákruty v tabuľke – ťukni:' : 'Výjazd z inej zákruty – ťukni:'}</p><div class="gxb" style="grid-template-columns:repeat(${D.segs.length},1fr)">${D.segs.map((_, i) => `<button class="${on.includes(i) ? 'on' : ''}${def.includes(i) ? ' def' : ''}" data-z="${i}">${i + 1}</button>`).join('')}</div>`;
 function exitTbl(D, sl, xa) {
   const L = D.laps, acc = o => { const k0 = o.s[sl].kmin, k1 = k0 + Math.round(50 / (o.lap.len / NP)); return k1 < NP ? tAt(o.lap, k1) - tAt(o.lap, k0) : null; };
-  return `<div class="gnr gexit"><b>Výjazd z ${sl + 1}. zákruty – čas na prvých 50 m</b><table class="gnt"><tr><th></th><th>s</th></tr>${L.map(o => { const t = acc(o); return `<tr class="${kc(o.i)}"><td><i></i></td><td class="n">${t == null ? '–' : fS(t)}</td></tr>`; }).join('')}</table>`
-    + `<p class="gxh">Výjazd z inej zákruty – ťukni:</p><div class="gxb">${D.segs.map((_, i) => `<button class="sm${i === sl ? ' on' : ''}" data-x="${i}">${i + 1}.${i === xa ? '★' : ''}</button>`).join('')}</div><p class="mute" style="margin:2px 0 0">★ = predvolená: pomalá zákruta s najdlhšou rovinkou za ňou</p></div>`;
+  return `<div class="gnr gexit" data-k="x"><b>Výjazd z ${sl + 1}. zákruty – čas na prvých 50 m</b><table class="gnt"><tr><th></th><th>s</th></tr>${L.map(o => { const t = acc(o); return `<tr class="${kc(o.i)}"><td><i></i></td><td class="n">${t == null ? '–' : fS(t)}</td></tr>`; }).join('')}</table>`
+    + zBtns(D, [sl], [xa], false) + `</div>`;
+}
+// údaje tabuliek Prevodu v číslach: def = predvolené zákruty, f = hodnota pre kolo a zákrutu
+function gnKinds(D) {
+  const L = D.laps, n = D.segs.length, R = D.ref.s, mdn = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; }, all = D.segs.map((_, i) => i);
+  let hard = all.filter(i => L.filter(o => !o.s[i].nob && !o.s[i].flat).length * 2 > L.length && mdn(L.filter(o => !o.s[i].nob).map(o => o.s[i].ga || 0)) >= BRK_STRONG);
+  if (!hard.length) hard = all.filter(i => L.filter(o => !o.s[i].nob && !o.s[i].flat).length * 2 > L.length);
+  const cap = limCap(D.ref.run.cls), rb = (o, i) => { let r = 0; for (let k = Math.max(0, o.s[i].kb - 4); k <= o.s[i].kb; k++) r = Math.max(r, o.lap.r[k] || 0); return r; };
+  return {
+    b: { t: 'Otáčky tesne pred brzdou', hd: 'zákruta', def: hard, f: (o, i) => { const r = rb(o, i); return r > 3000 ? fN(r) + (cap && r >= cap - 300 ? ' ⚠' : '') : null; } },
+    r: { t: 'Najnižšie otáčky vo vrchole zákruty', hd: 'zákruta', def: all.slice().sort((a, b) => R[a].vmin - R[b].vmin).slice(0, Math.min(3, n)), f: (o, i) => { const r = o.lap.r[o.s[i].kmin] || 0; return r > 1000 ? fN(r) : null; } },
+    v: { t: 'Max. rýchlosť pred zákrutou (km/h)', hd: 'pred zákr.', def: all.slice().sort((a, b) => R[b].vmax - R[a].vmax).slice(0, Math.min(3, n)), f: (o, i) => Math.round(o.s[i].vmax) } };
+}
+function gnSel(D, k, K) { const v = st.gnSel && st.gnSel[exitKey(D)] && st.gnSel[exitKey(D)][k]; const n = D.segs.length;
+  return (Array.isArray(v) ? v.filter(i => Number.isInteger(i) && i >= 0 && i < n) : K[k].def).slice().sort((a, b) => a - b); }
+function gnBlock(D, k, K) {
+  const q = K[k], sel = gnSel(D, k, K), L = D.laps;
+  return `<div class="gnr" data-k="${k}"><b>${q.t}</b><div class="gnw"><table class="gnt"><tr><th>${q.hd}</th>${sel.map(i => `<th>${i + 1}.</th>`).join('')}</tr>${L.map(o => `<tr class="${kc(o.i)}"><td><i></i></td>${sel.map(i => { const v = q.f(o, i); return `<td class="n">${v == null ? '–' : v}</td>`; }).join('')}</tr>`).join('')}</table></div>${sel.length ? '' : '<p class="mute">Žiadna zákruta – ťukni na číslo.</p>'}`
+    + zBtns(D, sel, q.def, true) + `</div>`;
 }
 function exitWire(D) {
-  const box = document.querySelector('#gTable .gexit'); if (!box) return;
-  box.onclick = e => { const b = e.target.closest('button[data-x]'); if (!b) return; const i = +b.dataset.x, xa = exitAuto(D);
-    st.exitC = st.exitC || {}; if (i === xa) delete st.exitC[exitKey(D)]; else st.exitC[exitKey(D)] = i; save();
-    box.outerHTML = exitTbl(D, i, xa); exitWire(D); };
+  const box = document.querySelector('#gTable .gnum'); if (!box) return;
+  box.onclick = e => { const b = e.target.closest('button[data-z]'); if (!b) return; const blk = b.closest('.gnr'), k = blk.dataset.k, i = +b.dataset.z, key = exitKey(D);
+    if (k === 'x') { const xa = exitAuto(D); st.exitC = st.exitC || {}; if (i === xa) delete st.exitC[key]; else st.exitC[key] = i; save(); blk.outerHTML = exitTbl(D, i, xa); return; }
+    const K = gnKinds(D); let sel = gnSel(D, k, K); sel = sel.includes(i) ? sel.filter(x => x !== i) : sel.concat(i);
+    st.gnSel = st.gnSel || {}; st.gnSel[key] = st.gnSel[key] || {}; st.gnSel[key][k] = sel; save(); blk.outerHTML = gnBlock(D, k, K); };
 }
 function gearNums(D) {
-  const L = D.laps, m = D.m, n = D.segs.length, mdn = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
-  let hard = D.segs.map((_, i) => i).filter(i => L.filter(o => !o.s[i].nob && !o.s[i].flat).length * 2 > L.length && mdn(L.filter(o => !o.s[i].nob).map(o => o.s[i].ga || 0)) >= BRK_STRONG);
-  if (!hard.length) hard = D.segs.map((_, i) => i).filter(i => L.filter(o => !o.s[i].nob && !o.s[i].flat).length * 2 > L.length);
-  const rb = (o, i) => { let r = 0; for (let k = Math.max(0, o.s[i].kb - 4); k <= o.s[i].kb; k++) r = Math.max(r, o.lap.r[k] || 0); return r; };
-  const slow = D.segs.map((_, i) => i).sort((a, b) => D.ref.s[a].vmin - D.ref.s[b].vmin).slice(0, Math.min(3, n)).sort((a, b) => a - b);
-  const strt = D.segs.map((_, i) => i).sort((a, b) => D.ref.s[b].vmax - D.ref.s[a].vmax).slice(0, Math.min(3, n)).sort((a, b) => a - b);
+  const n = D.segs.length, K = gnKinds(D), cap = limCap(D.ref.run.cls);
   // Michal 20.12.: výjazd meria z pomalej zákruty, za ktorou je NAJDLHŠIA rovinka (SKC: 9., nie 8. – hneď za 8. je 9.); dá sa zmeniť na ktorúkoľvek
-  const xa = exitAuto(D), xk = exitKey(D), xs = st.exitC && st.exitC[xk], sl = Number.isInteger(xs) && xs >= 0 && xs < n ? xs : xa;
-  const cap = limCap(D.ref.run.cls);
-  // Michal 20.12.: rozklikávacie okienko ako Analýza, tabuľky (riadok = kolo, stĺpec = zákruta), žiadne priemery
-  const tbl = (t, cols, f, hd = 'zákruta') => `<div class="gnr"><b>${t}</b><table class="gnt"><tr><th>${hd}</th>${cols.map(c => `<th>${c}</th>`).join('')}</tr>${L.map(o => `<tr class="${kc(o.i)}"><td><i></i></td>${cols.map((_, j) => { const v = f(o, j); return `<td class="n">${v == null ? '–' : v}</td>`; }).join('')}</tr>`).join('')}</table></div>`;
-  const zk = a => a.map(i => `${i + 1}.`);
+  const xa = exitAuto(D), xs = st.exitC && st.exitC[exitKey(D)], sl = Number.isInteger(xs) && xs >= 0 && xs < n ? xs : xa;
+  // Michal 20.12.: rozklikávacie okienko ako Analýza, tabuľky (riadok = kolo, stĺpec = zákruta), žiadne priemery; zákruty v každej tabuľke voliteľné
   return `<details class="anl gnumd"><summary>⚙️ Prevod v číslach</summary><div class="gnum">`
-    + (hard.length ? tbl('Otáčky tesne pred brzdou', zk(hard), (o, j) => { const r = rb(o, hard[j]); return r > 3000 ? fN(r) + (cap && r >= cap - 300 ? ' ⚠' : '') : null; }) : '')
-    + tbl('Najnižšie otáčky vo vrchole najpomalších zákrut', zk(slow), (o, j) => { const r = o.lap.r[o.s[slow[j]].kmin] || 0; return r > 1000 ? fN(r) : null; })
-    + tbl('Max. rýchlosť na konci rovinky (km/h)', strt.map(i => `${i + 1}.`), (o, j) => Math.round(o.s[strt[j]].vmax), 'pred zákr.')
-    + exitTbl(D, sl, xa)
-    + (cap ? `<p class="mute" style="margin:0">⚠ = pri obmedzovači (okolo ${fN(cap)} ot.)</p>` : '') + `</div>`;
+    + gnBlock(D, 'b', K) + gnBlock(D, 'r', K) + gnBlock(D, 'v', K) + exitTbl(D, sl, xa)
+    + `<p class="mute" style="margin:0">Oranžový rámik = zákruty, ktoré vybrala appka.${cap ? ` ⚠ = pri obmedzovači (okolo ${fN(cap)} ot.)` : ''}</p></div>`;
 }
 function renderGears(D) {
   const many = D.laps.length > 1;
@@ -801,7 +811,7 @@ function renderGears(D) {
     if (x.i && !extra.length) return '';
     return `<div class="gv ${x.i ? 'warn' : 'good'}"><span class="gvt">${chip(x.i)} <b>${x.i ? 'kolo' : `kolo · ${roz}`}</b></span>${x.i ? '' : `<br>na konci najdlhšej rovinky (pred ${c.long.i + 1}. zákrutou) ${num(x.i, fN(c.long.r) + ' ot.')} na ${gl}. stupni`}${extra.length ? '<br>' + extra.join('<br>') : ''}</div>`; });
   // Michal 20.12.: prevod je „alchýmia“ – namiesto verdiktu dlhý/krátky 4 merania pre každé kolo (porovnať dni s iným prevodom)
-  const tip = gearNums(D) + `<details class="info"><summary>ⓘ Ako to čítať</summary><p>• <b>Otáčky pred brzdou</b> blízko obmedzovača = prevod krátky (pretáča). Cieľ okolo <b>${fN(rpmT())} ot.</b> <button id="gRpm" class="sm">Zmeniť cieľ otáčok</button><br>• <b>Najnižšie otáčky</b> v pomalých zákrutách príliš nízko = motorka na výjazde neťahá, prevod dlhý.<br>• <b>Max. rýchlosť</b> na konci rovín a <b>výjazd</b> (čas na prvých 50 m z najpomalšej zákruty) ukážu, či kratší prevod naozaj zrýchlil, alebo len viac brzdil pri podradení.<br>Porovnaj kolá z dní s iným prevodom.</p></details></details>`;
+  const tip = gearNums(D) + `<details class="info"><summary>ⓘ Ako to čítať</summary><p>• <b>Otáčky pred brzdou</b> blízko obmedzovača = prevod krátky (pretáča). Cieľ okolo <b>${fN(rpmT())} ot.</b> <button id="gRpm" class="sm">Zmeniť cieľ otáčok</button><br>• <b>Najnižšie otáčky</b> v pomalých zákrutách príliš nízko = motorka na výjazde neťahá, prevod dlhý.<br>• <b>Max. rýchlosť</b> na konci rovín a <b>výjazd</b> (čas na prvých 50 m z vybranej zákruty) ukážu, či kratší prevod naozaj zrýchlil, alebo len viac brzdil pri podradení.<br>Porovnaj kolá z dní s iným prevodom.<br>• Pod každou tabuľkou ťukni na číslo zákruty – pridá sa do tabuľky alebo z nej zmizne. Oranžový rámik = zákruty, ktoré vybrala appka.</p></details></details>`;
   // najdôležitejšie rozdiely v radení oproti zelenému kolu, zoradené podľa straty času
   const n = D.segs.length, A = D.apexK || D.ref.s.map(q => q.kmin), notes = [];
   const topG = (L, a, b) => { let g = 0; for (let k = a; k !== b; k = (k + 1) % NP) g = Math.max(g, L.g[k]); return g; };
