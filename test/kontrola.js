@@ -40,7 +40,7 @@ const ignore = e => /overpass|nominatim|ERR_FAILED|ERR_TUNNEL|CORS|Failed to loa
     let n = 0;
     for (const [k, pick] of groups) {
       for (const t of T) {
-        const res = await d.p.evaluate(([pick, t, cls]) => { const st = MCUI.test.st(); st.pick = pick; st.tab = t; st.sectors = null; RD.db.cls = cls; try { MCUI.test.render(); } catch (e) { return 'výnimka: ' + e.message; }
+        const res = await d.p.evaluate(([pick, t, cls]) => { const st = MCUI.test.st(); st.pick = pick; st.tab = t; st.sectors = null; RD.db.cls = cls; const t0 = performance.now(); try { MCUI.test.render(); } catch (e) { return 'výnimka: ' + e.message; } const dt = performance.now() - t0; window.__tm = window.__tm || {}; if (!(window.__tm[t] > dt)) window.__tm[t] = dt;
           const el = document.getElementById('t-' + t); if (!el || el.hidden) return 'záložka sa neukázala'; const tx = el.textContent + document.getElementById('mcPick').textContent; // textContent: aj obsah zatvorených okienok (Analýza po kolách)
           if (t === 'prevody' && !el.querySelector('.gnum')) return 'chýba Prevod v číslach (Michal 20.12.)';
           if (t === 'brzdy' && el.querySelector('.lrep') && el.querySelector('.lrp li.b .ln') && !el.querySelector('.lrp li.b em')) return 'tvrdé brzdy bez šípky ▲/▼ (Michal 20.12.)';
@@ -53,6 +53,7 @@ const ignore = e => /overpass|nominatim|ERR_FAILED|ERR_TUNNEL|CORS|Failed to loa
       }
     }
     console.log(`${d.name}: Analýza ${groups.length} okruhov×motoriek, ${n} záložiek`);
+    console.log(`${d.name}: najpomalšie vykreslenie (ms): ` + JSON.stringify(await d.p.evaluate(() => Object.fromEntries(Object.entries(window.__tm || {}).map(([k, v]) => [k, Math.round(v)])))));
   };
   // Denník: na každom okruhu otvor prvý deň, prvý výjazd z MyChronu, ťukni na kolo → musí ponúknuť „Pridať do Analýzy“
   const taps = async d => {

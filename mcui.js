@@ -258,7 +258,6 @@ function segLens(D, run, L) { // dĺžka stopy v každom úseku (m), brány pod�
 let edit = false, cur = null;
 const kc = i => `k${i}`;
 const chip = i => `<span class="lc ${kc(i)}"><i></i>${LN[i]}</span>`;
-const lapTxt = o => `${esc(skDate(o.run.date))} ${esc(o.run.time)} · ${o.lap.n}. kolo · ${fT(o.lap.dur / 1000)}<br>${esc(o.run.type || 'Tréning')}${o.run.front && o.run.rear ? ' · rozety ' + esc(o.run.front) + '/' + esc(o.run.rear) : ''} · gumy ${esc([o.run.brand, o.run.tyre || 'suché'].filter(Boolean).join(' '))}`;
 const bestLap = run => run.laps.filter(l => l.sel).reduce((x, l) => !x || l.dur < x.dur ? l : x, null);
 
 // okruh výjazdu: najbližší okruh z hlavnej aplikácie (do 3 km)
@@ -872,7 +871,6 @@ function lapReports(D) {
     const gains = cmp.filter(c => c.d <= -0.02).sort((a, b) => a.d - b.d), loss = cmp.filter(c => c.d >= 0.02).sort((a, b) => b.d - a.d);
     const big = loss.find(c => c.d >= 0.5 || c.d >= 0.15 * c.b.s[c.i].t);
     const pot = dur - loss.slice(0, 2).reduce((a, c) => a + c.d, 0); // keby 2 najhoršie úseky zajazdil ako porovnávané kolo (len tie, ktoré záver menuje)
-    const pl = c => `${c.i + 1}. zákruta`;
     // Michal 20.12.: 3 PEVNÉ body pre každé kolo, LEN fakty o tomto kole (iné kolá nemiešať okrem porovnania so zeleným), jednoducho:
     // 1) tvrdé brzdy = kde začal brzdiť (m pred vrcholom), 2) svetlomodré metre, 3) rýchlosť vo vrchole zákrut (len rozdiely ≥3 km/h) + max. rýchlosť, stopa
     { const ref = li ? g : null, bm = (x, i) => m(x.s[i].kmin) - m(x.s[i].kb); // koľko m pred vrcholom začal brzdiť
