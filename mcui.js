@@ -682,6 +682,24 @@ function gearCheck(D, o) { // verdikt prevodu pre jedno kolo
   else { verdict = 'sedí'; cls = 'good'; }
   return { long, over, short, verdict, cls, T };
 }
+function gearNums(D) {
+  const L = D.laps, m = D.m, n = D.segs.length, mdn = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
+  let hard = D.segs.map((_, i) => i).filter(i => L.filter(o => !o.s[i].nob && !o.s[i].flat).length * 2 > L.length && mdn(L.filter(o => !o.s[i].nob).map(o => o.s[i].ga || 0)) >= BRK_STRONG);
+  if (!hard.length) hard = D.segs.map((_, i) => i).filter(i => L.filter(o => !o.s[i].nob && !o.s[i].flat).length * 2 > L.length);
+  const rb = (o, i) => { let r = 0; for (let k = Math.max(0, o.s[i].kb - 4); k <= o.s[i].kb; k++) r = Math.max(r, o.lap.r[k] || 0); return r; };
+  const slow = D.segs.map((_, i) => i).sort((a, b) => D.ref.s[a].vmin - D.ref.s[b].vmin).slice(0, Math.min(3, n)).sort((a, b) => a - b);
+  const strt = D.segs.map((_, i) => i).sort((a, b) => D.ref.s[b].vmax - D.ref.s[a].vmax).slice(0, Math.min(3, n)).sort((a, b) => a - b);
+  const sl = slow.reduce((a, i) => D.ref.s[i].vmin < D.ref.s[a].vmin ? i : a, slow[0]);
+  const acc = o => { const k0 = o.s[sl].kmin, k1 = k0 + Math.round(50 / (o.lap.len / NP)); return k1 < NP ? tAt(o.lap, k1) - tAt(o.lap, k0) : null; };
+  const cap = limCap(D.ref.run.cls);
+  const row = (t, f) => `<div class="gnr"><b>${t}</b><span>${L.map(o => { const v = f(o); return v == null ? '' : `<span class="${kc(o.i)} n"><i></i>${v}</span>`; }).join('')}</span></div>`;
+  return `<h3 class="gfh">Prevod v číslach</h3><div class="gnum">`
+    + (hard.length ? row(`Otáčky tesne pred brzdou (zákruty ${hard.map(i => i + 1).join(', ')}) – priemer / najviac`, o => { const a = hard.map(i => rb(o, i)).filter(x => x > 3000); if (!a.length) return null; const mx = Math.max(...a); return `${fN(a.reduce((p, q) => p + q, 0) / a.length)} / ${fN(mx)}${cap && mx >= cap - 300 ? ' ⚠ obmedzovač' : ''}`; }) : '')
+    + row(`Najnižšie otáčky v najpomalších zákrutách (${slow.map(i => i + 1).join(', ')})`, o => { const a = slow.map(i => o.lap.r[o.s[i].kmin] || 0).filter(x => x > 1000); return a.length ? a.map(fN).join(' · ') : null; })
+    + strt.map(i => row(`Max. rýchlosť pred ${i + 1}. zákrutou`, o => `${Math.round(o.s[i].vmax)} km/h`)).join('')
+    + row(`Výjazd z ${sl + 1}. zákruty (najpomalšej): čas na prvých 50 m`, o => { const t = acc(o); return t == null ? null : `${fS(t)} s`; })
+    + `</div>`;
+}
 function renderGears(D) {
   const many = D.laps.length > 1;
   // Michal 19.12.: predvolene každé kolo vlastná mapka vedľa seba (pochopí hocikto); „Rozdiely“ = všetko na jednej mape
@@ -760,8 +778,9 @@ function renderGears(D) {
     // prevod (rozety) sa hodnotí podľa najrýchlejšieho kola; ostatné kolá len ak majú niečo navyše (iný prevod, zbytočné preradenie)
     const gl = x.lap.g[Math.max(0, x.s[c.long.i].kb - 8)]; // pred brzdením (pri brzdení je už podradené)
     if (x.i && !extra.length) return '';
-    return `<div class="gv ${x.i ? 'warn' : c.cls}"><span class="gvt">${chip(x.i)} <b>${x.i ? 'kolo' : `kolo · ${roz}: prevod ${c.verdict}`}</b></span>${x.i ? '' : `<br>na konci najdlhšej rovinky (pred ${c.long.i + 1}. zákrutou) ${num(x.i, fN(c.long.r) + ' ot.')} na ${gl}. stupni`}${extra.length ? '<br>' + extra.join('<br>') : ''}</div>`; });
-  const tip = `<p class="mute">Cieľ: na konci rovinky okolo <b>${fN(rpmT())} ot.</b> (nie do obmedzovača). Viac = prevod krátky (pretáča), daj dlhší. Menej = prevod dlhý (nedotočí), daj kratší. <button id="gRpm" class="sm">Zmeniť cieľ otáčok</button></p>`;
+    return `<div class="gv ${x.i ? 'warn' : 'good'}"><span class="gvt">${chip(x.i)} <b>${x.i ? 'kolo' : `kolo · ${roz}`}</b></span>${x.i ? '' : `<br>na konci najdlhšej rovinky (pred ${c.long.i + 1}. zákrutou) ${num(x.i, fN(c.long.r) + ' ot.')} na ${gl}. stupni`}${extra.length ? '<br>' + extra.join('<br>') : ''}</div>`; });
+  // Michal 20.12.: prevod je „alchýmia“ – namiesto verdiktu dlhý/krátky 4 merania pre každé kolo (porovnať dni s iným prevodom)
+  const tip = gearNums(D) + `<details class="info"><summary>ⓘ Ako to čítať</summary><p>• <b>Otáčky pred brzdou</b> blízko obmedzovača = prevod krátky (pretáča). Cieľ okolo <b>${fN(rpmT())} ot.</b> <button id="gRpm" class="sm">Zmeniť cieľ otáčok</button><br>• <b>Najnižšie otáčky</b> v pomalých zákrutách príliš nízko = motorka na výjazde neťahá, prevod dlhý.<br>• <b>Max. rýchlosť</b> na konci rovín a <b>výjazd</b> (čas na prvých 50 m z najpomalšej zákruty) ukážu, či kratší prevod naozaj zrýchlil, alebo len viac brzdil pri podradení.<br>Porovnaj kolá z dní s iným prevodom.</p></details>`;
   // najdôležitejšie rozdiely v radení oproti zelenému kolu, zoradené podľa straty času
   const n = D.segs.length, A = D.apexK || D.ref.s.map(q => q.kmin), notes = [];
   const topG = (L, a, b) => { let g = 0; for (let k = a; k !== b; k = (k + 1) % NP) g = Math.max(g, L.g[k]); return g; };
