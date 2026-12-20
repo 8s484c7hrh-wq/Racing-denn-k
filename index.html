@@ -7,6 +7,7 @@
 <meta name="claude:search" content="Aplikácia na tréningy juniorského motocyklového pretekára. Má strany Stopky, Výjazdy, Okruh a MyChron so spodným menu. Podľa GPS rozpozná okruh, ukáže osobný rekord a cieľový čas, veľké stopky merajú kolá ručne a výjazdy sa ukladajú s prevodom, tlakmi a pneumatikami.">
 <meta name="theme-color" content="#e8892b">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="LapCoach">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -257,7 +258,7 @@ h2{color:var(--ink)}
 .info .ezok{border-color:var(--navy);background:var(--sandl)}
 .gch b{color:var(--ink)}
 .gcard{border-color:light-dark(#c3d0e4,#33353a)}
-.minis{display:grid;gap:8px;padding:10px 12px}.mini{border-radius:12px;background:light-dark(#fff,#1e1f23)}.mini>summary{display:flex;align-items:center;gap:10px;padding:10px 4px;cursor:pointer;list-style:none;font-size:17px;font-weight:700;color:var(--ink)}.mini>summary::-webkit-details-marker{display:none}.mini>summary span{flex:1}.mini>summary i{font-style:normal;color:var(--red)}.mini[open]>summary i{transform:rotate(180deg)}.mini[open]{padding:0 4px 10px}.mini[open]>*:not(summary){margin-top:8px}#cloudSum{font-weight:700}#cloudSum.good{color:#1f9d55}#cloudSum.bad{color:#c62828}#setBtn{position:absolute;top:calc(8px + env(safe-area-inset-top));right:10px;background:none;border:0;font-size:28px;line-height:1;padding:6px;min-height:0;color:#fff;z-index:2}#setBtn.warn::after{content:"";position:absolute;top:4px;right:4px;width:12px;height:12px;border-radius:50%;background:#e53935;border:2px solid #1b2a4a}header{position:relative}header .hl0{padding-right:44px}.cnewb{padding:0 16px 14px;display:grid;gap:8px}#p-nast #gps{background:none;font-size:18px;padding:0;color:var(--ink)}#p-nast #gps.on{background:none;color:#1f9d55}</style>
+.minis{display:grid;gap:8px;padding:10px 12px}.mini{border-radius:12px;background:light-dark(#fff,#1e1f23)}.mini>summary{display:flex;align-items:center;gap:10px;padding:10px 4px;cursor:pointer;list-style:none;font-size:17px;font-weight:700;color:var(--ink)}.mini>summary::-webkit-details-marker{display:none}.mini>summary span{flex:1}.mini>summary i{font-style:normal;color:var(--red)}.mini[open]>summary i{transform:rotate(180deg)}.mini[open]{padding:0 4px 10px}.mini[open]>*:not(summary){margin-top:8px}#cloudSum{font-weight:700}#cloudSum.good{color:#1f9d55}#cloudSum.bad{color:#c62828}#setBtn{position:absolute;top:calc(8px + env(safe-area-inset-top));right:10px;background:none;border:0;font-size:28px;line-height:1;padding:6px;min-height:0;color:#fff;z-index:2}#setBtn.warn::after{content:"";position:absolute;top:4px;right:4px;width:12px;height:12px;border-radius:50%;background:#e53935;border:2px solid #1b2a4a}header{position:relative}header .hl0{padding-right:44px}.cnewb{padding:0 16px 14px;display:grid;gap:8px}.nopt{border-top:1px solid #c3d0e4;padding-top:10px}.nopt:first-child{border-top:0;padding-top:0}.noh{display:flex;gap:8px;align-items:center}.noh>button:first-child{flex:1;font-size:18px;font-weight:700;text-align:left}.ib{width:46px;height:46px;min-height:0;padding:0;border-radius:50%;font-size:22px;font-weight:700;color:var(--steel);background:#fff;border:2px solid var(--steel)}.nin{font-size:17px;line-height:1.4;color:var(--ink);background:var(--sandl,#faf1e8);border-radius:10px;padding:10px 12px;margin:8px 0 0}.chk{display:flex;gap:10px;align-items:center;font-size:17px;margin-top:10px;color:var(--ink)}.chk input{width:26px;height:26px}#askBox{border:3px solid #e8892b}#askBox p{font-size:18px;margin:0 0 10px}header{padding-top:calc(env(safe-area-inset-top) + 18px)}#setBtn{top:calc(env(safe-area-inset-top) + 14px)}@media (display-mode:standalone){header{padding-top:max(calc(env(safe-area-inset-top) + 18px),68px)}#setBtn{top:max(calc(env(safe-area-inset-top) + 14px),64px)}}#p-nast #gps{background:none;font-size:18px;padding:0;color:var(--ink)}#p-nast #gps.on{background:none;color:#1f9d55}</style>
 </head>
 <body>
 <header>
@@ -361,18 +362,36 @@ h2{color:var(--ink)}
       <p class="mute" id="trackNote" hidden></p>
       <button id="setCirc" class="linkbtn" style="margin-top:8px">⚙️ Nastavenie okruhu (cieľ, názov, štát)</button>
     </section>
+    <section id="askBox" hidden></section>
     <section>
       <details class="csel" id="csel"><summary><b>Vybrať okruh</b><span id="ccount"></span><i>▼</i></summary>
       <ul class="hist clist" id="clist"></ul></details>
     </section>
     <section>
       <details class="csel" id="cnew"><summary><b>➕ Nový okruh</b><span></span><i>▼</i></summary><div class="cnewb">
-      <p class="mute" id="addInfo">Použi len vtedy, keď stojíš na novom okruhu. Aplikácia nájde okruhy v okolí na mape.</p>
-      <div class="btns"><button id="findBtn">Hľadať okruh tu na mape</button></div>
-      <div id="cands" class="btns" style="margin-top:8px"></div>
+      <div class="nopt"><div class="noh"><button id="findBtn">🗺️ Nájsť okruh na mape</button><button class="ib" data-i="ni1" aria-label="Informácia">ⓘ</button></div>
+      <p class="nin" id="ni1" hidden>Keď prídeš na trať a stojíš na nej, appka podľa GPS nájde okruhy v okolí na mape (OpenStreetMap). Vyber ho a pridaj – aj s tvarom trate.</p>
+      <div id="cands" class="btns"></div>
       <div id="addForm" hidden>
         <div class="form" style="margin-top:8px"><label class="wide">Názov okruhu<input id="newName" placeholder="napríklad Aspar"></label></div>
         <div class="btns" style="margin-top:8px"><button class="main" id="addBtn">Pridať okruh</button></div>
+      </div></div>
+      <div class="nopt"><div class="noh"><button id="hereBtn">📍 Okruh tu, kde stojím</button><button class="ib" data-i="ni2" aria-label="Informácia">ⓘ</button></div>
+      <p class="nin" id="ni2" hidden>Keď trénuješ na neoficiálnej trati, ktorá nie je na mape ako okruh (parkovisko, letisko, trať za domom, kužele). Pomenuj ju a appka si zapamätá miesto podľa GPS – nabudúce ju spozná sama. Zaškrtni, či sa má tvar trate vytvoriť z GPS po nahratí MyChronu (pri kuželoch, kde sa jazdí hocikade, to nemá zmysel).</p>
+      <div id="hereForm" hidden>
+        <div class="form" style="margin-top:8px"><label class="wide">Názov trate<input id="hereName" placeholder="napríklad Pezinok kužele"></label></div>
+        <label class="chk"><input type="checkbox" id="hereShape" checked> Vytvoriť tvar trate z GPS po nahratí MyChronu</label>
+        <div class="btns" style="margin-top:8px"><button class="main" id="hereAdd">Pridať okruh tu</button></div>
+        <p class="mute" id="hereMsg" style="margin:6px 0 0"></p>
+      </div></div>
+      <div class="nopt"><div class="noh"><button id="noBtn">✏️ Vytvoriť bez GPS</button><button class="ib" data-i="ni3" aria-label="Informácia">ⓘ</button></div>
+      <p class="nin" id="ni3" hidden>Keď nemáš MyChron ani nie si na trati (napríklad doma, vopred). Stačí názov a štát. Stopky a denník fungujú hneď, okruh si vyberieš vo „Vybrať okruh“. Keď neskôr nahráš MyChron z tejto trate, appka sa opýta, či ich má spojiť.</p>
+      <div id="noForm" hidden>
+        <div class="form" style="margin-top:8px"><label class="wide">Názov okruhu<input id="noName" placeholder="napríklad Aspar"></label>
+        <label class="wide">Štát<select id="noCc"><option value="">–</option><option>SVK</option><option>CZE</option><option>AUT</option><option>HUN</option><option>SLO</option><option>POL</option><option>GER</option><option>CRO</option><option>ITA</option><option>ESP</option><option>FRA</option></select></label></div>
+        <div class="btns" style="margin-top:8px"><button class="main" id="noAdd">Vytvoriť okruh</button></div>
+        <p class="mute" id="noMsg" style="margin:6px 0 0"></p>
+      </div></div>
       </div></div></details>
     </section>
   </div>
@@ -610,13 +629,14 @@ function render() {
   $('rivSec').hidden = !rv.length;
   $('rivHist').innerHTML = rv.slice().reverse().map(s => `<li><b>${rvName(s)}</b> · ${esc(s.date)}${s.time ? ' o ' + esc(s.time) : ''} · ${esc(s.type)} · najlepšie <b>${fmtLap(Math.min(...s.laps))}</b> · ${s.laps.length} ${nk(s.laps.length)}${s.note ? '<br><span class="mute">' + esc(s.note) + '</span>' : ''}
     <div class="btns" style="margin-top:6px"><button data-cmpi="${cur.rivals.indexOf(s)}">Porovnať s nami (modrou)</button>${delBtn('r', cur.rivals.indexOf(s))}</div></li>`).join('');
-  bkInfo();
+  bkInfo(); renderAsk();
   drawTrack();
 }
 
 function drawTrack() {
   const svg = $('track'), pts = (cur && cur.shape) || [];
-  if (pts.length < 3) { svg.toggleAttribute('hidden', true); $('trackNote').textContent = 'Tvar trate zatiaľ chýba. Doplní sa z mapy alebo z MyChronu.'; return; }
+  if (pts.length < 3) { svg.toggleAttribute('hidden', true); $('trackNote').hidden = false; $('trackNote').textContent = cur && cur.noShape ? 'Bez mapky trate (vypnuté pri vytvorení okruhu).' : 'Presná mapka sa objaví po nahratí dát z MyChronu.'; return; }
+  $('trackNote').hidden = true;
   svg.toggleAttribute('hidden', false); $('trackNote').textContent = cur.shapeNote ? 'Tvar trate: ' + cur.shapeNote : '';
   const xs = pts.map(p => p[1] * Math.cos(p[0] * Math.PI / 180)), ys = pts.map(p => -p[0]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -654,13 +674,36 @@ let mergeArm = false;
 $('mergeBtn').addEventListener('click', () => {
   const into = db.circuits.find(c => c.id === $('mergeIn').value); if (!cur || !into || into === cur) return;
   if (!mergeArm) { mergeArm = true; $('mergeBtn').textContent = 'Naozaj spojiť s „' + into.name + '“? Ťukni ešte raz'; return; }
-  const old = cur.name, n = into.name;
-  into.sessions = [...(into.sessions || []), ...(cur.sessions || [])]; into.rivals = [...(into.rivals || []), ...(cur.rivals || [])];
-  into.pbs = into.pbs || {}; for (const k of Object.keys(cur.pbs || {})) if (!into.pbs[k] || (cur.pbs[k] && cur.pbs[k].t < into.pbs[k].t)) into.pbs[k] = cur.pbs[k];
-  if (!into.own && cur.own) into.own = cur.own; if (!into.cc && cur.cc) into.cc = cur.cc;
-  db.circuits.splice(db.circuits.indexOf(cur), 1); cur = into; db.current = into.id;
+  mergeCirc(cur, into, false);
+});
+// spojí okruh „from“ do „into“ (výjazdy, súperi, rekordy, ciele); keepName = názov „from“ ostane ako vlastný názov
+function mergeCirc(from, into, keepName) {
+  const old = from.name, n = into.name;
+  into.sessions = [...(into.sessions || []), ...(from.sessions || [])]; into.rivals = [...(into.rivals || []), ...(from.rivals || [])];
+  into.pbs = into.pbs || {}; for (const k of Object.keys(from.pbs || {})) if (!into.pbs[k] || (from.pbs[k] && from.pbs[k].t < into.pbs[k].t)) into.pbs[k] = from.pbs[k];
+  into.goals = into.goals || {}; for (const k of Object.keys(from.goals || {})) if (!into.goals[k]) into.goals[k] = from.goals[k];
+  if (!into.own && (from.own || keepName)) into.own = from.own || old; if (!into.cc && from.cc) into.cc = from.cc;
+  delete into.ask;
+  db.circuits.splice(db.circuits.indexOf(from), 1); cur = into; db.current = into.id;
   save();
   (async () => { try { await MCDATA.ready; const mc = MCDATA.get(); for (const r of mc.runs) if (r.circuit === old) r.circuit = n; await MCDATA.put(mc); } catch (e) {} location.reload(); })();
+}
+// otázka po nahratí MyChronu: nový okruh z MyChronu môže byť okruh vytvorený bez GPS
+var askArm = '';
+function renderAsk() {
+  const box = $('askBox'), a = db.circuits.find(c => c.ask), ys = db.circuits.filter(c => c.nogps && !c.lat);
+  if (!a || !ys.length) { box.hidden = true; if (a) { delete a.ask; save(); } return; }
+  box.hidden = false;
+  box.innerHTML = `<p>Z MyChronu pribudol okruh <b>„${esc(a.name)}“</b>. Je to niektorý z tvojich okruhov vytvorených bez GPS?</p><div class="btns">` +
+    ys.map(y => `<button class="${askArm === y.id ? 'main' : ''}" data-ay="${esc(y.id)}">${askArm === y.id ? 'Naozaj spojiť s „' + esc(y.name) + '“? Ťukni ešte raz' : 'Áno, je to „' + esc(y.name) + '“'}</button>`).join('') +
+    `<button data-an="1">Nie, je to iný okruh</button></div>`;
+}
+$('askBox').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const a = db.circuits.find(c => c.ask); if (!a) return;
+  if (b.dataset.an) { delete a.ask; askArm = ''; save(); renderAsk(); return; }
+  const y = db.circuits.find(c => c.id === b.dataset.ay); if (!y) return;
+  if (askArm !== y.id) { askArm = y.id; renderAsk(); return; }
+  askArm = ''; mergeCirc(y, a, true);
 });
 // štát okruhu sa doplní sám podľa GPS (OpenStreetMap), len keď chýba; ručne zadaný sa neprepíše
 const CC3 = { sk: 'SVK', cz: 'CZE', at: 'AUT', hu: 'HUN', si: 'SLO', pl: 'POL', de: 'GER', hr: 'CRO', it: 'ITA', es: 'ESP', fr: 'FRA', pt: 'POR', gb: 'GBR', nl: 'NED', be: 'BEL', ch: 'SUI', rs: 'SRB', ro: 'ROU' };
@@ -685,7 +728,7 @@ $('cls').addEventListener('click', e => {
 });
 
 $('findBtn').addEventListener('click', () => {
-  $('cands').innerHTML = '<span class="mute">Zisťujem polohu…</span>';
+  $('cands').style.marginTop = '8px'; $('cands').innerHTML = '<span class="mute">Zisťujem polohu…</span>';
   if (!navigator.geolocation) { $('cands').innerHTML = '<span class="mute">Poloha nie je dostupná.</span>'; return; }
   navigator.geolocation.getCurrentPosition(async p => {
     here = { lat: p.coords.latitude, lon: p.coords.longitude };
@@ -704,6 +747,32 @@ $('findBtn').addEventListener('click', () => {
     }
     $('addForm').hidden = false;
   }, () => { $('cands').innerHTML = '<span class="mute">Poloha nie je dostupná. Povoľ polohu pre túto aplikáciu.</span>'; }, { enableHighAccuracy: true, timeout: 15000 });
+});
+document.querySelectorAll('#cnew .ib').forEach(b => b.addEventListener('click', () => { const p = $(b.dataset.i); p.hidden = !p.hidden; }));
+$('hereBtn').addEventListener('click', () => { $('hereForm').hidden = !$('hereForm').hidden; });
+$('noBtn').addEventListener('click', () => { $('noForm').hidden = !$('noForm').hidden; });
+const nameTaken = n => db.circuits.some(c => c.name.toLowerCase() === n.toLowerCase() || (c.own || '').toLowerCase() === n.toLowerCase());
+const blankC = name => ({ id: 'c' + Date.now(), name, radius: 1500, pb: null, goal: null, pbs: {}, goals: {}, shape: [], sessions: [], rivals: [] });
+$('hereAdd').addEventListener('click', () => {
+  const name = $('hereName').value.trim().slice(0, 40), msg = $('hereMsg'); if (!name) { msg.textContent = 'Napíš názov trate.'; return; }
+  if (nameTaken(name)) { msg.textContent = 'Okruh s týmto názvom už máš.'; return; }
+  if (!navigator.geolocation) { msg.textContent = 'Poloha nie je dostupná.'; return; }
+  msg.textContent = 'Zisťujem polohu…';
+  navigator.geolocation.getCurrentPosition(p => {
+    const h = { lat: p.coords.latitude, lon: p.coords.longitude };
+    const known = db.circuits.find(c => c.lat && dist(h.lat, h.lon, c.lat, c.lon) <= c.radius);
+    if (known) { msg.textContent = 'Tu už okruh máš: ' + known.name + '. Vyber ho vo „Vybrať okruh“.'; return; }
+    const c = Object.assign(blankC(name), { lat: h.lat, lon: h.lon, manual: 1 }); if (!$('hereShape').checked) c.noShape = 1;
+    db.circuits.push(c); open(c); $('hereName').value = ''; $('hereForm').hidden = true; msg.textContent = '';
+    $('cnew').open = false; window.scrollTo(0, 0);
+  }, () => { msg.textContent = 'Poloha nie je dostupná. Povoľ polohu pre túto aplikáciu.'; }, { enableHighAccuracy: true, timeout: 15000 });
+});
+$('noAdd').addEventListener('click', () => {
+  const name = $('noName').value.trim().slice(0, 40), msg = $('noMsg'); if (!name) { msg.textContent = 'Napíš názov okruhu.'; return; }
+  if (nameTaken(name)) { msg.textContent = 'Okruh s týmto názvom už máš.'; return; }
+  const c = Object.assign(blankC(name), { nogps: 1 }); if ($('noCc').value) c.cc = $('noCc').value;
+  db.circuits.push(c); open(c); $('noName').value = ''; $('noForm').hidden = true; msg.textContent = '';
+  $('cnew').open = false; window.scrollTo(0, 0);
 });
 $('cands').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;

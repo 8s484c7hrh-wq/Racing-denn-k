@@ -77,7 +77,15 @@ async function addFiles(files, quiet) {
     const champ = x.meta.champ || '', type = /pretek|zavod|závod|race/i.test(champ) ? 'Preteky' : 'Tréning';
     const run = { id, o: run0.o, cls: bikeOf(f.name + ' ' + (x.meta.vehicle || '')), file: f.name, date, time, racer: x.meta.racer, vehicle: x.meta.vehicle, champ, front, rear, type, tyre: 'suché', peaks, gv, shape, laps };
     run.circuit = circuitOf(run);
-    if (run.circuit === 'Neznámy okruh') { run.circuit = await newCircuit(run, f.name); msgs.push(`Nový okruh „${run.circuit}“ je pridaný aj s tvarom trate z GPS. Vlastný názov a štát môžeš doplniť na strane Okruh.`); }
+    if (run.circuit === 'Neznámy okruh') {
+      const n0 = RD.db.circuits.length;
+      run.circuit = await newCircuit(run, f.name);
+      const nc = RD.db.circuits.length > n0 ? RD.db.circuits[RD.db.circuits.length - 1] : null;
+      // Michal 20.12.: okruh vytvorený bez GPS – opýtať sa na strane Okruh, či je to on (sám nič nespojí)
+      if (nc && RD.db.circuits.some(c => c.nogps && !c.lat)) { nc.ask = 1; RD.save(); msgs.push(`Nový okruh „${run.circuit}“ z MyChronu. Ak je to tvoj okruh vytvorený bez GPS, na strane Okruh ťukni „Áno, je to …“.`); }
+      else msgs.push(`Nový okruh „${run.circuit}“ je pridaný aj s tvarom trate z GPS. Vlastný názov a štát môžeš doplniť v ⚙️ Nastaveniach.`);
+    }
+    fillShape(run);
     linkStopky(run); st.runs.push(run);
     { const db = window.RD && RD.db; if (db && !db.bikes.includes(run.cls)) db.bikes.push(run.cls); }
     st.openC = run.circuit; st.openD = run.circuit + '|' + date;
@@ -280,6 +288,14 @@ async function newCircuit(run, fname) {
   db.circuits.push({ id: 'c' + Date.now() + Math.floor(Math.random() * 1000), name: n, lat: p[0], lon: p[1], radius: 1500, pb: null, goal: null, pbs: {}, goals: {}, shape: run.shape, shapeNote: 'presný tvar z GPS MyChronu (' + skDate(run.date) + ')', sessions: [], rivals: [] });
   RD.save();
   return n;
+}
+// okruh bez mapky (vytvorený ručne): tvar trate a miesto z GPS MyChronu, ak to pri vytvorení nevypol (Michal 20.12.)
+function fillShape(run) {
+  const c = RD.db && RD.db.circuits.find(c => c.name === run.circuit); if (!c || !run.shape || run.shape.length < 3) return;
+  let ch = false;
+  if (!c.lat) { c.lat = run.shape[0][0]; c.lon = run.shape[0][1]; delete c.nogps; ch = true; }
+  if ((!c.shape || c.shape.length < 3) && !c.noShape) { c.shape = run.shape; c.shapeNote = 'presný tvar z GPS záznamu (' + skDate(run.date) + ')'; ch = true; }
+  if (ch) RD.save();
 }
 // spojenie so stopnutým výjazdom (rovnaký deň, čas do 20 min): prevezme typ, rozety a gumy
 function linkStopky(run) {
