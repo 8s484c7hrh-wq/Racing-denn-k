@@ -993,7 +993,7 @@ function brakeZoom(D, i) {
 }
 // ---------- Zákruty ----------
 function renderCorners(D) {
-  const ref = D.ref, notes = [], gains = [];
+  const ref = D.ref;
   const exitV = (o, s) => o.lap.v[s.kx]; // výjazd: ~30 m za vrcholom, najďalej po koniec úseku zákruty
   // Michal 19.12.: veľká mapa – zelené kolo; PODRŽ čas iného kola → zákruty, kde bolo to kolo RÝCHLEJŠIE (čas prejazdu
   // od vstupu po výjazd = čas úseku zákruty), sa vysvietia jeho farbou a pri čísle je o koľko; ostatné sú sivé.
@@ -1014,14 +1014,10 @@ function renderCorners(D) {
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); b.addEventListener('contextmenu', e => e.preventDefault()); }
   show1(0);
   const items = D.segs.map((_, i) => {
-    const vs = D.laps.map(o => o.s[i].vmin), hi = Math.max(...vs), lo = Math.min(...vs);
     const T = D.target[i], rt = ref.s[i].t - T.t, r = ref.s[i];
-    const cl = D.laps.slice(1).map(o => { const s = o.s[i], dt = s.t - r.t, dv = Math.round(s.vmin - r.vmin), de = Math.round(exitV(o, s) - exitV(ref, r)), dl = o.sl && ref.sl ? o.sl[i] - ref.sl[i] : 0;
-      if (Math.abs(dt) < 0.03) return '';
-      const sm = [dv ? `v strede ${dv > 0 ? '+' : '−'}${Math.abs(dv)} km/h` : '', Math.abs(de) >= 2 ? `výjazd ${de > 0 ? '+' : '−'}${Math.abs(de)} km/h` : '', Math.abs(dl) >= 1.5 ? `stopa ${lineTxt(dl)}` : ''].filter(Boolean).join(' · ');
-      return { w: Math.abs(dt), h: `<div class="anll">${chip(o.i)} ${num(o.i, `o ${fS(dt)} s ${dt < 0 ? 'rýchlejšie' : 'pomalšie'}`)}${sm ? `<small>${sm}</small>` : ''}</div>` }; }).filter(Boolean);
-    if (cl.length) notes.push({ w: Math.max(...cl.map(c => c.w)), t: `<div class="anlc"><b>Zákruta ${i + 1}</b>${cl.map(c => c.h).join('')}</div>` });
-    if (rt >= 0.03) gains.push({ w: rt, t: `<div class="anlc anlx"><b>Zákruta ${i + 1}</b><div class="anll">V jazde ${esc(T.w)} bol o ${fS(rt)} s rýchlejší ako v zelenom kole: v strede <b>${Math.round(T.v)} km/h</b>, na výjazde <b>${Math.round(T.e)} km/h</b>.<small>V zelenom kole: v strede ${Math.round(r.vmin)}, na výjazde ${Math.round(exitV(ref, r))} km/h.</small></div></div>` });
+    // Michal 20.12.: Analýza v Zákrutách zrušená; pod tabuľkou zákruty len krátky súhrn – kde sa dá ešte získať (najlepší prejazd z iných jázd)
+    const sum = rt >= 0.03 ? `V jazde ${esc(T.w)} bol o <b>${fS(rt)} s</b> rýchlejší ako v zelenom kole: v strede <b>${Math.round(T.v)} km/h</b>, na výjazde <b>${Math.round(T.e)} km/h</b>.`
+      : D.laps.length > 1 ? 'Zelené kolo je tu najlepší prejazd zo všetkých jázd na tomto okruhu.' : 'Toto kolo je tu najlepší prejazd zo všetkých jázd na tomto okruhu.';
     const best = D.laps.reduce((x, o) => o.s[i].t < x.s[i].t ? o : x);
     // Michal 20.12.: detail zákruty = vždy rovnaká tabuľka (riadok = údaj, stĺpec = kolo), žiadny dlhý text
     const L = D.laps, cell = (o, v) => `<td class="n ${kc(o.i)}">${v}</td>`, row = (t, f) => `<tr><th>${t}</th>${L.map(o => cell(o, f(o, o.s[i]))).join('')}</tr>`;
@@ -1033,16 +1029,10 @@ function renderCorners(D) {
       + row('Stupeň', (o, x) => x.gmin + '.')
       + (L.every(o => o.sl) ? row('Stopa (m)', o => Math.round(o.sl[i])) : '')
       + row('Za najlepším (s)', (o, x) => x.t - T.t < 0.03 ? '✓' : '+' + fS(x.t - T.t))
-      + `</table></div><p class="zbest">Najlepší prejazd zo všetkých jázd: <b>${fS(T.t)} s</b> · vrchol ${Math.round(T.v)} · výjazd ${Math.round(T.e)} km/h<br><span class="sm">${esc(T.w)}</span></p>`];
+      + `</table></div><p class="zbest">${sum}</p>`];
     return [D.laps.length > 1 ? `najrýchlejšie: <b class="${kc(best.i)}" style="color:var(--kt)">● ${LN[best.i]}</b>` : `prejazd ${fS(ref.s[i].t)} s`, rows, T];
   });
-  // Michal 19.12.: analýza po zákrutách, krátko a ľudsky; najprv porovnanie kôl, potom kde sa dá ešte získať (jeho najlepší prejazd)
-  notes.sort((a, b) => b.w - a.w); gains.sort((a, b) => b.w - a.w);
-  const nn = notes.length + gains.length;
-  $('zNotes').innerHTML = !nn ? (D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : '<p>Zákruty sú vo všetkých kolách skoro rovnako rýchle.</p>')
-    : `<details class="anl"><summary>📊 Analýza <span>${nn} ${nn === 1 ? 'zistenie' : nn < 5 ? 'zistenia' : 'zistení'}</span></summary>`
-    + (notes.length ? `<div class="anlsec">Porovnanie so zeleným kolom</div><p class="anlp">Kde bolo kolo rýchlejšie alebo pomalšie. Najväčšie rozdiely sú hore.</p>${notes.map(n => n.t).join('')}` : D.laps.length > 1 ? '<p class="anlp">Kolá sú vo všetkých zákrutách skoro rovnako rýchle.</p>' : '')
-    + (gains.length ? `<div class="anlsec">Tu sa dá ešte získať</div><p class="anlp">Toto nie je z porovnávaných kôl. Sú to <b>iné jazdy</b> na tomto okruhu, kde Matias prešiel zákrutu rýchlejšie ako v zelenom kole.</p>${gains.slice(0, 8).map(n => n.t).join('')}` : '') + '</details>';
+  $('zNotes').innerHTML = ''; // Michal 20.12.: Analýza (zistenia) v Zákrutách zrušená – súhrn je pri každej zákrute
   if (st.zz != null && st.zz >= D.segs.length) st.zz = null;
   setTimeout(() => { if (st.zz != null && $('zzMap')) lineMap($('zzMap'), D, st.zz); }, 0);
   $('zTable').innerHTML = `<h3 class="zlh">Zákruty – ťukni na zákrutu</h3><div class="zlist">${items.map(([sub, rows, T], i) => `<div class="zitem${i === st.zz ? ' zon' : ''}"><button class="zbtn" data-zz="${i}"><b>Zákruta ${i + 1}</b><span>${sub}</span><i>${i === st.zz ? '▲' : '▼'}</i></button>${i === st.zz ? `<div class="gcard"><svg id="zzMap" class="mmap zzmap"></svg><p class="zzleg">Čiara = stopa kola (GPS). Bodka = vrchol.</p>${rows.join('')}</div>` : ''}</div>`).join('')}</div>`;
