@@ -149,7 +149,7 @@ td.txt{min-width:16em}
 .hl li.best .dot{display:none}
 .hl li.best{background:var(--green);color:#fff}.hl li.best span{color:#fff}
 .who{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:600}.who button{min-height:44px}.who button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-#rivalBox{display:inline-flex;gap:6px}#rivalBox input{width:7em;min-height:44px}#rivalBox #r_num{width:5em}
+#rivalBox{display:inline-flex;flex-wrap:wrap;gap:6px}#rivalBox button{min-height:44px}#riderDel{min-height:44px;font-size:14px}#rivalBox input{width:7em;min-height:44px}#rivalBox #r_num{width:5em}
 .same{border:2px solid var(--green);border-radius:12px;padding:10px 12px;margin-bottom:12px}.same p{margin:0 0 8px;font-size:17px}
 .ask{border:2px solid var(--red);border-radius:12px;padding:12px;margin-bottom:10px;display:grid;gap:8px}
 #recText{font:17px Barlow,sans-serif;width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
@@ -314,8 +314,8 @@ h2{color:var(--ink)}
       <div class="fig"><span>Rekord <span id="sCls" class="clsb"></span></span><b id="sPb">–</b></div>
       <div class="fig"><span>Dnes najlepšie</span><b id="sTodayT">–</b><em id="sTodayD" class="d"></em></div>
     </section>
-    <div class="who" id="who"><span>Stopujem:</span><button data-w="m" class="on">Matias</button><button data-w="r">Súper</button>
-      <span id="rivalBox" hidden><input id="r_num" inputmode="numeric" placeholder="číslo" aria-label="Štartové číslo súpera"><input id="r_name" placeholder="meno" aria-label="Meno súpera"></span></div>
+    <div class="who" id="who"><span>Stopujem:</span><button data-w="m" class="on">Matias</button><span id="riders" style="display:contents"></span><button data-w="r" id="addRider">＋ Pridať jazdca</button>
+      <span id="rivalBox" hidden><input id="r_name" placeholder="meno" aria-label="Meno jazdca"><input id="r_num" inputmode="numeric" placeholder="číslo" aria-label="Štartové číslo"><button type="button" id="riderOk">✓ Pridať</button></span><button type="button" id="riderDel" hidden>✕ Odobrať z výberu</button></div>
     <div class="tapwrap">
       <button id="tap" class="idle" aria-label="Stopky"><span class="last" id="last" hidden></span><span class="clock num" id="clock">0:00,0</span><span class="hint" id="hint">Pri prejazde cieľom ťukni na Štart</span><span class="lapcta" aria-hidden="true">👆 ĎALŠIE KOLO<small>ťukni kdekoľvek na túto plochu</small></span></button>
       <div class="strip" aria-hidden="true"><span>⇕</span></div>
@@ -331,10 +331,10 @@ h2{color:var(--ink)}
 
     <section id="save" hidden>
       <h2 id="saveTitle">Uložiť výjazd</h2>
-      <div id="rq" class="rq" hidden><p class="vq">Koho si meral? Číslo alebo meno súpera</p>
-        <div class="form"><label>Číslo motorky<input id="rq_num" inputmode="numeric" placeholder="napr. 26"></label><label>Meno<input id="rq_name" placeholder="napr. Novák"></label></div>
-        <p id="rqMsg" class="rqmsg" hidden>⚠ Najprv napíš číslo alebo meno súpera, potom ulož.</p>
-        <p class="mute" style="margin:0">Súper sa uloží do Denníka k tomuto okruhu, medzi Matiasove výjazdy podľa času, modrou farbou s menom a číslom. Keď ho už nepotrebuješ, vymažeš ho.</p></div>
+      <div id="rq" class="rq" hidden><p class="vq">Koho si meral? Meno alebo číslo jazdca</p>
+        <div class="form"><label>Číslo motorky<input id="rq_num" inputmode="numeric" placeholder="napr. 26"></label><label>Meno<input id="rq_name" placeholder="napr. Simon"></label></div>
+        <p id="rqMsg" class="rqmsg" hidden>⚠ Najprv napíš meno alebo číslo jazdca, potom ulož.</p>
+        <p class="mute" style="margin:0">Jazdec sa uloží do Denníka k tomuto okruhu, medzi Matiasove výjazdy podľa času, modrou farbou s menom. Ak ho nechceš uložiť, ťukni dole „Zahodiť výjazd“. Neskôr ho môžeš vymazať.</p></div>
       <div id="ask" class="ask">
         <p class="vq">Nahrať údaje o jazde?</p>
         <div class="btns"><button class="main voice" id="recBtn" type="button">🎤 Nahrať údaje</button><button id="skipBtn" type="button">Uložiť bez diktovania</button></div>
@@ -381,7 +381,7 @@ h2{color:var(--ink)}
       <details class="info" id="mcHelp"  style="margin:8px 0"><summary>ⓘ Kde nájdem súbory z MyChronu</summary><p>Na počítači pretiahni sem súbory <b>.xrk</b>, alebo ťukni na tlačidlo. Nájdeš ich v priečinku C:\AIM_SPORT\RaceStudio3\user\data\ podľa dátumu. Je jedno, či nahráš jeden výjazd alebo celý deň naraz – všetko sa zaradí pod okruh a dátum.</p></details>
       <div class="addrow"><button type="button" id="addPhoto" disabled>📷 Z fotky výsledkov – pripravujeme</button><input type="file" id="vysFile" accept="image/*" multiple hidden></div>
       <p id="vysOk" class="vyok" hidden></p>
-      <p class="legendd"><span><i style="background:#141414"></i>MyChron</span><span><i style="background:#8e24aa"></i>stopky</span><span><i style="background:#1f6feb"></i>súper</span><span><i style="background:var(--green)"></i>rekord</span></p>
+      <p class="legendd"><span><i style="background:#141414"></i>MyChron</span><span><i style="background:#8e24aa"></i>stopky</span><span><i style="background:#1f6feb"></i>iný jazdec</span><span><i style="background:var(--green)"></i>rekord</span></p>
       <p id="mcNote" class="mcnote" hidden></p>
       <p id="mcEmpty" class="mute" hidden></p>
     </section>
@@ -660,7 +660,7 @@ function render() {
   const nk = n => n === 1 ? 'kolo' : n < 5 ? 'kolá' : 'kôl';
   const cnt = s => { const b = Math.min(...s.laps), v = s.laps.filter(t => t <= b + 3).length; return `${v} ${v === 1 ? 'platné kolo' : v < 5 ? 'platné kolá' : 'platných kôl'}${v < s.laps.length ? ` (${s.laps.length} spolu)` : ''}`; };
   const fmtS = s => s.mc || s.src ? fmtPb : fmtLap;
-  const rvName = s => `${s.num ? '#' + esc(s.num) + ' ' : ''}${esc(s.name || 'súper')}`;
+  const rvName = s => `${s.num ? '#' + esc(s.num) + ' ' : ''}${esc(s.name || 'jazdec')}`;
   const delBtn = (kind, i) => `<button class="del" data-kind="${kind}" data-i="${i}">Vymazať tento výjazd</button>`;
   const items = ses.map(s => ({ s, r: false })).concat((cur.rivals || []).filter(s => s.cls === db.cls && s.cmp).map(s => ({ s, r: true })))
     .sort((a, b) => sortKey(b.s) < sortKey(a.s) ? -1 : sortKey(b.s) > sortKey(a.s) ? 1 : 0);
@@ -668,7 +668,7 @@ function render() {
     if (r) {
       const mb = ses.filter(x => x.date === s.date).flatMap(x => x.laps), m = mb.length ? Math.min(...mb) : null, dd = m != null ? b - m : null;
       const cmpTxt = dd == null ? 'Matias v ten deň nejazdil' : `${dd > 0 ? 'o ' + Math.abs(dd).toFixed(1).replace('.', ',') + ' s pomalší' : 'o ' + Math.abs(dd).toFixed(1).replace('.', ',') + ' s rýchlejší'} ako Matias (${fmtLap(m)})`;
-      return `<li class="riv"><details><summary><span class="hd">${esc(s.date)}${s.time ? ' <small>' + esc(s.time) + '</small>' : ''}</span><span class="hb">${fmtLap(b)}</span><span class="hm"><span class="rvs">Súper ${rvName(s)}</span> · ${esc(s.type || '')} · ${cnt(s)}<br><b class="${dd > 0 ? 'ok' : dd < 0 ? 'no' : ''}">${cmpTxt}</b></span></summary>
+      return `<li class="riv"><details><summary><span class="hd">${esc(s.date)}${s.time ? ' <small>' + esc(s.time) + '</small>' : ''}</span><span class="hb">${fmtLap(b)}</span><span class="hm"><span class="rvs">Jazdec ${rvName(s)}</span> · ${esc(s.type || '')} · ${cnt(s)}<br><b class="${dd > 0 ? 'ok' : dd < 0 ? 'no' : ''}">${cmpTxt}</b></span></summary>
         <div class="hx"><div class="hi">${s.note ? `<div><span>Poznámka</span><b>${esc(s.note)}</b></div>` : ''}</div>${lapsList(s, true)}${delBtn('r', cur.rivals.indexOf(s))}</div></details></li>`;
     }
     return `<li><details><summary><span class="hd">${esc(s.date)}${s.time ? ' <small>' + esc(s.time) + '</small>' : ''}</span><span class="hb">${fmtS(s)(b)}</span><span class="hm">${esc(String(s.type || '').replace(' (MyChron)', ''))} · ${cnt(s)}${s.front && s.rear ? ' · ' + esc(s.front) + '/' + esc(s.rear) : ''}${s.brand || s.tyre ? ' · ' + esc([s.brand, s.tyre].filter(Boolean).join(' ')) : ''}</span></summary>
@@ -853,15 +853,34 @@ $('addBtn').addEventListener('click', () => {
 
 // ---------- Kto sa stopuje ----------
 let who = 'm';
+// Michal 20.12.: namiesto „Súper“ ďalší jazdci (tímový kolega, iné dieťa) – Matias + uložení jazdci + „＋ Pridať jazdca“; každý sa ukladá pod svojím menom (db.riders)
+const riders = () => (db.riders = db.riders || []);
+function drawRiders() {
+  $('riders').innerHTML = riders().map((r, i) => `<button data-w="r" data-rn="${i}"${who === 'r' && $('r_name').value.trim() === r.name && $('rivalBox').hidden ? ' class="on"' : ''}>${esc(r.name)}${r.num ? ' #' + esc(r.num) : ''}</button>`).join('');
+  const on = $('who').querySelector('[data-rn].on'); $('riderDel').hidden = !on; $('riderDel').textContent = '✕ Odobrať z výberu'; delete $('riderDel').dataset.arm;
+  $('addRider').classList.toggle('on', who === 'r' && !$('rivalBox').hidden);
+}
+function setWho(w, b) {
+  who = w;
+  for (const x of document.querySelectorAll('#who button[data-w]')) x.classList.toggle('on', x === b);
+  document.body.classList.toggle('rival', who === 'r');
+  $('saveTitle').textContent = who === 'r' ? 'Uložiť výjazd: ' + ($('r_name').value.trim() || 'iný jazdec') : 'Uložiť výjazd';
+  drawRiders();
+  if (run.laps.length && !$('save').hidden) prefill(); // po konci výjazdu sa dá ešte prepnúť jazdec
+}
 $('who').addEventListener('click', e => {
+  if (e.target.id === 'riderOk') { const n = $('r_name').value.trim(), num = $('r_num').value.trim(); if (!n && !num) { $('r_name').focus(); return; }
+    const nm = n || '#' + num; if (!riders().some(r => r.name === nm)) riders().push({ k: nm, name: nm, num }); save(); $('r_name').value = nm; $('rivalBox').hidden = true; setWho('r'); return; }
+  if (e.target.id === 'riderDel') { const d = $('riderDel'); if (!d.dataset.arm) { d.dataset.arm = 1; d.textContent = 'Ťukni ešte raz – odoberie len z výberu, výjazdy ostanú'; return; }
+    db.riders = riders().filter(r => r.name !== $('r_name').value.trim()); save(); $('r_name').value = ''; $('r_num').value = ''; setWho('m', $('who').querySelector('[data-w="m"]')); return; }
   const b = e.target.closest('button[data-w]'); if (!b) return;
   if (run.on) { $('hint').textContent = 'Počas výjazdu sa to nedá zmeniť. Zmeň to po „Koniec výjazdu“.'; return; }
-  who = b.dataset.w;
-  for (const x of document.querySelectorAll('#who button')) x.classList.toggle('on', x === b);
-  $('rivalBox').hidden = who !== 'r'; document.body.classList.toggle('rival', who === 'r');
-  $('saveTitle').textContent = who === 'r' ? 'Uložiť výjazd súpera' : 'Uložiť výjazd';
-  if (run.laps.length && !$('save').hidden) prefill(); // po konci výjazdu sa dá ešte prepnúť Matias / Súper
+  if (b.dataset.rn != null) { const r = riders()[+b.dataset.rn]; $('r_name').value = r.name; $('r_num').value = r.num || ''; $('rivalBox').hidden = true; }
+  else if (b.id === 'addRider') { $('r_name').value = ''; $('r_num').value = ''; $('rivalBox').hidden = false; setTimeout(() => $('r_name').focus(), 50); }
+  else $('rivalBox').hidden = true;
+  setWho(b.dataset.w, b);
 });
+drawRiders();
 
 // ---------- Stopky ----------
 const FREEZE = 3000; // ms, ako dlho stojí stopnutý čas
@@ -925,7 +944,7 @@ function resetRun() {
 }
 $('saveBtn').addEventListener('click', () => {
   if (!cur || !run.laps.length) return;
-  // Michal 20.12.: súper sa uloží len s číslom alebo menom (aby sa nezabudlo, koho meral)
+  // Michal 20.12.: iný jazdec sa uloží len s menom alebo číslom (aby sa nezabudlo, koho meral)
   if (who === 'r' && !$('rq_num').value.trim() && !$('rq_name').value.trim()) { $('rqMsg').hidden = false; $('rq').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => $('rq_num').focus(), 400); return; }
   const f = id => $('f_' + id).value.trim();
   const bike = f('bike').replace(/\s+/g, ' ').slice(0, 20) || db.cls;
@@ -933,7 +952,9 @@ $('saveBtn').addEventListener('click', () => {
   db.cls = bike;
   const base = { date: new Date(run.wall).toLocaleDateString('sk'), time: new Date(run.wall).toLocaleTimeString('sk', { hour: '2-digit', minute: '2-digit' }), type: f('type'), cls: bike, laps: run.laps.map(t => Math.round(t * 10) / 10), note: f('note') };
   if (who === 'r') {
-    (cur.rivals = cur.rivals || []).push({ ...base, cmp: true, num: $('rq_num').value.trim(), name: $('rq_name').value.trim() });
+    const rn = $('rq_name').value.trim(), rnum = $('rq_num').value.trim();
+    (cur.rivals = cur.rivals || []).push({ ...base, cmp: true, num: rnum, name: rn });
+    const nm = rn || '#' + rnum; if (!riders().some(r => r.name === nm)) riders().push({ k: nm, name: nm, num: rnum }); $('r_name').value = nm; $('r_num').value = rnum; $('rivalBox').hidden = true; drawRiders();
   } else {
     const s = { ...base, brand: f('brand'), tyre: f('tyre'), tcond: f('tcond'), front: f('front'), rear: f('rear'), pf: f('pf'), pr: f('pr'), air: f('air'), wx: f('wx') };
     cur.sessions.push(s);

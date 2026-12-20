@@ -562,7 +562,7 @@ function dnkItems(c, cls) {
 function dnkRun(it, c, ci, rec, no) {
   const pick = st.pick || [], s = it.s, run = it.run, riv = it.kind === 'r';
   const src = s && s.stopky ? 'stopky + MyChron' : run || (s && (s.src || s.mc)) ? 'MyChron' : 'stopky';
-  const who = riv ? `<span class="rvs">Súper ${s.num ? '#' + esc(s.num) + ' ' : ''}${esc(s.name || '')}</span>` : '';
+  const who = riv ? `<span class="rvs">Jazdec ${s.num ? '#' + esc(s.num) + ' ' : ''}${esc(s.name || '')}</span>` : '';
   const type = String((s && s.type) || (run && run.type) || '').replace(' (MyChron)', '');
   const front = (s && s.front) || (run && run.front), rear = (s && s.rear) || (run && run.rear);
   const tyres = [(s && s.brand) || (run && run.brand), (s && s.tyre) || (run && run.tyre), s && s.tcond].filter(Boolean).join(' ');
