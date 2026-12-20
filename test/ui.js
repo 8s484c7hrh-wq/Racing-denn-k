@@ -123,6 +123,15 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   await p.click('nav >> text=Analýza'); await W(300); await p.click('nav >> text=Okruh'); await W(300);
   t('Nič sa nevymazalo samo', n0 === await p.evaluate(() => RD.db.circuits.reduce((a, c) => a + (c.sessions || []).length + (c.rivals || []).length, 0)));
 
+  // Michal 20.12.: po odchode z Analýzy sú sektory/zákruty zatvorené
+  await p.click('nav >> text=Analýza'); await W(800);
+  await p.evaluate(() => { const st = MCUI.test.st(); const a = []; for (const r of st.runs) for (const l of r.laps) a.push([l.dur, r.id + '#' + l.n]); a.sort((x, y) => x[0] - y[0]); st.pick = a.filter(x => x[0] > 60000).slice(0, 2).map(x => x[1]); st.tab = 'sektory'; MCUI.test.render(); });
+  await W(400); await p.evaluate(() => { const b = document.querySelector('button[data-ss="3"]'); if (b) b.click(); }); await W(300);
+  const opened = await p.evaluate(() => !!document.querySelector('#sTable .zon'));
+  await p.click('nav >> text=Okruh'); await W(300); await p.click('nav >> text=Analýza'); await W(800);
+  t('Analýza: po odchode a návrate je sektor zatvorený', opened && await p.evaluate(() => !document.querySelector('#sTable .zon') && !document.querySelector('#zTable .zon')));
+  await p.click('nav >> text=Okruh'); await W(300);
+
   const e = errs.filter(x => !ignore(x)); e.forEach(x => fails.push('chyba stránky: ' + x));
   console.log(`\nUI: ${ok.length} v poriadku, ${fails.length} chýb` + (fails.length ? ':\n' + fails.join('\n') : ''));
   await b.close(); process.exit(fails.length ? 1 : 0);

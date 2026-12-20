@@ -1314,7 +1314,7 @@ function init() {
     else return;
     save(); render();
   });
-  $('mcTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.tab = b.dataset.t; save(); render(); } });
+  $('mcTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.tab = b.dataset.t; closeAnl(); save(); render(); } });
   $('sTable').addEventListener('click', e => { const c = e.target.closest('button[data-ss]'); if (c) { const z = +c.dataset.ss; st.ss = st.ss === z ? null : z; render(); const b = $('sTable').querySelector(`button[data-ss="${z}"]`); if (b) window.scrollTo({ top: b.getBoundingClientRect().top + window.scrollY - 190, behavior: 'smooth' }); } });
   $('zTable').addEventListener('click', e => { const c = e.target.closest('button[data-zz]'); if (c) { const z = +c.dataset.zz; st.zz = st.zz === z ? null : z; save(); render(); const b = $('zTable').querySelector(`button[data-zz="${z}"]`); if (b) window.scrollTo({ top: b.getBoundingClientRect().top + window.scrollY - 190, behavior: 'smooth' }); } });
   $('bTable').addEventListener('click', e => { const c = e.target.closest('button[data-z]'); if (c) { const z = +c.dataset.z; st.zoom = st.zoom === z ? null : z; save(); render(); const b = $('bTable').querySelector(`button[data-z="${z}"]`); if (b) window.scrollTo({ top: b.getBoundingClientRect().top + window.scrollY - 190, behavior: 'smooth' }); } });
@@ -1386,6 +1386,8 @@ async function sample() {
 }
 // po odchode z Denníka cez menu sa rozbalené okruhy a dni zavrú (ostane len aktuálny okruh, dni zatvorené)
 // Michal 19.12. 21:42: v Denníku majú byť po návrate VŠETKY okruhy zatvorené a okno „Pridať do Analýzy“ zavreté (zakrývalo posledný okruh)
+// Michal 20.12.: po odchode zo záložky alebo z Analýzy je všetko zatvorené (sektory, zákruty, detail brzdy) – otvorí sa až ťuknutím
+function closeAnl() { st.ss = null; st.zz = null; st.zoom = null; }
 function closeDnk() { st.openC = ''; st.openD = ''; st.editRun = null; sel = null; sheet(); save(); render(); }
 // samokontrola dát (test/kontrola.js, dá sa spustiť aj v konzole: MCUI.test.check()) – každý výjazd MyChronu musí byť v Denníku práve raz a dať sa otvoriť
 function selfCheck() {
@@ -1403,6 +1405,6 @@ function selfCheck() {
     for (const l of r.laps || []) { out.laps++; if (!l.t || !l.t.length || !l.v || !l.v.length) out.issues.push(`kolo bez dát: ${r.circuit} ${r.date} ${r.time} kolo ${l.n}`); } }
   return out;
 }
-window.MCUI = { show: () => { render(); sample(); }, closeDnk, test: { st: () => st, render, check: selfCheck, data: () => data(), fn: { phases, partThrottle, accelOf, accelBest, locEnvelope, envelope } } };
+window.MCUI = { show: () => { closeAnl(); render(); sample(); }, closeDnk, test: { st: () => st, render, check: selfCheck, data: () => data(), fn: { phases, partThrottle, accelOf, accelBest, locEnvelope, envelope } } };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
