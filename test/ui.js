@@ -29,6 +29,7 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   await p.click('#setBtn'); await W(300);
   t('Nastavenia: bez cieľa, s „Sektory automaticky“', !(await vis('#goalBox')) && (await vis('#mcAuto')));
   await p.click('#setBack'); await W(200);
+  t('Okruh: Vybrať okruh navy pás, Nový okruh oranžový pás (Michal 20.12.)', await p.evaluate(() => getComputedStyle(document.querySelector('#csel>summary')).backgroundColor === 'rgb(27, 42, 74)' && getComputedStyle(document.querySelector('#cnew>summary')).backgroundColor === 'rgb(232, 137, 43)'));
   await p.click('#setCirc'); await W(300); t('„⚙️ Nastavenie okruhu“ otvorí Nastavenia', await vis('#p-nast')); await p.click('#setBack'); await W(200);
 
   console.log('Nový okruh');
