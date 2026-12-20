@@ -25,6 +25,10 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   for (const w of ['Nastavenie okruhu', 'Poloha', 'Dáta na internete', 'Záloha']) t('Nastavenia obsahujú: ' + w, nast.includes(w));
   await p.click('#setBack'); await W(300);
   t('← Späť vráti na Okruh', !(await vis('#p-nast')));
+  t('Okruh: cieľ zrušený (Michal 20.12.)', !(await vis('#goalFig')) && !/Cieľ/.test(await p.innerText('#p-okruh')));
+  await p.click('#setBtn'); await W(300);
+  t('Nastavenia: bez cieľa, s „Sektory automaticky“', !(await vis('#goalBox')) && (await vis('#mcAuto')));
+  await p.click('#setBack'); await W(200);
   await p.click('#setCirc'); await W(300); t('„⚙️ Nastavenie okruhu“ otvorí Nastavenia', await vis('#p-nast')); await p.click('#setBack'); await W(200);
 
   console.log('Nový okruh');
@@ -131,6 +135,18 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   await p.click('nav >> text=Okruh'); await W(300); await p.click('nav >> text=Analýza'); await W(800);
   t('Analýza: po odchode a návrate je sektor zatvorený', opened && await p.evaluate(() => !document.querySelector('#sTable .zon') && !document.querySelector('#zTable .zon')));
   await p.click('nav >> text=Okruh'); await W(300);
+
+  await p.click('nav >> text=Analýza'); await W(300);
+  t('Grafy: bez tlačidiel Upraviť sektory / Sektory automaticky', !(await vis('#mcEdit')) && !(await p.evaluate(() => !!document.querySelector('#p-mychron #mcAuto, #p-analyza #mcAuto'))));
+  await p.click('nav >> text=Denník'); await W(300);
+  t('Denník na počítači: tlačidlá MyChronu sú, veta pre telefón nie', (await vis('#mcFile + span')) && !(await vis('#mcPhone')));
+  await p.click('nav >> text=Okruh'); await W(200);
+  // Michal 20.12.: na telefóne bez nahrávania MyChronu, len veta + fotka výsledkov
+  { const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await c2.addInitScript(() => { window.FB = undefined; });
+    const q = await c2.newPage(); q.on('pageerror', e => errs.push(e.message)); await q.goto(URL); await q.waitForTimeout(2000);
+    await q.tap('nav >> text=Denník'); await q.waitForTimeout(400);
+    t('Denník na telefóne: veta „nahráš na počítači“, bez tlačidiel MyChronu, fotka ostáva', (await q.isVisible('#mcPhone')) && /počítači/.test(await q.textContent('#mcPhone')) && !(await q.isVisible('#mcFile + span')) && !(await q.isVisible('#mcDir')) && (await q.isVisible('#addPhoto')));
+    await c2.close(); }
 
   const e = errs.filter(x => !ignore(x)); e.forEach(x => fails.push('chyba stránky: ' + x));
   console.log(`\nUI: ${ok.length} v poriadku, ${fails.length} chýb` + (fails.length ? ':\n' + fails.join('\n') : ''));

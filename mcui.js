@@ -1261,6 +1261,8 @@ function kFromEvent(e, svg) {
 // ---------- udalosti ----------
 function init() {
   $('mcFile').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
+  // Michal 20.12.: na telefóne len veta – súbory z MyChronu sa nahrávajú na počítači (fotka výsledkov ostáva)
+  if (matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches) { $('mcUp').hidden = true; $('mcHelp').hidden = true; $('mcPhone').hidden = false; }
   if (window.showDirectoryPicker) { $('mcDirBox').hidden = false; $('mcFileTxt').textContent = 'Vybrať súbory ručne';
     $('mcDir').addEventListener('click', () => scanDir(false).catch(e => note(e.name === 'AbortError' ? 'Priečinok sa nevybral (okno sa zavrelo alebo si nepovolil prístup). Klikni znova na „Načítať nové z MyChronu“.' : 'Priečinok sa nepodarilo prečítať (' + e.message + ').')));
     $('mcDirNew').addEventListener('click', () => scanDir(true).catch(e => note(e.name === 'AbortError' ? 'Priečinok sa nevybral (okno sa zavrelo alebo si nepovolil prístup). Klikni znova na „Načítať nové z MyChronu“.' : 'Priečinok sa nepodarilo prečítať (' + e.message + ').'))); }
