@@ -574,21 +574,24 @@ function renderRuns() {
   const circs = db.circuits.map((c, ci) => ({ c, ci })).concat([...new Set(st.runs.filter(r => r.cls === cls && !names.includes(r.circuit)).map(r => r.circuit))].map(n => ({ c: { name: n, sessions: [], rivals: [] }, ci: -1 })));
   st.dnkN = st.dnkN || {};
   // Michal 19.12.: okruh, kde sme boli naposledy, je hore; kde sme boli najdávnejšie, je dole (bez výjazdov úplne dole)
-  for (const x of circs) { x.items = dnkItems(x.c, cls); x.last = x.items.reduce((a, it) => it.iso > a ? it.iso : a, ''); }
+  for (const x of circs) { x.items = dnkItems(x.c, cls); x.res = window.VYS ? VYS.forDays(x.c, cls) : {}; x.last = x.items.reduce((a, it) => it.iso > a ? it.iso : a, Object.keys(x.res).sort().pop() || ''); }
   circs.sort((u, v) => (v.last > u.last) - (v.last < u.last));
   if (st.onlyC && circs.some(x => x.c.name === st.onlyC)) circs.splice(0, circs.length, ...circs.filter(x => x.c.name === st.onlyC)); else st.onlyC = null;
-  const html = circs.map(({ c, ci, items }) => {
+  const html = circs.map(({ c, ci, items, res }) => {
     if (!items.length && ci < 0) return '';
     const mine = items.filter(x => x.kind !== 'r' && !(x.s && !x.run && (x.s.noPb || x.s.pbAsk))), rec = mine.length ? mine.reduce((a, x) => x.best < a.best ? x : a) : null;
     const n = st.dnkN[c.name] || PAGE, shown = items.slice(0, n), days = [];
     for (const it of shown) { let d = days[days.length - 1]; if (!d || d.iso !== it.iso) days.push(d = { iso: it.iso, items: [] }); d.items.push(it); }
+    // Michal 20.12.: výsledky z fotky pri dni (aj deň bez výjazdu)
+    for (const iso of Object.keys(res || {})) { let d = days.find(x => x.iso === iso); if (!d) days.push(d = { iso, items: [] }); d.res = res[iso]; }
+    days.sort((a, b) => a.iso < b.iso ? 1 : a.iso > b.iso ? -1 : 0);
     if (st.openD === undefined || st.openD === null) st.openD = days.length ? c.name + '|' + days[0].iso : '';
     const open = st.openC == null ? ci === 0 || circs.length === 1 : st.openC === c.name;
     return `<section><details class="dc" data-c="${esc(c.name)}"${open ? ' open' : ''}><summary><h2>${esc(c.name)}${c.id && RD.csub ? RD.csub(c) : ''}</h2><span class="rec">${rec ? (rec.run && !rec.s ? fT(rec.best) : (rec.s.mc || rec.s.src ? fT : RD.fmtLap)(rec.best)) : ''}</span><span class="mute">${items.length} ${plural(items.length, 'výjazd', 'výjazdy', 'výjazdov')}${rec ? ' · rekord' : ''}</span><i class="arw" aria-hidden="true"></i></summary>
       ${rec ? `<p class="rechead">🏆 Rekordný výjazd</p>${dnkRun(rec, c, ci, true)}` : ''}
       ${days.map(d => { const bi = d.items.filter(x => x.kind !== 'r').reduce((a, x) => !a || x.best < a.best ? x : a, null), best = bi ? bi.best : 1e9, bf = bi && (bi.run || (bi.s && (bi.s.mc || bi.s.src))) ? fT : RD.fmtLap, key = c.name + '|' + d.iso;
-        return `<details class="dday" data-d="${esc(key)}"${st.openD === key ? ' open' : ''}><summary><b>${esc(skDate(d.iso))}</b><em>${best < 1e9 ? bf(best) : ''}</em><span class="mute">${d.items.length} ${plural(d.items.length, 'výjazd', 'výjazdy', 'výjazdov')}${d.items.some(x => x.kind === 'r') ? ' · aj súperi' : ''}</span><i class="arw${d.items.some(x => x.kind === 'r') ? ' rv' : ''}" aria-hidden="true"></i></summary>${(() => { const own = d.items.filter(x => x.kind !== 'r'); return d.items.map(it => dnkRun(it, c, ci, false, it.kind !== 'r' ? own.length - own.indexOf(it) : 0)).join(''); })()}</details>`; }).join('')}
-      ${!items.length ? `<p class="mute">Zatiaľ žiadny výjazd na motorke ${esc(cls)}.</p>` : ''}
+        return `<details class="dday" data-d="${esc(key)}"${st.openD === key ? ' open' : ''}><summary><b>${esc(skDate(d.iso))}</b><em>${best < 1e9 ? bf(best) : ''}</em><span class="mute">${d.items.length ? d.items.length + ' ' + plural(d.items.length, 'výjazd', 'výjazdy', 'výjazdov') : ''}${d.res ? (d.items.length ? ' · ' : '') + '🏁 výsledky' : ''}${d.items.some(x => x.kind === 'r') ? ' · aj súperi' : ''}</span><i class="arw${d.items.some(x => x.kind === 'r') ? ' rv' : ''}" aria-hidden="true"></i></summary>${d.res ? VYS.html(d.res, ci) : ''}${(() => { const own = d.items.filter(x => x.kind !== 'r'); return d.items.map(it => dnkRun(it, c, ci, false, it.kind !== 'r' ? own.length - own.indexOf(it) : 0)).join(''); })()}</details>`; }).join('')}
+      ${!items.length && !days.length ? `<p class="mute">Zatiaľ žiadny výjazd na motorke ${esc(cls)}.</p>` : ''}
       ${items.length > n ? `<button class="more" data-more="${esc(c.name)}">Zobraziť staršie (${items.length - n})</button>` : ''}
     </details></section>`;
   }).join('');
@@ -1411,6 +1414,6 @@ function selfCheck() {
     for (const l of r.laps || []) { out.laps++; if (!l.t || !l.t.length || !l.v || !l.v.length) out.issues.push(`kolo bez dát: ${r.circuit} ${r.date} ${r.time} kolo ${l.n}`); } }
   return out;
 }
-window.MCUI = { show: () => { closeAnl(); render(); sample(); }, closeDnk, test: { st: () => st, render, check: selfCheck, data: () => data(), fn: { phases, partThrottle, accelOf, accelBest, locEnvelope, envelope } } };
+window.MCUI = { render: () => render(), show: () => { closeAnl(); render(); sample(); }, closeDnk, test: { st: () => st, render, check: selfCheck, data: () => data(), fn: { phases, partThrottle, accelOf, accelBest, locEnvelope, envelope } } };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

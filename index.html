@@ -161,9 +161,9 @@ td.txt{min-width:16em}
 .voice{width:100%;min-height:56px;font-size:18px;margin-bottom:10px}
 .voicebox{border:2px solid var(--red);border-radius:12px;padding:12px;margin-bottom:12px;display:grid;gap:8px}.vq{margin:0;font:700 26px/1.15 "Barlow Condensed",sans-serif}
 body.rival .mo{display:none}
-.tapwrap{position:relative;display:flex;gap:0}
-.strip{flex:0 0 56px;display:grid;place-items:center;color:var(--mute);font-size:22px;background:repeating-linear-gradient(0deg,transparent 0 10px,light-dark(#00000008,#ffffff0a) 10px 20px);border-radius:0 18px 18px 0}
-.tapwrap #tap{border-radius:18px 0 0 18px}
+.tapwrap{position:relative;display:flex;gap:6px}
+.strip{flex:0 0 50px;display:grid;place-items:center;color:var(--mute);font-size:22px;background:repeating-linear-gradient(0deg,transparent 0 10px,light-dark(#00000008,#ffffff0a) 10px 20px);border-radius:18px}
+.tapwrap #tap{border-radius:18px}
 #tap.idle{align-content:start;padding-top:5vh;padding-bottom:170px}
 #startBtn{position:absolute;left:calc(50% - 28px);bottom:5%;transform:translateX(-50%);width:132px;height:132px;border-radius:50%;background:var(--red);color:#fff;border:4px solid #fff;font:700 30px "Barlow Condensed",sans-serif;box-shadow:0 4px 14px #0006;touch-action:manipulation}
 .hist li.riv .hb{color:#1f6feb}.hist li.riv{border-inline-start:6px solid #1f6feb;padding-inline-start:10px;background:light-dark(#eaf1ff,#16213a);border-radius:10px;padding-bottom:6px}
@@ -285,6 +285,18 @@ h2{color:var(--ink)}
 #pbNote{font-size:15px;color:#4a6fa5}
 #setCirc{display:block;margin:10px auto 0!important;text-decoration:none;color:#4a6fa5;font-size:16px;font-weight:600;border:2px solid #c3d0e4;border-radius:999px;padding:8px 16px}
 .onlyc{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#1b2a4a;color:#fff;font-weight:700;font-size:17px;border-radius:12px;padding:8px 8px 8px 14px;margin:0 0 10px}.onlyc button{min-height:44px;background:#fff;color:#1b2a4a;border:0;border-radius:10px;font-weight:700;font-size:16px;padding:0 12px}
+
+/* Výsledky z fotky (Michal 20.12.) */
+.vysbox{border:3px solid #e8892b}.vysbox h2{margin:0 0 4px}
+.vyc{border-top:2px solid #c3d0e4;padding:12px 0 4px}.vyc:first-of-type{border-top:0}
+.vyb{font-size:18px;font-weight:700;color:#1b2a4a;margin:6px 0}
+.vyf{grid-template-columns:1fr 1fr}.vyf label{font-size:15px}.vyf input,.vyf select{font-size:18px;min-height:46px}
+.vyg{font-style:normal;color:#c25e00;font-weight:700}.vyok{background:#1f9d55;color:#fff;font-weight:700;font-size:18px;border-radius:10px;padding:10px 12px;margin:8px 0 0}
+.dres{background:#fff;border:2px solid #e8892b;border-radius:12px;padding:8px 12px;margin:8px 0}
+.dresh{font:700 22px 'Barlow Condensed',sans-serif;color:#1b2a4a;margin:0 0 4px}
+.dresr{font-size:17px;line-height:1.45;padding:6px 0;border-top:1px solid #e6dccf;position:relative}.dresr:first-of-type{border-top:0}
+.dresr b{color:#1b2a4a}.dpoz{font:700 24px 'Barlow Condensed',sans-serif;color:#e8892b}.dbest{font:700 24px 'Barlow Condensed',sans-serif;color:#1b2a4a}
+.vdel{min-height:36px;font-size:14px;padding:0 10px;margin-top:4px}
 </style>
 </head>
 <body>
@@ -366,11 +378,13 @@ h2{color:var(--ink)}
         <label class="filebtn"><input type="file" id="mcFile" accept=".xrk" multiple><span id="mcFileTxt">Nahrať súbory z MyChronu</span></label>
       </div>
       <details class="info" id="mcHelp"  style="margin:8px 0"><summary>ⓘ Kde nájdem súbory z MyChronu</summary><p>Na počítači pretiahni sem súbory <b>.xrk</b>, alebo ťukni na tlačidlo. Nájdeš ich v priečinku C:\AIM_SPORT\RaceStudio3\user\data\ podľa dátumu. Je jedno, či nahráš jeden výjazd alebo celý deň naraz – všetko sa zaradí pod okruh a dátum.</p></details>
-      <div class="addrow"><button type="button" id="addPhoto" disabled>📷 Z fotky výsledkov – pripravujeme</button></div>
+      <div class="addrow"><button type="button" id="addPhoto" disabled>📷 Z fotky výsledkov – pripravujeme</button><input type="file" id="vysFile" accept="image/*" multiple hidden></div>
+      <p id="vysOk" class="vyok" hidden></p>
       <p class="legendd"><span><i style="background:#141414"></i>MyChron</span><span><i style="background:#8e24aa"></i>stopky</span><span><i style="background:#1f6feb"></i>súper</span><span><i style="background:var(--green)"></i>rekord</span></p>
       <p id="mcNote" class="mcnote" hidden></p>
       <p id="mcEmpty" class="mute" hidden></p>
     </section>
+    <section id="vysBox" class="vysbox" hidden></section>
     <div id="mcRuns" class="dnk"></div>
     <div id="dnkBar" class="sheet" hidden></div>
     <div hidden><span id="vName"></span><ul id="hist"></ul><section id="rivSec"><ul id="rivHist"></ul></section></div>
@@ -570,7 +584,7 @@ if (!db.cleaned1) {
   db.cleaned1 = 1;
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch (e) {} try { dispatchEvent(new Event('rd-save')); } catch (e) {} };
-window.RD = { get db() { return db; }, get busy() { return run.on || run.laps.length > 0; }, replace: o => { for (const k of Object.keys(db)) delete db[k]; Object.assign(db, o); if (cur) cur = db.circuits.find(c => c.id === cur.id) || null; save(); render(); }, get cls() { return db.cls; }, save: () => { save(); render(); }, lapsList: (s, b) => lapsList(s, b), csub: c => csub(c), info: s => info(s), del: (k, i, c) => { const keep = cur; if (c) cur = c; delSession(k, i); cur = keep; save(); render(); }, show: p => show(p), fmtLap: t => fmtLap(t), fmtPb: t => fmtPb(t) };
+window.RD = { get db() { return db; }, newCirc: n => { const c = Object.assign(blankC(n), { nogps: 1 }); db.circuits.push(c); save(); return c; }, get busy() { return run.on || run.laps.length > 0; }, replace: o => { for (const k of Object.keys(db)) delete db[k]; Object.assign(db, o); if (cur) cur = db.circuits.find(c => c.id === cur.id) || null; save(); render(); }, get cls() { return db.cls; }, save: () => { save(); render(); }, lapsList: (s, b) => lapsList(s, b), csub: c => csub(c), info: s => info(s), del: (k, i, c) => { const keep = cur; if (c) cur = c; delSession(k, i); cur = keep; save(); render(); }, show: p => show(p), fmtLap: t => fmtLap(t), fmtPb: t => fmtPb(t) };
 const PB = c => (c.pbs && c.pbs[db.cls]) || null, GOAL = c => c.goals ? c.goals[db.cls] ?? null : null;
 const mine = c => (c.sessions || []).filter(s => s.cls === db.cls);
 
@@ -1089,5 +1103,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.
 <script src="mc.js"></script>
 <script src="mcui.js"></script>
 <script src="cloud.js"></script>
+<script src="vys.js"></script>
 </body>
 </html>

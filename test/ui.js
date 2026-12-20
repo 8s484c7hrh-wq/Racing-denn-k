@@ -156,6 +156,22 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
     await q.tap('nav >> text=Denník'); await q.waitForTimeout(400);
     t('Denník na telefóne: veta „nahráš na počítači“, bez tlačidiel MyChronu, fotka ostáva', (await q.isVisible('#mcPhone')) && /počítači/.test(await q.textContent('#mcPhone')) && !(await q.isVisible('#mcFile + span')) && !(await q.isVisible('#mcDir')) && (await q.isVisible('#addPhoto')));
     t('Denník na telefóne: veta o počítači v 1 riadku (Michal 20.12.)', await q.evaluate(() => { const e = document.getElementById('mcPhone'); return e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().height < 60; }));
+    await q.tap('nav >> text=Stopky'); await q.waitForTimeout(300);
+    t('Stopky: tmavá plocha zaoblená aj vpravo (Michal 20.12.)', await q.evaluate(() => { const cs = getComputedStyle(document.getElementById('tap')); return parseFloat(cs.borderTopRightRadius) >= 16 && parseFloat(cs.borderBottomRightRadius) >= 16; }));
+    await q.tap('nav >> text=Denník'); await q.waitForTimeout(300);
+    // Michal 20.12.: výsledky z fotky – kontrola, Uložiť, riadok 🏁 Výsledky v Denníku, mazanie 2× ťuk
+    await q.setInputFiles('#vysFile', require('path').join(__dirname, 'vys-vzor.png'));
+    await q.waitForFunction(() => VYS.items.length && VYS.items.every(i => !i.busy), null, { timeout: 120000 });
+    const card = await q.evaluate(() => { const b = document.getElementById('vysBox'); return !b.hidden && !!b.querySelector('[data-vs="0"]') && b.querySelector('[data-f="poz"]').value === '4'; });
+    t('Výsledky z fotky: okno na kontrolu (4. miesto), nič sa neuloží samo', card && await q.evaluate(() => !RD.db.circuits.some(c => (c.results || []).length)));
+    await q.tap('[data-vs="0"]'); await q.waitForTimeout(500);
+    const sv = await q.evaluate(() => { const r = RD.db.circuits.flatMap(c => c.results || []); return r.length === 1 && r[0].poz === 4 && Math.abs(r[0].best - 61.783) < 0.002 && r[0].date === '2025-06-14' && !/€/.test(r[0].nazov); });
+    const row = await q.evaluate(() => { const e = document.querySelector('#mcRuns .dres'); return !!e && /4\. miesto/.test(e.textContent) && /1:01,783/.test(e.textContent); });
+    t('Výsledky z fotky: po Uložiť je v Denníku 🏁 Výsledky so 4. miestom a 1:01,783', sv && row);
+    await q.evaluate(() => document.querySelector('#mcRuns .vdel').click()); await q.waitForTimeout(200);
+    const still = await q.evaluate(() => RD.db.circuits.flatMap(c => c.results || []).length);
+    await q.evaluate(() => document.querySelector('#mcRuns .vdel').click()); await q.waitForTimeout(300);
+    t('Výsledky: Vymazať až na 2. ťuknutie', still === 1 && await q.evaluate(() => RD.db.circuits.flatMap(c => c.results || []).length === 0));
     await c2.close(); }
 
   const e = errs.filter(x => !ignore(x)); e.forEach(x => fails.push('chyba stránky: ' + x));
