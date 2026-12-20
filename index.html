@@ -262,7 +262,7 @@ h2{color:var(--ink)}
 <body>
 <header>
   <button id="setBtn" aria-label="Nastavenia">⚙️</button><div class="hl0"><h1 id="cname">Racing denník</h1>
-  <div id="gps">📍 hľadám polohu…</div></div>
+  <div id="gps" hidden>📍 hľadám polohu…</div></div>
   <div class="cls" id="cls"></div>
 </header>
 <main>
@@ -353,16 +353,16 @@ h2{color:var(--ink)}
       <h2 id="oName">–</h2>
       <div class="figs">
         <div class="fig"><span>Osobný rekord</span><b id="pb">–</b></div>
-        <div class="fig"><span>Cieľ</span><b id="goal">–</b></div>
+        <div class="fig" id="goalFig" style="cursor:pointer"><span>Cieľ ✎</span><b id="goal">–</b></div>
         <div class="fig"><span>Dnes najlepšie</span><b id="today">–</b></div>
       </div>
       <p class="mute" id="pbNote" style="margin:6px 0 0"></p>
       <svg class="track" id="track" hidden></svg>
-      <p class="mute" id="trackNote"></p>
-      <div class="form" style="margin-top:8px">
+      <p class="mute" id="trackNote" hidden></p>
+      <div id="goalBox" hidden><div class="form" style="margin-top:8px">
         <label class="wide">Cieľový čas na tomto okruhu<input id="goalIn" placeholder="napríklad 1:03,5"></label>
       </div>
-      <div class="btns" style="margin-top:8px"><button id="goalSave">Uložiť cieľ</button></div>
+      <div class="btns" style="margin-top:8px"><button id="goalSave">Uložiť cieľ</button></div></div>
       <details class="info" style="margin-top:8px"><summary>Vlastný názov, štát, spojiť okruh</summary>
         <p class="mute">Hlavný názov ostáva taký, ako ho zapísal MyChron (podľa neho sa spájajú dáta). Vlastný názov a štát sa ukážu vedľa neho.</p>
         <div class="form"><label class="wide">Vlastný názov<input id="ownIn" placeholder="napríklad Ptuj"></label>
@@ -663,7 +663,8 @@ async function fillCC() {
     await new Promise(r => setTimeout(r, 1200)); } } finally { ccBusy = false; if (ch) { save(); render(); } }
 }
 setTimeout(fillCC, 4000); addEventListener('online', () => setTimeout(fillCC, 4000));
-$('goalSave').addEventListener('click', () => { if (cur) { (cur.goals = cur.goals || {})[db.cls] = parseTime($('goalIn').value); save(); render(); } });
+$('goalSave').addEventListener('click', () => { if (cur) { (cur.goals = cur.goals || {})[db.cls] = parseTime($('goalIn').value); save(); $('goalBox').hidden = true; render(); } });
+$('goalFig').addEventListener('click', () => { $('goalBox').hidden = !$('goalBox').hidden; });
 // prepínač motorky 110 / 160
 $('cls').addEventListener('click', e => {
   const b = e.target.closest('button[data-c]'); if (!b || b.dataset.c === db.cls) return;
