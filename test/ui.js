@@ -167,6 +167,7 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   await p.evaluate(() => { document.getElementById('harmSec').open = true; }); await W(200);
   await p.click('#hAdd'); await W(150);
   const hp = await p.evaluate(() => { const r = HARM.parse('09:30 - 09:45 Volny trening 1 MiniGP 110\n10.10 Kvalifikacia Junior GP110\nObed'); return r.length === 2 && r[1].t === '10:10' && HARM.data.items.length >= 1 && /^[A-Za-z0-9]{16}$/.test(HARM.data.code); });
+  await p.evaluate(() => HARM.data.items.forEach(x => x.t = '23:59')); // výjazd ešte len bude (meškanie sa po poslednom výjazde vynuluje)
   await p.click('[data-hs="10"]'); await W(150);
   t('Harmonogram: pridať výjazd, čítanie časov z fotky, meškanie +10 min (Michal 20.12.)', hp && await p.evaluate(() => HARM.data.shift === 10));
   // Michal 20.12.: každé odoslanie viditeľne potvrdiť (zelený rámik s časom)
@@ -176,6 +177,7 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   t('Harmonogram: Spárovať tablet ukáže QR kód s adresou tabletu (Michal 20.12.)', await p.evaluate(() => !document.getElementById('hQrBox').hidden && !!document.querySelector('#hQrImg svg')));
   await p.click('[data-hs="5"]'); await W(300);
   t('Harmonogram: zmena meškania sa odošle sama a potvrdí (Michal 20.12.)', await p.evaluate(() => /meškanie \+15 min/.test(document.getElementById('hMsg').textContent)));
+  t('Harmonogram: meškanie sa vynuluje po poslednej jazde v programe (Michal 20.12.)', await p.evaluate(() => { const h = RD.db.harm, keep = JSON.stringify(h), d = new Date(Date.now() - 30 * 60000), p2 = n => String(n).padStart(2, '0'); h.items = [{ id: 'x', t: p2(d.getHours()) + ':' + p2(d.getMinutes()), name: '110' }]; h.date = (n => `${n.getFullYear()}-${p2(n.getMonth() + 1)}-${p2(n.getDate())}`)(new Date()); h.shift = 5; h.shiftDay = h.date; HARM.draw ? HARM.draw() : 0; const ok = /Meškanie: <b>0 min/.test(document.getElementById('harmSec').innerHTML) || RD.db.harm.shift === 0; Object.assign(RD.db.harm, JSON.parse(keep)); return ok; }));
   await p.evaluate(() => { window.CLOUD = window.__cl; });
   // Michal 20.12.: v harmonograme sú 110, 160, 190 – vyberiem naše kategórie, ukážu sa len tie
   t('Harmonogram: kategórie z rôznych názvov – GP2 = 190, Minimotard 110 nie je náš (Michal 20.12.)', await p.evaluate(() => HARM.catsOf('JUNIOR GP 160, GP2 JUNIOR, SENIOR GP160 / 190').join() === '160,190' && HARM.catsOf('Minimotard Junior Stock 90-110 és SuperMotard Junior Stock 140-160').length === 0 && HARM.catsOf('MiniGP 110, MiniGP 160, GP2 Junior').join() === '110,160,190' && HARM.catsOf('JUNIOR GP110 / MINIMOTARD 110').join() === '110'));

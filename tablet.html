@@ -68,10 +68,10 @@ body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}bo
   }
   function tick() {
     const now = Date.now(), d = new Date(now); $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
-    if (Date.now() < toastT) return; /* Michal 20.12.: hore len to, čo treba vedieť – chyba / staré dáta a meškanie dnešného harmonogramu */
+    /* Michal 20.12.: hore len to, čo treba vedieť – chyba / staré dáta a meškanie dnešného harmonogramu */
     const stale = lastOk && Date.now() - lastOk > 120000;
-    $('st').textContent = [err ? '⚠ ' + err : '', (err || stale) && lastOk ? 'posledný harmonogram z ' + hm(lastOk) : '', H && H.shift && H.date === ymd(new Date()) ? `meškanie ${H.shift > 0 ? '+' : ''}${H.shift} min` : ''].filter(Boolean).join(' · ');
     const items = H && H.items ? H.items.map(x => ({ ...x, ms: at(H.date, x.t, H.shift) })).sort((a, b) => a.ms - b.ms) : [];
+    if (Date.now() >= toastT) $('st').textContent = [err ? '⚠ ' + err : '', (err || stale) && lastOk ? 'posledný harmonogram z ' + hm(lastOk) : '', H && H.shift && H.date === ymd(new Date()) && items.some(x => x.ms > Date.now() - 600000) ? `meškanie ${H.shift > 0 ? '+' : ''}${H.shift} min` : ''].filter(Boolean).join(' · ');
     const up = items.filter(x => x.ms > now), cur = items.filter(x => x.ms <= now && now - x.ms < 10 * 60000).pop(), nx = up[0];
     document.body.className = '';
     if (!nx) {

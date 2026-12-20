@@ -6,7 +6,8 @@
   const $ = id => document.getElementById(id), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pad = n => String(n).padStart(2, '0'), today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const rid = n => { const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(n)); return [...r].map(x => a[x % a.length]).join(''); };
-  const H = () => { const db = RD.db; if (!db.harm) db.harm = { code: rid(16), date: today(), items: [], shift: 0 }; if (db.harm.shift && db.harm.shiftDay !== today()) db.harm.shift = 0; /* Michal 20.12.: meškanie platí len v ten deň, keď ho zadal */ return db.harm; };
+  const shiftOver = h => { if (h.shiftDay && h.shiftDay !== today()) return true; const ts = (h.items || []).map(x => x.t).filter(Boolean).sort(); if (!ts.length || h.date !== today()) return false; const [a, b] = ts[ts.length - 1].split(':').map(Number), d = new Date(); return d.getHours() * 60 + d.getMinutes() > a * 60 + b + (h.shift || 0) + 10; };
+  const H = () => { const db = RD.db; if (!db.harm) db.harm = { code: rid(16), date: today(), items: [], shift: 0 }; if (db.harm.shift && shiftOver(db.harm)) db.harm.shift = 0; /* Michal 20.12.: meškanie sa vynuluje hneď po poslednej jazde v programe (štart + meškanie + 10 min), inak na druhý deň */ return db.harm; };
   const tabUrl = () => new URL('tablet.html#' + H().code, location.href).href;
   let picks = null, busy = false;
 
