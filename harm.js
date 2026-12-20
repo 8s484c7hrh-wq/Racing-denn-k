@@ -6,7 +6,7 @@
   const $ = id => document.getElementById(id), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pad = n => String(n).padStart(2, '0'), today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const rid = n => { const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(n)); return [...r].map(x => a[x % a.length]).join(''); };
-  const H = () => { const db = RD.db; if (!db.harm) db.harm = { code: rid(16), date: today(), items: [], shift: 0 }; return db.harm; };
+  const H = () => { const db = RD.db; if (!db.harm) db.harm = { code: rid(16), date: today(), items: [], shift: 0 }; if (db.harm.shift && db.harm.shiftDay !== today()) db.harm.shift = 0; /* Michal 20.12.: meškanie platí len v ten deň, keď ho zadal */ return db.harm; };
   const tabUrl = () => new URL('tablet.html#' + H().code, location.href).href;
   let picks = null, busy = false;
 
@@ -141,7 +141,7 @@
       else if (b.dataset.hd) { pickDay = b.dataset.hd; draw(); }
       else if (b.id === 'hPickAll') { pickAll = !pickAll; draw(); }
       else if (b.id === 'hPickNo') { picks = null; draw(); }
-      else if (b.dataset.hs != null) { const v = +b.dataset.hs; h.shift = v === 0 ? 0 : (h.shift || 0) + v; RD.save(); draw(); if (h.sent) send(true); else { h.msg = 'Meškanie zmenené – ťukni Poslať na tablet.'; h.msgK = 'hwait'; draw(); } }
+      else if (b.dataset.hs != null) { const v = +b.dataset.hs; h.shift = v === 0 ? 0 : (h.shift || 0) + v; h.shiftDay = today(); RD.save(); draw(); if (h.sent) send(true); else { h.msg = 'Meškanie zmenené – ťukni Poslať na tablet.'; h.msgK = 'hwait'; draw(); } }
       else if (b.dataset.hc) { const cs = cats(), c = b.dataset.hc, i = cs.indexOf(c); if (i >= 0) { if (cs.length > 1) cs.splice(i, 1); } else cs.push(c); mark(); RD.save(); draw(); }
       else if (b.id === 'hSend') send();
       else if (b.id === 'hQr') { // Michal 20.12.: spárovanie pre bežných ľudí – QR kód, fotoaparát na tablete, bez prihlasovania
