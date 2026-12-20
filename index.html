@@ -253,6 +253,7 @@ h2{color:var(--ink)}
 .anl>summary span{color:#f3e3d3}
 .anl>.anlp,.anl>.why{margin-left:14px;margin-right:14px}
 .gnum{display:grid;gap:10px;margin:6px 0 12px}.gnr{border-bottom:1px solid light-dark(#e3d6c8,#333);padding-bottom:8px}.gnr>b{display:block;font-size:16px;margin-bottom:4px}.gnr>span{display:flex;flex-wrap:wrap;gap:4px 16px;font:700 22px/1.2 'Barlow Condensed',sans-serif}.gnr .n{color:var(--kt);display:inline-flex;align-items:center;gap:5px}.gnr .n i{width:11px;height:11px;border-radius:50%;background:var(--k);display:inline-block}
+.gnumd>.gnum,.gnumd>.info{margin:10px 14px}.gnt{border-collapse:collapse;width:100%;font:700 22px/1.2 'Barlow Condensed',sans-serif}.gnt th{font:700 17px Barlow,sans-serif;color:var(--mute);text-align:right;padding:2px 6px}.gnt th:first-child{text-align:left;font-weight:600;font-size:14px}.gnt td{display:table-cell!important;text-align:right;padding:4px 6px;border-top:1px solid light-dark(#e3d6c8,#333);color:var(--kt)}.gnt td:first-child{width:18px;padding-left:0}.gnt td i{width:12px;height:12px;border-radius:50%;background:var(--k);display:inline-block}
 .lrep{margin:12px 14px;border:2px solid var(--k);border-left-width:8px;border-radius:12px;padding:10px 12px;background:var(--card)}
 .lrh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.lrh b{font:700 26px/1.1 'Barlow Condensed',sans-serif;color:var(--kt)}.lrh span{font-size:15px;color:var(--mute);flex-basis:100%}
 .lrz{margin:8px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--k) 16%,var(--card));font-size:18px;line-height:1.4;font-weight:600}
@@ -341,12 +342,11 @@ h2{color:var(--ink)}
         <div id="mcDirBox" class="addrow" hidden><button type="button" class="main" id="mcDir">📂 Načítať nové z MyChronu</button>
           <p class="mute" style="margin:0">Prvýkrát vyber priečinok C:\AIM_SPORT\RaceStudio3\user\data – potom už stačí kliknúť a nové výjazdy sa nahrajú samy. <button type="button" id="mcDirNew" style="min-height:36px;font-size:14px">Zmeniť priečinok</button></p></div>
         <label class="filebtn"><input type="file" id="mcFile" accept=".xrk" multiple><span id="mcFileTxt">Nahrať súbory z MyChronu</span></label>
-        <button type="button" id="addPhoto" disabled>📷 Z fotky výsledkov – pripravujeme</button>
       </div>
+      <details class="info" id="mcHelp" style="margin:8px 0"><summary>ⓘ Kde nájdem súbory z MyChronu</summary><p>Na počítači pretiahni sem súbory <b>.xrk</b>, alebo ťukni na tlačidlo. Nájdeš ich v priečinku C:\AIM_SPORT\RaceStudio3\user\data\ podľa dátumu. Je jedno, či nahráš jeden výjazd alebo celý deň naraz – všetko sa zaradí pod okruh a dátum.</p></details>
+      <div class="addrow"><button type="button" id="addPhoto" disabled>📷 Z fotky výsledkov – pripravujeme</button></div>
       <p class="legendd"><span><i style="background:#141414"></i>MyChron</span><span><i style="background:#8e24aa"></i>stopky</span><span><i style="background:#1f6feb"></i>súper</span><span><i style="background:var(--green)"></i>rekord</span></p>
-      <details class="info" id="mcHelp"><summary>ⓘ Kde nájdem súbory z MyChronu</summary><p>Na počítači pretiahni sem súbory <b>.xrk</b>, alebo ťukni na tlačidlo. Nájdeš ich v priečinku C:\AIM_SPORT\RaceStudio3\user\data\ podľa dátumu. Je jedno, či nahráš jeden výjazd alebo celý deň naraz – všetko sa zaradí pod okruh a dátum.</p></details>
       <p id="mcNote" class="mcnote" hidden></p>
-      <details id="mcSkip" class="info" hidden></details>
       <p id="mcEmpty" class="mute" hidden></p>
     </section>
     <div id="mcRuns" class="dnk"></div>
@@ -441,6 +441,7 @@ h2{color:var(--ink)}
       <div class="btns"><button class="main" id="cloudNow" hidden>Synchronizovať teraz</button><button id="cloudOut" hidden>Odhlásiť</button></div>
       <p class="mute" style="margin:0">Po prihlásení sa všetko ukladá na internet samo. Bez signálu sa ukladá v zariadení a odošle sa, keď bude signál.</p>
     </section>
+    <section class="bk" id="mcSkipSec" hidden><h2>📁 Súbory z MyChronu</h2><p class="mute" style="margin:0">Súbory, ktoré appka pri nahrávaní vynechala (krátke, bez kôl, iná trať a pod.).</p><!-- Michal 20.12.: presunuté z Denníka --><details id="mcSkip" class="info" hidden></details></section>
     <section class="bk">
       <h2>💾 Záloha do súboru</h2>
       <p class="mute" id="bkInfo" style="margin:0"></p>
