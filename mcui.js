@@ -1102,9 +1102,9 @@ function renderSectors(D) {
   const rows = G.map((g, n) => { const w = fastestIn(g), rt = tS(ref, g), rl = lS(ref, g);
     return [`zákruty ${g.f + 1}–${g.t + 1}${D.laps.length > 1 ? ` · najrýchlejšie: <b class="${kc(w.i)}" style="color:var(--kt)">● ${LN[w.i]}</b>` : ''}`, D.laps.slice().sort((u, v) => tS(u, g) - tS(v, g)).map((o, r) => { const t = tS(o, g), d = t - tS(w, g), l = lS(o, g);
       return crow(o.i, `${r + 1}.  ${fS(t)} s${r ? ` · +${fS(d)}` : ''}`, `${LN[o.i]} kolo${l != null ? ` · stopa ${Math.round(l)} m${o.i && rl != null ? ` (${lineTxt(l - rl)} ako zelené)` : ''}` : ''}`, D.laps.length > 1 && !r ? 'good' : ''); })]; });
-  // Michal 20.12.: okienko Celé kolo je kvôli STOPE – dĺžka stopy veľkým písmom v navy rámčeku vedľa času
+  // Michal 20.12.: okienko Celé kolo je kvôli STOPE – v JEDNOM riadku: čas · dĺžka stopy (navy rámček) · rozdiel času a stopy oproti zelenému
   const foot = `<div class="gcard tot"><div class="gch"><b>Celé kolo – čas a stopa</b><span>stopa = dĺžka kola podľa GPS</span></div>${D.laps.map(o => { const d = (o.lap.dur - ref.lap.dur) / 1000, dl = Math.round(o.lap.len - ref.lap.len);
-    return `<div class="gcr ${kc(o.i)} totr"><i></i><div><b>${fT(o.lap.dur / 1000)}</b><span class="stb">${fN(o.lap.len)} m</span>${o.i ? `<span class="sm">${(d > 0 ? '+' : '−') + fS(d, 3)} s${dl ? ` · stopa ${dl > 0 ? '+' : '−'}${Math.abs(dl)} m` : ' · stopa rovnako'}</span>` : ''}</div></div>`; }).join('')}</div>`;
+    return `<div class="gcr ${kc(o.i)} totr"><i></i><div><b>${fT(o.lap.dur / 1000)}</b><span class="stb">${fN(o.lap.len)} m</span>${o.i ? `<span class="tdf">${(d > 0 ? '+' : '−') + fS(d)} s · ${dl ? `${dl > 0 ? '+' : '−'}${Math.abs(dl)} m` : '= m'}</span>` : ''}</div></div>`; }).join('')}</div>`;
   // ideálne kolo dňa = súčet najlepších sektorov zo všetkých vybraných kôl dňa
   // Michal 19.12.: interaktívne ideálne kolo LEN z porovnávaných kôl (najlepší prejazd každej zákruty), mapa vo farbách kôl
   const segT = (o, i) => o.s[i].t;
