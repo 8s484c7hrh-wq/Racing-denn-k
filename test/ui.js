@@ -168,6 +168,7 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
     const sv = await q.evaluate(() => { const r = RD.db.circuits.flatMap(c => c.results || []); return r.length === 1 && r[0].poz === 4 && Math.abs(r[0].best - 61.783) < 0.002 && r[0].date === '2025-06-14' && !/€/.test(r[0].nazov); });
     const row = await q.evaluate(() => { const e = document.querySelector('#mcRuns .dres'); return !!e && /4\. miesto/.test(e.textContent) && /1:01,783/.test(e.textContent); });
     t('Výsledky z fotky: po Uložiť je v Denníku 🏁 Výsledky so 4. miestom a 1:01,783', sv && row);
+    t('Výsledky: oranžový rámik „výsledky“ pri dni aj pri okruhu (Michal 20.12.)', await q.evaluate(() => { const d = document.querySelector('#mcRuns .dday>summary .vtag'), c = document.querySelector('#mcRuns .dc>summary .vtag'); return !!d && !!c && getComputedStyle(d).borderTopColor === 'rgb(232, 137, 43)' && /vnútri/.test(c.textContent); }));
     await q.evaluate(() => document.querySelector('#mcRuns .vdel').click()); await q.waitForTimeout(200);
     const still = await q.evaluate(() => RD.db.circuits.flatMap(c => c.results || []).length);
     await q.evaluate(() => document.querySelector('#mcRuns .vdel').click()); await q.waitForTimeout(300);
