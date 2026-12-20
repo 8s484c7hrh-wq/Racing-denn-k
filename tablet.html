@@ -6,6 +6,10 @@
 <meta name="theme-color" content="#1b2a4a">
 <title>LapCoach – odpočet výjazdu</title>
 <link rel="icon" href="icon-192.png">
+<!-- ikona na plochu (Michal 20.12.): bez manifestu, aby si ikona pamätala celú adresu aj s kódom -->
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Odpočet">
+<link rel="apple-touch-icon" href="icon-180.png">
 <style>
 /* Tablet v boxe (Michal 20.12.): len odpočet do ďalšieho výjazdu, veľké písmo, farba podľa času, pípanie. Nič iné z appky. */
 *{box-sizing:border-box}html,body{margin:0;height:100%}
@@ -35,7 +39,8 @@ body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}bo
 (function () {
   'use strict';
   const KEY = 'AIzaSyBeLrc29awvbwFxc-eVBBzMVjKyVWgQgCU', PRJ = 'racing-dennik';
-  const code = (location.hash || '').slice(1).replace(/[^A-Za-z0-9]/g, '');
+  let code = (location.hash || '').slice(1).replace(/[^A-Za-z0-9]/g, '');
+  try { if (code) localStorage.setItem('tablet.code', code); else code = localStorage.getItem('tablet.code') || ''; } catch (e) {} // otvorené z ikony bez kódu → posledný kód
   const $ = id => document.getElementById(id), pad = n => String(n).padStart(2, '0');
   let H = null, lastOk = 0, err = '', beeped = {}, actx = null, lock = null;
   try { H = JSON.parse(localStorage.getItem('tablet.h.' + code)); lastOk = +localStorage.getItem('tablet.at.' + code) || 0; } catch (e) {}
