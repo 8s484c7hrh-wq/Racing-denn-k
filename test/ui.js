@@ -150,6 +150,18 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   await p.click('nav >> text=Okruh'); await W(200); await p.click('nav >> text=Denník'); await W(300);
   t('Analýza → Pridať kolo z Denníka: len okruh porovnávaných kôl, po návrate cez menu všetky', oc && !(await p.evaluate(() => !!document.querySelector('.onlyc'))));
   await p.click('nav >> text=Okruh'); await W(200);
+  // Michal 20.12.: „AMZS Center“ a „AMZS Center Ptuj“ boli v Denníku 2× – ten istý okruh sa nesmie ukázať dvakrát
+  await p.evaluate(async () => { await MCDATA.ready; const mc = MCDATA.get(); const sk = RD.db.circuits.find(c => c.id === 'skc');
+    mc.runs[0].circuit = sk.name + ' Senec'; if (mc.runs[1]) mc.runs[1].circuit = sk.name + ' Old'; await MCDATA.put(mc);
+    RD.db.circuits.push({ id: 'cvar', name: sk.name + ' Tech', lat: sk.lat, lon: sk.lon, radius: 1500, pbs: {}, goals: {}, shape: sk.shape.slice(0, 160), sessions: [{ k: 'tv1', date: '2026-01-01', time: '10:00', cls: '110', laps: [50.1, 49.8], at: [] }], rivals: [] });
+    RD.db.circuits.push({ id: 'cdup', name: sk.name + ' Senec', lat: sk.lat + 0.001, lon: sk.lon, radius: 1500, pbs: {}, goals: {}, shape: [], sessions: [], rivals: [], cc: 'SVK' }); RD.save(); });
+  await p.reload(); await W(2500); await p.click('nav >> text=Denník'); await W(500);
+  const dup = await p.evaluate(() => { const st = MCUI.test.st(), sk = RD.db.circuits.find(c => c.id === 'skc'); const names = [...document.querySelectorAll('#mcRuns details.dc')].map(d => d.dataset.c);
+    return { one: names.filter(n => /Slovakia Karting Center( Senec| Old)?$/.test(n)).length === 1, variant: RD.db.circuits.some(c => c.id === 'cvar') && names.includes(sk.name + ' Tech'), runs: st.runs.every(r => r.circuit === sk.name), db: !RD.db.circuits.some(c => c.id === 'cdup') }; });
+  t('Denník: ten istý okruh (to isté miesto, podobný názov) len raz, výjazdy sa nestratia (Michal 20.12. Ptuj)', dup.one && dup.runs && dup.db, JSON.stringify(dup));
+  t('Denník: variant trate na tom istom mieste s inou dĺžkou ostane zvlášť (Michal 20.12. Třinec)', dup.variant, JSON.stringify(dup));
+  await p.evaluate(() => { RD.db.circuits = RD.db.circuits.filter(c => c.id !== 'cvar'); RD.save(); });
+  await p.click('nav >> text=Okruh'); await W(200);
   // Michal 20.12.: na telefóne bez nahrávania MyChronu, len veta + fotka výsledkov
   { const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await c2.addInitScript(() => { window.FB = undefined; });
     const q = await c2.newPage(); q.on('pageerror', e => errs.push(e.message)); await q.goto(URL); await q.waitForTimeout(2000);

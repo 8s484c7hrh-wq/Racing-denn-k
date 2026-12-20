@@ -126,6 +126,33 @@ function tidy() {
     for (const r of st.runs) if (r.circuit === c.name) r.circuit = into.name;
     db.circuits.splice(db.circuits.indexOf(c), 1); ch = true;
   }
+  // Michal 20.12.: „AMZS Center“ a „AMZS Center Ptuj“ (starý premenovaný názov) sa ukázali ako 2 okruhy.
+  // Ten istý okruh = to isté miesto (do 1,5 km) a jeden názov začína druhým. Spojí sa pod názov z MyChronu (kratší), nič sa nestratí.
+  const nm = x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(), sameName = (a, b) => { a = nm(a); b = nm(b); return a && b && (a === b || a.startsWith(b + ' ') || b.startsWith(a + ' ')); };
+  // Michal 20.12.: varianty trate na tom istom mieste (Třinec S / technická, Slovakia Ring) ostávajú zvlášť → spojiť len pri rovnakej dĺžke kola (±3 %)
+  const shapeLen = sh => { let L = 0; for (let i = 1; i < (sh || []).length; i++) L += dist({ lat: sh[i - 1][0], lon: sh[i - 1][1] }, { lat: sh[i][0], lon: sh[i][1] }); return sh && sh.length > 20 ? L + dist({ lat: sh[sh.length - 1][0], lon: sh[sh.length - 1][1] }, { lat: sh[0][0], lon: sh[0][1] }) : 0; };
+  const lenOf = n => { const ls = st.runs.filter(r => r.circuit === n).flatMap(r => r.laps.map(l => l.len)).filter(x => x > 0).sort((x, y) => x - y); if (ls.length) return ls[ls.length >> 1]; const c = db.circuits.find(x => x.name === n); return c ? shapeLen(c.shape) : 0; };
+  const sameTrack = (a, b) => { const x = lenOf(a), y = lenOf(b); return x > 0 && y > 0 && Math.abs(x - y) / Math.max(x, y) < 0.03; };
+  for (const c of db.circuits.slice()) {
+    if (!db.circuits.includes(c) || c.lat == null) continue;
+    const o = db.circuits.find(x => x !== c && x.lat != null && sameName(x.name, c.name) && dist(x, c) < 1500 && sameTrack(x.name, c.name)); if (!o) continue;
+    const [into, from] = nm(o.name).length <= nm(c.name).length ? [o, c] : [c, o];
+    into.sessions = [...(into.sessions || []), ...(from.sessions || [])]; into.rivals = [...(into.rivals || []), ...(from.rivals || [])];
+    if ((from.results || []).length) into.results = [...(into.results || []), ...from.results];
+    into.pbs = into.pbs || {}; for (const k of Object.keys(from.pbs || {})) if (!into.pbs[k] || (from.pbs[k] && from.pbs[k].t < into.pbs[k].t)) into.pbs[k] = from.pbs[k];
+    if (!into.own && from.own) into.own = from.own; if (!into.cc && from.cc) into.cc = from.cc;
+    for (const r of st.runs) if (r.circuit === from.name) r.circuit = into.name;
+    if (db.current === from.id) db.current = into.id;
+    db.circuits.splice(db.circuits.indexOf(from), 1); ch = true;
+  }
+  { // výjazd MyChronu s názvom okruhu, ktorý v denníku nie je → k okruhu na tom istom mieste s podobným názvom
+    const names = new Set(db.circuits.map(c => c.name));
+    for (const r of st.runs) {
+      if (names.has(r.circuit)) continue; const p = r.shape && r.shape[0]; if (!p) continue;
+      const c = db.circuits.find(x => x.lat != null && sameName(x.name, r.circuit) && dist(x, { lat: p[0], lon: p[1] }) < 1500 && sameTrack(x.name, r.circuit));
+      if (c) { r.circuit = c.name; ch = true; }
+    }
+  }
   for (const c of db.circuits.slice()) if (isMc(c) && !(c.sessions || []).length && !(c.rivals || []).length && !st.runs.some(r => r.circuit === c.name)) { db.circuits.splice(db.circuits.indexOf(c), 1); ch = true; }
   if (ch) { const keys = new Set(st.runs.flatMap(r => r.laps.map(l => r.id + '#' + l.n))); st.pick = (st.pick || []).filter(k => keys.has(k)); save(); RD.save(); }
 }
