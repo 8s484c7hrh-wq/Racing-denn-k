@@ -175,6 +175,10 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   await p.click('[data-hs="5"]'); await W(300);
   t('Harmonogram: zmena meškania sa odošle sama a potvrdí (Michal 20.12.)', await p.evaluate(() => /meškanie \+15 min/.test(document.getElementById('hMsg').textContent)));
   await p.evaluate(() => { window.CLOUD = window.__cl; });
+  // Michal 20.12.: v harmonograme sú 110, 160, 190 – vyberiem naše kategórie, ukážu sa len tie
+  await p.click('[data-hc="190"]'); await W(150);
+  t('Harmonogram: výber kategórií 110 + 190, z fotky zaškrtnuté len tie (Michal 20.12.)', await p.evaluate(() => { const r = HARM.pickFrom('09:00 Trening MiniGP 110\n09:20 Trening MiniGP 160\n09:40 Trening Junior GP2\n10:00 Trening 190'); return HARM.data.cats.join() === '110,190' && r.map(x => x.on ? 1 : 0).join('') === '1011'; }));
+  await p.click('[data-hc="190"]'); await W(150);
   { const c3 = await b.newContext({ viewport: { width: 1280, height: 800 } }); const tp = await c3.newPage(); tp.on('pageerror', e => errs.push(e.message));
     const now = new Date(Date.now() + 4 * 60000 + 30000), pd = n => String(n).padStart(2, '0'), date = `${now.getFullYear()}-${pd(now.getMonth() + 1)}-${pd(now.getDate())}`;
     const doc = { date, shift: 0, items: [{ t: pd(now.getHours()) + ':' + pd(now.getMinutes()), name: 'Tréning 2' }] };
@@ -182,6 +186,8 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
     await tp.goto(URL.replace('index.html', 'tablet.html#TESTCODE12345678')); await tp.waitForTimeout(1200); await tp.click('#goBtn'); await tp.waitForTimeout(500);
     const tb = await tp.evaluate(() => ({ cls: document.body.className, cd: document.getElementById('cd').textContent, what: document.getElementById('what').textContent }));
     t('Tablet: veľký odpočet do výjazdu, pod 5 min červený (Michal 20.12.)', /^r/.test(tb.cls) && /^[34]:\d\d$/.test(tb.cd) && tb.what === 'Tréning 2', JSON.stringify(tb));
+    const tk = await tp.evaluate(() => { const d = new Date(Date.now() + 90 * 60000), p2 = n => String(n).padStart(2, '0'); TAB.data.items[0].t = p2(d.getHours()) + ':' + p2(d.getMinutes()); TAB.tick(); return { cls: document.body.className, cd: document.getElementById('cd').textContent, what: document.getElementById('what').textContent }; });
+    t('Tablet: výjazd o viac ako hodinu → veľké hodiny, odpočet až hodinu pred (Michal 20.12.)', tk.cls === 'clk' && /^\d\d:\d\d$/.test(tk.cd) && /^Ďalší výjazd/.test(tk.what), JSON.stringify(tk));
     await c3.close(); }
   await p.click('nav >> text=Okruh'); await W(200);
   // Michal 20.12.: na telefóne bez nahrávania MyChronu, len veta + fotka výsledkov

@@ -22,14 +22,19 @@
     }
     return out;
   }
-  const clsHit = (name, cls) => new RegExp('(^|\\D)' + cls + '(\\D|$)').test(name) || (cls === '110' && /GP\s?110|mini\s?gp\b(?!\s?1[69]0)/i.test(name));
+  const clsHit = (name, cls) => new RegExp('(^|\\D)' + cls + '(\\D|$)').test(name) || (cls === '110' && /GP\s?110|mini\s?gp\b(?!\s?1[69]0)/i.test(name)) || (cls === '190' && /junior\s?gp\s?2\b/i.test(name));
+  // kategórie, ktoré nás v ten deň zaujímajú (Michal 20.12.: v harmonograme sú 110, 160, 190 – ukázať len vybrané)
+  const CATS = () => [...new Set(['110', '160', '190', ...((RD.db.bikes || []).map(String))])];
+  const cats = () => { const h = H(); if (!Array.isArray(h.cats) || !h.cats.length) h.cats = [String(RD.cls || '110')]; return h.cats; };
+  const mark = () => { const cs = cats(), any = (picks || []).some(r => /(^|\D)(110|160|190)(\D|$)|GP\s?1[169]0|junior\s?gp\s?2/i.test(r.name)); for (const r of picks || []) r.on = any ? cs.some(c => clsHit(r.name, c)) : true; };
 
   function draw() {
     const box = $('harmBody'); if (!box) return; const h = H();
     const items = h.items.slice().sort((a, b) => a.t.localeCompare(b.t));
     box.innerHTML = `
       <label class="hrow1">Dátum<input type="date" id="hDate" value="${esc(h.date)}"></label>
-      ${picks ? `<div class="hpick"><p><b>Z fotky:</b> zaškrtnuté sú výjazdy triedy ${esc(RD.cls)}. Skontroluj a ťukni Pridať.</p>
+      <div class="hcats"><b>Naše kategórie v ten deň:</b><div>${CATS().map(c => `<button type="button" data-hc="${esc(c)}" class="${cats().includes(c) ? 'on' : ''}">${cats().includes(c) ? '✓ ' : ''}${esc(c)}</button>`).join('')}</div></div>
+      ${picks ? `<div class="hpick"><p><b>Z fotky:</b> zaškrtnuté sú výjazdy kategórií ${esc(cats().join(', '))}. Skontroluj a ťukni Pridať.</p>
         ${picks.map((x, i) => `<label class="hpk"><input type="checkbox" data-pk="${i}"${x.on ? ' checked' : ''}><b>${esc(x.t)}</b> ${esc(x.name)}</label>`).join('') || '<p>Na fotke som nenašiel žiadne časy. Zadaj ich ručne.</p>'}
         <div class="btns"><button class="main" type="button" id="hPickAdd">Pridať zaškrtnuté</button><button type="button" id="hPickNo">Zrušiť</button></div></div>` : ''}
       <div class="hlist">${items.map(x => `<div class="hit"><input type="time" data-ht="${esc(x.id)}" value="${esc(x.t)}"><input data-hn="${esc(x.id)}" value="${esc(x.name)}" placeholder="napr. 110"><button type="button" class="hdel" data-hx="${esc(x.id)}" aria-label="Vymazať">✕</button></div>`).join('') || '<p class="mute">Zatiaľ žiadne výjazdy. Odfoť harmonogram alebo pridaj ručne.</p>'}</div>
@@ -62,8 +67,7 @@
     const m = $('hMsg'); const say = t => { if (m) m.textContent = t; };
     try {
       say('Čítam fotku…'); const text = await VYS.ocr(f, say);
-      const rows = parse(text), cls = RD.cls, any = rows.some(r => /(^|\D)(110|160|190)(\D|$)|GP\s?1[169]0/i.test(r.name));
-      picks = rows.map(r => ({ ...r, on: any ? clsHit(r.name, cls) : true }));
+      picks = parse(text).map(r => ({ ...r, on: true })); mark();
     } catch (e) { picks = []; }
     draw();
   }
@@ -79,6 +83,7 @@
       else if (b.id === 'hPickAdd') { for (const x of picks || []) if (x.on) h.items.push({ id: rid(6), t: x.t, name: x.name }); picks = null; RD.save(); draw(); }
       else if (b.id === 'hPickNo') { picks = null; draw(); }
       else if (b.dataset.hs != null) { const v = +b.dataset.hs; h.shift = v === 0 ? 0 : (h.shift || 0) + v; RD.save(); draw(); if (h.sent) send(true); else { h.msg = 'Meškanie zmenené – ťukni Poslať na tablet.'; h.msgK = 'hwait'; draw(); } }
+      else if (b.dataset.hc) { const cs = cats(), c = b.dataset.hc, i = cs.indexOf(c); if (i >= 0) { if (cs.length > 1) cs.splice(i, 1); } else cs.push(c); mark(); RD.save(); draw(); }
       else if (b.id === 'hSend') send();
       else if (b.id === 'hShare') { const u = tabUrl(); if (navigator.share) navigator.share({ title: 'LapCoach – tablet', url: u }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(u).then(() => { b.textContent = '✓ Skopírované'; }); }
     });
@@ -91,6 +96,6 @@
       else if (t.id === 'hFile' && t.files[0]) photo(t.files[0]);
     });
   }
-  window.HARM = { parse, draw, send, get data() { return H(); } };
+  window.HARM = { parse, draw, send, pickFrom: text => { picks = parse(text).map(r => ({ ...r, on: true })); mark(); const r = picks; picks = null; return r; }, get data() { return H(); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
