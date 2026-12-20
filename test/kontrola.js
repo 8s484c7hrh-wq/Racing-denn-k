@@ -43,6 +43,7 @@ const ignore = e => /overpass|nominatim|ERR_FAILED|ERR_TUNNEL|CORS|Failed to loa
         const res = await d.p.evaluate(([pick, t, cls]) => { const st = MCUI.test.st(); st.pick = pick; st.tab = t; st.sectors = null; RD.db.cls = cls; try { MCUI.test.render(); } catch (e) { return 'výnimka: ' + e.message; }
           const el = document.getElementById('t-' + t); if (!el || el.hidden) return 'záložka sa neukázala'; const tx = el.textContent + document.getElementById('mcPick').textContent; // textContent: aj obsah zatvorených okienok (Analýza po kolách)
           if (t === 'prevody' && !el.querySelector('.gnum')) return 'chýba Prevod v číslach (Michal 20.12.)';
+          if (t === 'prevody') { const xb = el.querySelectorAll('.gexit button[data-x]'); if (!xb.length || [...xb].filter(b => b.textContent.includes('★')).length !== 1 || el.querySelectorAll('.gexit button.on').length !== 1) return 'výjazd: chýba výber zákruty s jednou predvolenou ★ (Michal 20.12.)'; }
           if (t === 'brzdy' && pick.length > 1 && !el.querySelector('.lrep')) return 'chýba rozbor po kolách (Michal 20.12.)';
           const m = tx.match(/.{0,30}(NaN|undefined|Infinity|null m|\[object).{0,20}/); return m ? 'v texte: ' + m[0].replace(/\s+/g, ' ') : ''; }, [pick, t, k.split('|')[1]]);
         n++; if (res) { fails.push(`${d.name} ${k} ${t}: ${res}`); console.log(`   ✗ ${k} ${t}: ${res}`); }

@@ -682,6 +682,25 @@ function gearCheck(D, o) { // verdikt prevodu pre jedno kolo
   else { verdict = 'sedí'; cls = 'good'; }
   return { long, over, short, verdict, cls, T };
 }
+const exitKey = D => `${D.ref.run.circuit}|${D.ref.run.cls || ''}`;
+// predvolená zákruta pre výjazd: z 3 najpomalších (podľa zeleného) tá, za ktorou je najdlhšie k ďalšiemu ubratiu plynu
+function exitAuto(D) {
+  const n = D.segs.length, R = D.ref.s;
+  const slow = D.segs.map((_, i) => i).sort((a, b) => R[a].vmin - R[b].vmin).slice(0, Math.min(3, n));
+  const run = i => (R[(i + 1) % n].kb - R[i].kmin + NP) % NP;
+  return slow.reduce((a, i) => run(i) > run(a) ? i : a, slow[0]);
+}
+function exitTbl(D, sl, xa) {
+  const L = D.laps, acc = o => { const k0 = o.s[sl].kmin, k1 = k0 + Math.round(50 / (o.lap.len / NP)); return k1 < NP ? tAt(o.lap, k1) - tAt(o.lap, k0) : null; };
+  return `<div class="gnr gexit"><b>Výjazd z ${sl + 1}. zákruty – čas na prvých 50 m</b><table class="gnt"><tr><th></th><th>s</th></tr>${L.map(o => { const t = acc(o); return `<tr class="${kc(o.i)}"><td><i></i></td><td class="n">${t == null ? '–' : fS(t)}</td></tr>`; }).join('')}</table>`
+    + `<p class="gxh">Výjazd z inej zákruty – ťukni:</p><div class="gxb">${D.segs.map((_, i) => `<button class="sm${i === sl ? ' on' : ''}" data-x="${i}">${i + 1}.${i === xa ? '★' : ''}</button>`).join('')}</div><p class="mute" style="margin:2px 0 0">★ = predvolená: pomalá zákruta s najdlhšou rovinkou za ňou</p></div>`;
+}
+function exitWire(D) {
+  const box = document.querySelector('#gTable .gexit'); if (!box) return;
+  box.onclick = e => { const b = e.target.closest('button[data-x]'); if (!b) return; const i = +b.dataset.x, xa = exitAuto(D);
+    st.exitC = st.exitC || {}; if (i === xa) delete st.exitC[exitKey(D)]; else st.exitC[exitKey(D)] = i; save();
+    box.outerHTML = exitTbl(D, i, xa); exitWire(D); };
+}
 function gearNums(D) {
   const L = D.laps, m = D.m, n = D.segs.length, mdn = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
   let hard = D.segs.map((_, i) => i).filter(i => L.filter(o => !o.s[i].nob && !o.s[i].flat).length * 2 > L.length && mdn(L.filter(o => !o.s[i].nob).map(o => o.s[i].ga || 0)) >= BRK_STRONG);
@@ -689,8 +708,8 @@ function gearNums(D) {
   const rb = (o, i) => { let r = 0; for (let k = Math.max(0, o.s[i].kb - 4); k <= o.s[i].kb; k++) r = Math.max(r, o.lap.r[k] || 0); return r; };
   const slow = D.segs.map((_, i) => i).sort((a, b) => D.ref.s[a].vmin - D.ref.s[b].vmin).slice(0, Math.min(3, n)).sort((a, b) => a - b);
   const strt = D.segs.map((_, i) => i).sort((a, b) => D.ref.s[b].vmax - D.ref.s[a].vmax).slice(0, Math.min(3, n)).sort((a, b) => a - b);
-  const sl = slow.reduce((a, i) => D.ref.s[i].vmin < D.ref.s[a].vmin ? i : a, slow[0]);
-  const acc = o => { const k0 = o.s[sl].kmin, k1 = k0 + Math.round(50 / (o.lap.len / NP)); return k1 < NP ? tAt(o.lap, k1) - tAt(o.lap, k0) : null; };
+  // Michal 20.12.: výjazd meria z pomalej zákruty, za ktorou je NAJDLHŠIA rovinka (SKC: 9., nie 8. – hneď za 8. je 9.); dá sa zmeniť na ktorúkoľvek
+  const xa = exitAuto(D), xk = exitKey(D), xs = st.exitC && st.exitC[xk], sl = Number.isInteger(xs) && xs >= 0 && xs < n ? xs : xa;
   const cap = limCap(D.ref.run.cls);
   // Michal 20.12.: rozklikávacie okienko ako Analýza, tabuľky (riadok = kolo, stĺpec = zákruta), žiadne priemery
   const tbl = (t, cols, f, hd = 'zákruta') => `<div class="gnr"><b>${t}</b><table class="gnt"><tr><th>${hd}</th>${cols.map(c => `<th>${c}</th>`).join('')}</tr>${L.map(o => `<tr class="${kc(o.i)}"><td><i></i></td>${cols.map((_, j) => { const v = f(o, j); return `<td class="n">${v == null ? '–' : v}</td>`; }).join('')}</tr>`).join('')}</table></div>`;
@@ -699,7 +718,7 @@ function gearNums(D) {
     + (hard.length ? tbl('Otáčky tesne pred brzdou', zk(hard), (o, j) => { const r = rb(o, hard[j]); return r > 3000 ? fN(r) + (cap && r >= cap - 300 ? ' ⚠' : '') : null; }) : '')
     + tbl('Najnižšie otáčky vo vrchole najpomalších zákrut', zk(slow), (o, j) => { const r = o.lap.r[o.s[slow[j]].kmin] || 0; return r > 1000 ? fN(r) : null; })
     + tbl('Max. rýchlosť na konci rovinky (km/h)', strt.map(i => `${i + 1}.`), (o, j) => Math.round(o.s[strt[j]].vmax), 'pred zákr.')
-    + tbl(`Výjazd z ${sl + 1}. zákruty (najpomalšej) – čas na prvých 50 m`, ['s'], o => { const t = acc(o); return t == null ? null : fS(t); }, '')
+    + exitTbl(D, sl, xa)
     + (cap ? `<p class="mute" style="margin:0">⚠ = pri obmedzovači (okolo ${fN(cap)} ot.)</p>` : '') + `</div>`;
 }
 function renderGears(D) {
@@ -798,6 +817,7 @@ function renderGears(D) {
   notes.sort((p, q) => q.w - p.w);
   const find = !many ? '' : `<h3 class="gfh">Najdôležitejšie rozdiely v radení</h3>${notes.length ? `<ul class="why gfl">${notes.slice(0, 3).map(q => `<li>${q.t}</li>`).join('')}</ul>${notes.length > 3 ? `<p class="mute">Ďalšie rozdiely ukáže mapa hore (podrž tlačidlo kola).</p>` : ''}` : '<p>Všetky kolá radili rovnako ako zelené.</p>'}`;
   $('gTable').innerHTML = `${verd.join('')}${tip}${find}`;
+  exitWire(D);
   const bt = $('gRpm'); if (bt) bt.onclick = () => { const v = parseInt(prompt(`Cieľové otáčky na konci rovinky pre motorku ${CLS()}:`, rpmT()), 10); if (v > 3000 && v < 20000) { st.rpmT = st.rpmT || {}; st.rpmT[CLS()] = v; save(); render(); } };
 }
 
