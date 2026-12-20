@@ -38,10 +38,10 @@
       <div class="hshift"><span>Meškanie: <b>${h.shift > 0 ? '+' : ''}${h.shift} min</b></span><button type="button" data-hs="-5">−5</button><button type="button" data-hs="5">+5</button><button type="button" data-hs="10">+10</button>${h.shift ? '<button type="button" data-hs="0">0</button>' : ''}</div>
       <button class="main hsend" type="button" id="hSend">📡 Poslať na tablet</button>
       <p id="hMsg" class="hmsg">${esc(h.msg || '')}</p>
-      <details class="info"><summary>📱 Ako zapnúť tablet</summary>
+      <details class="info"${h.sent ? " open" : ""}><summary>📱 Ako zapnúť tablet</summary>
         <p>1. Na tablete otvor v Chrome túto adresu (pošli si ju napríklad správou):</p>
         <p class="hurl">${esc(tabUrl())}</p>
-        <div class="btns"><button type="button" id="hShare">Poslať adresu</button></div>
+        <div class="btns"><button type="button" class="main" id="hShare">📤 Poslať adresu na tablet / telefón</button></div>
         <p>2. Na tablete ťukni „Spustiť“ – tablet nezhasne a bude pípať 10, 5, 2 a 1 minútu pred výjazdom.</p>
         <p>3. Tablet vidí len harmonogram, nič iné z appky.</p></details>`;
   }
