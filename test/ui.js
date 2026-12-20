@@ -1,0 +1,129 @@
+// Kontrola každodenných vecí v appke (Michal 20.12.: všetko, čo sme dohodli, musí ostať funkčné).
+//   cd repo && python3 -m http.server 8765 &   node test/ui.js [PORT]
+// Bez .xrk, ~1 min. Spúšťa ju aj test/kontrola.js. Každý riadok = jedno Michalovo pravidlo.
+const { chromium } = require('playwright');
+const PORT = process.argv[2] || 8765, URL = `http://localhost:${PORT}/index.html`;
+const fails = [], ok = [];
+const ignore = e => /overpass|nominatim|ERR_FAILED|ERR_TUNNEL|CORS|Failed to load resource/.test(e);
+const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || !info ? '' : ' – ' + info)); console.log((cond ? '  ✓ ' : '  ✗ ') + name + (cond || !info ? '' : ' – ' + info)); };
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: 48.3407, longitude: 17.2216 }, permissions: ['geolocation'] });
+  await ctx.addInitScript(() => { window.FB = undefined; });
+  const p = await ctx.newPage(), errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !ignore(m.text()) && errs.push('console: ' + m.text()));
+  const vis = s => p.isVisible(s), txt = s => p.textContent(s), W = ms => p.waitForTimeout(ms);
+  await p.goto(URL); await W(2500);
+
+  console.log('Okruh a Nastavenia');
+  t('Okruh: názov okruhu nie je v karte (len v hlavičke)', !(await vis('#oName')));
+  t('Okruh: tlačidlá Vybrať okruh a Nový okruh', (await vis('#csel')) && (await vis('#cnew')));
+  t('Okruh: GPS nie je na prvej strane', !(await p.evaluate(() => { const g = document.getElementById('gps'); return !!g && !!g.offsetParent; })));
+  await p.click('#setBtn'); await W(300);
+  t('⚙️ otvorí Nastavenia', await vis('#p-nast'));
+  const nast = await txt('#p-nast');
+  for (const w of ['Nastavenie okruhu', 'Poloha', 'Dáta na internete', 'Záloha']) t('Nastavenia obsahujú: ' + w, nast.includes(w));
+  await p.click('#setBack'); await W(300);
+  t('← Späť vráti na Okruh', !(await vis('#p-nast')));
+  await p.click('#setCirc'); await W(300); t('„⚙️ Nastavenie okruhu“ otvorí Nastavenia', await vis('#p-nast')); await p.click('#setBack'); await W(200);
+
+  console.log('Nový okruh');
+  await p.click('#cnew summary'); await W(200);
+  t('Nový okruh má 3 možnosti', (await p.$$('#cnew .nopt')).length === 3);
+  const ib = await p.$('#cnew .ib'); const nin = await p.$('#cnew .nin');
+  t('ⓘ vysvetlenie je skryté, kým naň neťukneš', nin && !(await nin.isVisible()));
+  if (ib) { await ib.click(); await W(150); t('ⓘ po ťuknutí ukáže vysvetlenie', await nin.isVisible()); }
+  await p.click('#hereBtn'); await W(200); await p.fill('#hereName', 'Test kužele'); await p.uncheck('#hereShape'); await p.click('#hereAdd'); await W(1200);
+  let c = await p.evaluate(() => RD.db.circuits.find(c => c.name === 'Test kužele'));
+  t('„Okruh tu, kde stojím“ založí okruh s GPS miestom', c && c.lat && c.manual);
+  t('… a bez zaškrtnutia nebude tvar trate z MyChronu', c && c.noShape);
+  await p.click('#cnew summary').catch(() => {}); await W(150);
+  if (!(await vis('#noBtn'))) { await p.click('#cnew summary'); await W(150); }
+  await p.click('#noBtn'); await W(150); await p.fill('#noName', 'Test bez GPS'); await p.selectOption('#noCc', 'ESP'); await p.click('#noAdd'); await W(800);
+  c = await p.evaluate(() => RD.db.circuits.find(c => c.name === 'Test bez GPS'));
+  t('„Vytvoriť bez GPS“ založí okruh bez polohy so štátom', c && c.nogps && !c.lat && c.cc === 'ESP');
+  // vrátiť sa na SKC
+  await p.evaluate(() => { const s = RD.db.circuits.find(c => /Slovakia/.test(c.name)); if (s) { RD.db.current = s.id; RD.save(); } });
+  await p.reload(); await W(2000);
+
+  console.log('Stopky');
+  await p.click('nav >> text=Stopky'); await W(300);
+  t('Stopky: plocha je navy', /27, 42, 74/.test(await p.evaluate(() => getComputedStyle(document.getElementById('tap')).backgroundColor)));
+  await p.dispatchEvent('#startBtn', 'pointerdown'); await W(300);
+  t('Počas behu je dole pruh „ĎALŠIE KOLO“', await p.isVisible('.lapcta'));
+  t('Počas behu je plocha navy (nie zelená)', /27, 42, 74|36, 55, 95/.test(await p.evaluate(() => getComputedStyle(document.getElementById('tap')).backgroundColor)));
+  for (const w of [1500, 1100, 1900, 1300]) { await W(w); await p.dispatchEvent('#tap', 'pointerdown'); }
+  await W(200);
+  const c1 = await txt('#clock'); await W(400); const c2 = await txt('#clock');
+  t('Veľký čas beží ďalej aj po stopnutí kola', c1 !== c2, c1 + ' / ' + c2);
+  t('Stopnutý čas vyskočí hore', await vis('#last'));
+  await W(3300); t('Stopnutý čas po 3 s zmizne', !(await vis('#last')));
+  t('Najrýchlejšie kolo zelené, najpomalšie červené', (await p.$$('#laps li.best')).length === 1 && (await p.$$('#laps li.worst')).length === 1);
+  await p.click('#stop'); await W(600);
+  t('Po „Koniec výjazdu“ posun na zoznam kôl', await p.evaluate(() => { const r = document.getElementById('lapsBox').getBoundingClientRect(); return r.top < 500 && r.bottom > 0; }));
+  t('Nad kolami Začiatok výjazdu / Najlepšie kolo', /Začiatok/.test(await txt('#startInfo')) && /Najlepšie/.test(await txt('#startInfo')));
+  t('Semafor vyrovnanosti je zrušený', !(await p.$('.sema')));
+  t('Dole „Uložiť do Denníka“ aj „Zahodiť výjazd“', (await vis('#saveBtn')) && (await vis('#discard')));
+  // Zahodiť: prvé ťuknutie len pýta
+  await p.click('#discard'); await W(200);
+  t('Zahodiť sa najprv opýta „Ťukni ešte raz“', /ešte raz/.test(await txt('#discard')));
+  await W(8500);
+  // rekord – falošne krátke kolo
+  await p.evaluate(() => { const c = RD.db.circuits.find(c => c.id === RD.db.current); c._pb = JSON.stringify(c.pbs); });
+  const pb0 = await p.evaluate(() => JSON.stringify(RD.db.circuits.find(c => c.id === RD.db.current).pbs));
+  await p.click('#saveBtn'); await W(700);
+  const pb1 = await p.evaluate(() => JSON.stringify(RD.db.circuits.find(c => c.id === RD.db.current).pbs));
+  t('Rekord zo stopiek sa neuloží sám', pb0 === pb1);
+  t('Zelená otázka „Nový rekord?“', await vis('#pbAsk'));
+  await p.click('[data-pb="0"]'); await W(300);
+  t('„Nie (zle stopnuté)“ rekord nezmení', pb0 === await p.evaluate(() => JSON.stringify(RD.db.circuits.find(c => c.id === RD.db.current).pbs)) && !(await vis('#pbAsk')));
+  const ses = await p.evaluate(() => { const c = RD.db.circuits.find(c => c.id === RD.db.current); return (c.sessions || []).slice(-1)[0]; });
+  t('Výjazd zo stopiek je uložený v Denníku', ses && ses.laps && ses.laps.length >= 3 && ses.noPb);
+
+  // zahodiť naozaj (2× ťuk) vynuluje stopky
+  await p.dispatchEvent('#startBtn', 'pointerdown'); for (const w of [900, 900]) { await W(w); await p.dispatchEvent('#tap', 'pointerdown'); }
+  await p.click('#stop'); await W(300); await p.click('#discard'); await W(150); await p.click('#discard'); await W(400);
+  const dz = await p.evaluate(() => [document.querySelectorAll('#laps li').length, document.getElementById('lapsBox').hidden, document.getElementById('discard').textContent]);
+  t('„Zahodiť výjazd“ 2× ťuk vynuluje stopky', dz[0] === 0 && dz[1], dz.join(' | '));
+  // „Áno, uložiť rekord“
+  await p.dispatchEvent('#startBtn', 'pointerdown'); for (const w of [800, 700, 900]) { await W(w); await p.dispatchEvent('#tap', 'pointerdown'); }
+  await p.click('#stop'); await W(300); await p.click('#saveBtn'); await W(500);
+  if (await vis('#pbAsk')) { await p.click('[data-pb="1"]'); await W(300); }
+  t('„Áno, uložiť rekord“ zapíše nový rekord', pb0 !== await p.evaluate(() => JSON.stringify(RD.db.circuits.find(c => c.id === RD.db.current).pbs)));
+
+  console.log('Súper');
+  await p.dispatchEvent('#startBtn', 'pointerdown'); for (const w of [1200, 900, 1300]) { await W(w); await p.dispatchEvent('#tap', 'pointerdown'); }
+  await p.click('#stop'); await W(400);
+  await p.click('#who [data-w="r"]'); await W(300);
+  t('Matias/Súper sa dá prepnúť aj po „Koniec výjazdu“', await vis('#rq'));
+  t('Pri súperovi nie je otázka „Kam ho zaradiť“', !/Kam ho zaradi/.test(await txt('#rq')));
+  const nr = await p.evaluate(() => RD.db.circuits.find(c => c.id === RD.db.current).rivals.length);
+  await p.fill('#rq_num', ''); await p.fill('#rq_name', ''); await p.click('#saveBtn'); await W(400);
+  t('Súper bez čísla a mena sa neuloží (červené upozornenie)', (await vis('#rqMsg')) && nr === await p.evaluate(() => RD.db.circuits.find(c => c.id === RD.db.current).rivals.length));
+  await p.fill('#rq_num', '99'); await p.fill('#rq_name', 'Simon'); await p.click('#saveBtn'); await W(600);
+  const rv = await p.evaluate(() => RD.db.circuits.find(c => c.id === RD.db.current).rivals.slice(-1)[0]);
+  t('Súper sa uloží s číslom a menom, vždy do Denníka', rv && rv.num === '99' && rv.name === 'Simon' && rv.cmp === true);
+
+  console.log('Denník');
+  await p.click('nav >> text=Denník'); await W(800);
+  const sel = await p.evaluate(() => { const r = RD.db.circuits.find(c => c.id === RD.db.current); return `.dc[data-c="${r.name}"]`; });
+  t('Denník: šípka okruhu ostáva oranžová (modrá len pri dni)', await p.evaluate(s => !document.querySelector(s + '>summary .arw.rv'), sel));
+  await p.evaluate(s => document.querySelector(s + '>summary').click(), sel); await W(300);
+  const day = await p.evaluate(s => { const d = document.querySelector(s + ' .dday'); d.querySelector('summary').click(); return d.querySelector('summary .arw').classList.contains('rv'); }, sel); await W(300);
+  t('Denník: šípka dňa so súperom je modrá', day);
+  t('Denník: súper je modrý so štítkom „Súper #99 Simon“', await p.evaluate(s => [...document.querySelectorAll(s + ' .drun.riv .rvs')].some(e => /#99 Simon/.test(e.textContent)), sel));
+  t('Denník: výjazd zo stopiek má štítok „stopky“', await p.evaluate(s => /stopky/.test(document.querySelector(s + ' .dday').textContent), sel));
+  await p.evaluate(s => { for (const d of document.querySelectorAll(s + ' .dday .dlaps')) d.querySelector('summary').click(); }, sel); await W(300);
+  t('Denník: legenda pod kolami po riadkoch', await p.evaluate(s => !!document.querySelector(s + ' .lleg li'), sel));
+  t('Denník: najpomalšie kolo červené', await p.evaluate(s => { const w = document.querySelector(s + ' .hl li.worst'); return !w || /211, 47, 47/.test(getComputedStyle(w).backgroundColor); }, sel));
+  await p.click('nav >> text=Okruh'); await p.click('nav >> text=Denník'); await W(400);
+  t('Denník sa po návrate celý zavrie', await p.evaluate(() => ![...document.querySelectorAll('#mcRuns details')].some(d => d.open)));
+  // mazanie len s potvrdením
+  const n0 = await p.evaluate(() => RD.db.circuits.reduce((a, c) => a + (c.sessions || []).length + (c.rivals || []).length, 0));
+  await p.click('nav >> text=Analýza'); await W(300); await p.click('nav >> text=Okruh'); await W(300);
+  t('Nič sa nevymazalo samo', n0 === await p.evaluate(() => RD.db.circuits.reduce((a, c) => a + (c.sessions || []).length + (c.rivals || []).length, 0)));
+
+  const e = errs.filter(x => !ignore(x)); e.forEach(x => fails.push('chyba stránky: ' + x));
+  console.log(`\nUI: ${ok.length} v poriadku, ${fails.length} chýb` + (fails.length ? ':\n' + fails.join('\n') : ''));
+  await b.close(); process.exit(fails.length ? 1 : 0);
+})();

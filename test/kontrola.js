@@ -2,7 +2,8 @@
 //   cd repo && python3 -m http.server 8765 &   node test/kontrola.js /cesta/k/xrk [PORT]
 // 1) zariadenie A nahrá všetky .xrk, 2) samokontrola Denníka (každý výjazd práve raz, každé kolo s dátami),
 // 3) Analýza na každom okruhu a motorke – všetky záložky bez chyby, bez NaN/undefined,
-// 4) synchronizácia cez napodobený Firebase na zariadenie B (ako telefón) a to isté na B + ťuknutie na kolo v Denníku.
+// 4) synchronizácia cez napodobený Firebase na zariadenie B (ako telefón) a to isté na B + ťuknutie na kolo v Denníku,
+// 5) test/ui.js – každodenné veci (Okruh, Nastavenia, Nový okruh, Stopky, rekord, súper, Denník).
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 const DIR = process.argv[2] || '/tmp/xrk', PORT = process.argv[3] || 8765, URL = `http://localhost:${PORT}/index.html`;
 const files = []; (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (/\.xrk$/i.test(f)) files.push(p); } })(DIR);
@@ -80,6 +81,10 @@ const ignore = e => /overpass|nominatim|ERR_FAILED|ERR_TUNNEL|CORS|Failed to loa
   await B.p.click('nav button[data-p=okruh]'); await B.p.waitForTimeout(300);
   await check(B); await analyse(B); await taps(B);
   const errs = [...A.errs, ...B.errs].filter(e => !ignore(e)); errs.forEach(e => fails.push(e));
+  // každodenné veci (Okruh, Nastavenia, Nový okruh, Stopky, rekord, súper, Denník) – test/ui.js
+  const ui = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'ui.js'), String(PORT)], { encoding: 'utf8', timeout: 240000 });
+  const uo = (ui.stdout || '') + (ui.stderr || ''); console.log('\n' + uo.split('\n').filter(l => /✗|UI:|Error/.test(l)).join('\n'));
+  if (ui.status !== 0) fails.push('UI kontrola: ' + (uo.match(/UI: .*/) || ['spadla'])[0]);
   console.log('\n' + (fails.length ? `CHYBY (${fails.length}):\n` + [...new Set(fails)].slice(0, 50).join('\n') : 'VŠETKO V PORIADKU'));
   await b.close(); process.exit(fails.length ? 1 : 0);
 })();

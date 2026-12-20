@@ -874,7 +874,7 @@ function showLaps() {
 }
 function resetRun() {
   run = { start: 0, last: 0, laps: [], at: [], wall: 0, on: false };
-  $('save').hidden = true; $('lapsBox').hidden = true; $('clock').textContent = '0:00,0';
+  $('save').hidden = true; $('lapsBox').hidden = true; $('laps').innerHTML = ''; $('clock').textContent = '0:00,0';
   $('hint').textContent = 'Pri prejazde cieľom ťukni na Štart'; $('startBtn').hidden = false; $('tap').classList.add('idle'); render(); showLast(); window.scrollTo(0, 0);
 }
 $('saveBtn').addEventListener('click', () => {
