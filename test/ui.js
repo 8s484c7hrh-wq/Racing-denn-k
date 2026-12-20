@@ -147,6 +147,7 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
     const q = await c2.newPage(); q.on('pageerror', e => errs.push(e.message)); await q.goto(URL); await q.waitForTimeout(2000);
     await q.tap('nav >> text=Denník'); await q.waitForTimeout(400);
     t('Denník na telefóne: veta „nahráš na počítači“, bez tlačidiel MyChronu, fotka ostáva', (await q.isVisible('#mcPhone')) && /počítači/.test(await q.textContent('#mcPhone')) && !(await q.isVisible('#mcFile + span')) && !(await q.isVisible('#mcDir')) && (await q.isVisible('#addPhoto')));
+    t('Denník na telefóne: veta o počítači v 1 riadku (Michal 20.12.)', await q.evaluate(() => { const e = document.getElementById('mcPhone'); return e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().height < 60; }));
     await c2.close(); }
 
   const e = errs.filter(x => !ignore(x)); e.forEach(x => fails.push('chyba stránky: ' + x));
