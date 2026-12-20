@@ -142,6 +142,14 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   await p.click('nav >> text=Denník'); await W(300);
   t('Denník na počítači: tlačidlá MyChronu sú, veta pre telefón nie', (await vis('#mcFile + span')) && !(await vis('#mcPhone')));
   await p.click('nav >> text=Okruh'); await W(200);
+  // Michal 20.12.: „Pridať kolo z Denníka“ v Analýze ukáže len okruh porovnávaných kôl
+  await p.click('nav >> text=Analýza'); await W(600);
+  await p.evaluate(() => { const st = MCUI.test.st(); st.pick = st.pick.slice(0, 2); MCUI.test.render(); }); await W(300);
+  await p.click('#pkAdd'); await W(500);
+  const oc = await p.evaluate(() => { const st = MCUI.test.st(), r0 = st.runs.find(x => x.id === st.pick[0].split('#')[0]); const dc = [...document.querySelectorAll('#mcRuns details.dc')]; return !!document.querySelector('.onlyc') && dc.length === 1 && dc[0].dataset.c === r0.circuit && dc[0].open; });
+  await p.click('nav >> text=Okruh'); await W(200); await p.click('nav >> text=Denník'); await W(300);
+  t('Analýza → Pridať kolo z Denníka: len okruh porovnávaných kôl, po návrate cez menu všetky', oc && !(await p.evaluate(() => !!document.querySelector('.onlyc'))));
+  await p.click('nav >> text=Okruh'); await W(200);
   // Michal 20.12.: na telefóne bez nahrávania MyChronu, len veta + fotka výsledkov
   { const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await c2.addInitScript(() => { window.FB = undefined; });
     const q = await c2.newPage(); q.on('pageerror', e => errs.push(e.message)); await q.goto(URL); await q.waitForTimeout(2000);

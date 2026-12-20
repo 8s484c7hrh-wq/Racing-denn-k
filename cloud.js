@@ -7,7 +7,7 @@
 const CFG = { apiKey: 'AIzaSyBeLrc29awvbwFxc-eVBBzMVjKyVWgQgCU', authDomain: 'racing-dennik.firebaseapp.com', projectId: 'racing-dennik', storageBucket: 'racing-dennik.firebasestorage.app', messagingSenderId: '607418551232', appId: '1:607418551232:web:6a8d38bd10494dcb695625' };
 const $ = id => document.getElementById(id);
 const CHUNK = 300000;                                        // znakov na jeden dokument (limit Firestore je 1 MB)
-const UI_ONLY = ['pick', 'tab', 'a', 'b', 'editRun', 'sectors']; // výber v Analýze je pre každé zariadenie zvlášť
+const UI_ONLY = ['pick', 'tab', 'a', 'b', 'editRun', 'sectors', 'onlyC']; // výber v Analýze je pre každé zariadenie zvlášť
 const BASEKEY = 'base';
 const DEV_ONLY = ['current', 'cls', 'backupAt']; // vybraný okruh a motorka sú pre každé zariadenie zvlášť
 

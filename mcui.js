@@ -576,6 +576,7 @@ function renderRuns() {
   // Michal 19.12.: okruh, kde sme boli naposledy, je hore; kde sme boli najdávnejšie, je dole (bez výjazdov úplne dole)
   for (const x of circs) { x.items = dnkItems(x.c, cls); x.last = x.items.reduce((a, it) => it.iso > a ? it.iso : a, ''); }
   circs.sort((u, v) => (v.last > u.last) - (v.last < u.last));
+  if (st.onlyC && circs.some(x => x.c.name === st.onlyC)) circs.splice(0, circs.length, ...circs.filter(x => x.c.name === st.onlyC)); else st.onlyC = null;
   const html = circs.map(({ c, ci, items }) => {
     if (!items.length && ci < 0) return '';
     const mine = items.filter(x => x.kind !== 'r' && !(x.s && !x.run && (x.s.noPb || x.s.pbAsk))), rec = mine.length ? mine.reduce((a, x) => x.best < a.best ? x : a) : null;
@@ -591,7 +592,7 @@ function renderRuns() {
       ${items.length > n ? `<button class="more" data-more="${esc(c.name)}">Zobraziť staršie (${items.length - n})</button>` : ''}
     </details></section>`;
   }).join('');
-  $('mcRuns').innerHTML = html;
+  $('mcRuns').innerHTML = (st.onlyC ? `<p class="onlyc">Len okruh z Analýzy <button data-allc="1">Všetky okruhy</button></p>` : '') + html;
   sheet();
 }
 
@@ -1279,6 +1280,7 @@ function init() {
   }, true);
   $('mcRuns').addEventListener('click', e => {
     const more = e.target.closest('[data-more]'); if (more) { st.dnkN = st.dnkN || {}; st.dnkN[more.dataset.more] = (st.dnkN[more.dataset.more] || PAGE) + PAGE; save(); render(); return; }
+    if (e.target.closest('[data-allc]')) { st.onlyC = null; st.openC = ''; render(); return; }
     const box = e.target.closest('.drun'); if (!box) return;
     const run = st.runs.find(r => r.id === box.dataset.rid);
     const c = e.target.closest('.chip');
@@ -1311,7 +1313,9 @@ function init() {
   });
   $('mcPick').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'pkAdd') { RD.show('vyjazdy'); return; }
+    if (b.id === 'pkAdd') { // Michal 20.12.: z Analýzy ukáž v Denníku len okruh porovnávaných kôl
+      const r0 = st.runs.find(x => (st.pick || [])[0] && x.id === st.pick[0].split('#')[0]);
+      closeDnk(); if (r0) { st.onlyC = r0.circuit; st.openC = r0.circuit; st.openD = ''; } RD.show('vyjazdy'); render(); scrollTo(0, 0); return; }
     if (b.classList.contains('pkdel')) { const i = st.pick.indexOf(b.dataset.k); if (i >= 0) st.pick.splice(i, 1); }
     else return;
     save(); render();
@@ -1390,7 +1394,7 @@ async function sample() {
 // Michal 19.12. 21:42: v Denníku majú byť po návrate VŠETKY okruhy zatvorené a okno „Pridať do Analýzy“ zavreté (zakrývalo posledný okruh)
 // Michal 20.12.: po odchode zo záložky alebo z Analýzy je všetko zatvorené (sektory, zákruty, detail brzdy) – otvorí sa až ťuknutím
 function closeAnl() { st.ss = null; st.zz = null; st.zoom = null; }
-function closeDnk() { st.openC = ''; st.openD = ''; st.editRun = null; sel = null; sheet(); save(); render(); }
+function closeDnk() { st.onlyC = null; st.openC = ''; st.openD = ''; st.editRun = null; sel = null; sheet(); save(); render(); }
 // samokontrola dát (test/kontrola.js, dá sa spustiť aj v konzole: MCUI.test.check()) – každý výjazd MyChronu musí byť v Denníku práve raz a dať sa otvoriť
 function selfCheck() {
   const db = window.RD && RD.db, out = { runs: st.runs.length, laps: 0, issues: [] }; if (!db) return out;
