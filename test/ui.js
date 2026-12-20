@@ -187,7 +187,7 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
     await tp.route('**/firestore.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ fields: { s: { stringValue: JSON.stringify(doc) } } }) }));
     await tp.goto(URL.replace('index.html', 'tablet.html#TESTCODE12345678')); await tp.waitForTimeout(1200); await tp.click('#goBtn'); await tp.waitForTimeout(500);
     const tb = await tp.evaluate(() => ({ cls: document.body.className, cd: document.getElementById('cd').textContent, what: document.getElementById('what').textContent }));
-    t('Tablet: veľký odpočet do výjazdu, pod 3 min červený „Štartuj motorku“ (Michal 20.12.)', /^r/.test(tb.cls) && /^[12]:\d\d$/.test(tb.cd) && tb.what === 'Tréning 2', JSON.stringify(tb));
+    t('Tablet: veľký odpočet do výjazdu, posledné 3 min červený a bliká (Michal 20.12.)', /^r blink/.test(tb.cls) && /^[12]:\d\d$/.test(tb.cd) && tb.what === 'Tréning 2', JSON.stringify(tb));
     const tk = await tp.evaluate(() => { const d = new Date(Date.now() + 90 * 60000), p2 = n => String(n).padStart(2, '0'); TAB.data.items[0].t = p2(d.getHours()) + ':' + p2(d.getMinutes()); TAB.tick(); return { cls: document.body.className, cd: document.getElementById('cd').textContent, what: document.getElementById('what').textContent }; });
     t('Tablet: výjazd o viac ako hodinu → veľké hodiny, odpočet až hodinu pred (Michal 20.12.)', tk.cls === 'clk' && /^\d\d:\d\d$/.test(tk.cd) && /^Ďalší výjazd/.test(tk.what), JSON.stringify(tk));
     await c3.close(); }
