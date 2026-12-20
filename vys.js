@@ -173,6 +173,7 @@
     const old = c.results.find(r => r.date === v.date && r.cls === v.cls && r.nazov === v.nazov && r.typ === v.typ);
     const rec = { id: old ? old.id : 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), date: v.date, typ: v.typ, nazov: v.nazov, cls: v.cls, poz: v.poz, best: v.best, gap: v.gap, down: v.down || 0, win: v.win, src: 'foto' };
     if (old) Object.assign(old, rec); else c.results.push(rec);
+    pbUp(c);
     RD.save(); items.splice(i, 1); draw();
     if (window.MCUI && MCUI.render) MCUI.render();
     if (!items.length) { const d = document.querySelector(`#mcRuns details.dc[data-c="${CSS.escape(c.name)}"]`); if (d) d.scrollIntoView({ block: 'start' }); }
@@ -214,13 +215,31 @@
       ${r.win && r.win.name ? `<br><span class="mute">Víťaz: ${r.win.num ? '#' + r.win.num + ' ' : ''}${esc(r.win.name)}</span>` : ''}
       <button class="vdel" data-vd="${esc(r.id)}" data-ci="${ci}">Vymazať</button></div>`).join('')}</div>`;
   }
+  // Michal 20.12.: oficiálny čas z výsledkov platí ako rekord trate (nie sú to stopky)
+  function pbUp(c) {
+    let ch = false; c.pbs = c.pbs || {};
+    for (const r of c.results || []) {
+      if (!r.best || !r.cls) continue; const pb = c.pbs[r.cls];
+      if (!pb || r.best < pb.t - 0.0005) { c.pbs[r.cls] = { t: r.best, note: 'výsledky, ' + r.typ + (r.nazov && r.nazov !== r.typ ? ' ' + r.nazov : '') + ', ' + skD(r.date), res: r.id }; ch = true; }
+    }
+    return ch;
+  }
+  function pbDrop(c, r) { // vymazaný výsledok bol rekord → rekord z ostatných jázd a výsledkov
+    const pb = c.pbs && c.pbs[r.cls]; if (!pb || pb.res !== r.id) return;
+    const ls = (c.sessions || []).filter(x => (x.cls || '110') === r.cls && !x.noPb && !x.pbAsk).flatMap(x => (x.laps || []).filter(t => t >= 15).map(t => [t, x]));
+    delete c.pbs[r.cls];
+    if (ls.length) { const b = ls.reduce((a, x) => x[0] < a[0] ? x : a); c.pbs[r.cls] = { t: b[0], note: (b[1].mc || b[1].src ? 'MyChron, ' : 'stopky, ') + b[1].date }; }
+    pbUp(c);
+  }
   function del(b) {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Naozaj vymazať? Ťukni ešte raz'; b.classList.add('main'); setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Vymazať'; b.classList.remove('main'); } }, 4000); return; }
     const c = RD.db.circuits[+b.dataset.ci]; if (!c) return;
-    c.results = (c.results || []).filter(r => r.id !== b.dataset.vd); RD.save(); if (window.MCUI && MCUI.render) MCUI.render();
+    const gone = (c.results || []).find(r => r.id === b.dataset.vd);
+    c.results = (c.results || []).filter(r => r.id !== b.dataset.vd); if (gone) pbDrop(c, gone); RD.save(); if (window.MCUI && MCUI.render) MCUI.render();
   }
 
   function init() {
+    if (window.RD && RD.db) { let ch = false; for (const c of RD.db.circuits) ch = pbUp(c) || ch; if (ch) RD.save(); }
     const btn = $('addPhoto'), inp = $('vysFile'); if (!btn || !inp) return;
     btn.disabled = false; btn.textContent = '📷 Z fotky výsledkov';
     btn.onclick = () => { inp.value = ''; inp.click(); };
@@ -230,7 +249,7 @@
     $('mcRuns').addEventListener('click', e => { const b = e.target.closest('[data-vd]'); if (b) { e.stopPropagation(); del(b); } });
   }
   const G = typeof window !== 'undefined' ? window : globalThis;
-  G.VYS = { parse, dateOfText, dateOfBytes, forDays, html, files, get items() { return items; } };
+  G.VYS = { parse, dateOfText, dateOfBytes, forDays, html, files, pbUp, get items() { return items; } };
   if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init(); }
   if (typeof module !== 'undefined') module.exports = G.VYS;
 })();

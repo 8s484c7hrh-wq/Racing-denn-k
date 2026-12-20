@@ -579,6 +579,7 @@ function renderRuns() {
   if (st.onlyC && circs.some(x => x.c.name === st.onlyC)) circs.splice(0, circs.length, ...circs.filter(x => x.c.name === st.onlyC)); else st.onlyC = null;
   const html = circs.map(({ c, ci, items, res }) => {
     if (!items.length && ci < 0) return '';
+    const resPb = c.pbs && c.pbs[cls] && c.pbs[cls].res && (c.results || []).some(r => r.id === c.pbs[cls].res) ? c.pbs[cls] : null; // Michal 20.12.: rekord z výsledkov, bez dát
     const mine = items.filter(x => x.kind !== 'r' && !(x.s && !x.run && (x.s.noPb || x.s.pbAsk))), rec = mine.length ? mine.reduce((a, x) => x.best < a.best ? x : a) : null;
     const n = st.dnkN[c.name] || PAGE, shown = items.slice(0, n), days = [];
     for (const it of shown) { let d = days[days.length - 1]; if (!d || d.iso !== it.iso) days.push(d = { iso: it.iso, items: [] }); d.items.push(it); }
@@ -587,8 +588,9 @@ function renderRuns() {
     days.sort((a, b) => a.iso < b.iso ? 1 : a.iso > b.iso ? -1 : 0);
     if (st.openD === undefined || st.openD === null) st.openD = days.length ? c.name + '|' + days[0].iso : '';
     const open = st.openC == null ? ci === 0 || circs.length === 1 : st.openC === c.name;
-    return `<section><details class="dc" data-c="${esc(c.name)}"${open ? ' open' : ''}><summary><h2>${esc(c.name)}${c.id && RD.csub ? RD.csub(c) : ''}</h2><span class="rec">${rec ? (rec.run && !rec.s ? fT(rec.best) : (rec.s.mc || rec.s.src ? fT : RD.fmtLap)(rec.best)) : ''}</span><span class="mute">${items.length} ${plural(items.length, 'výjazd', 'výjazdy', 'výjazdov')}${rec ? ' · rekord' : ''}</span>${Object.keys(res || {}).length ? '<span class="vtag">🏁 vnútri aj výsledky</span>' : ''}<i class="arw" aria-hidden="true"></i></summary>
-      ${rec ? `<p class="rechead">🏆 Rekordný výjazd</p>${dnkRun(rec, c, ci, true)}` : ''}
+    return `<section><details class="dc" data-c="${esc(c.name)}"${open ? ' open' : ''}><summary><h2>${esc(c.name)}${c.id && RD.csub ? RD.csub(c) : ''}</h2><span class="rec">${resPb ? fT(resPb.t) : rec ? (rec.run && !rec.s ? fT(rec.best) : (rec.s.mc || rec.s.src ? fT : RD.fmtLap)(rec.best)) : ''}</span><span class="mute">${items.length} ${plural(items.length, 'výjazd', 'výjazdy', 'výjazdov')}${rec || resPb ? ' · rekord' : ''}</span>${Object.keys(res || {}).length ? '<span class="vtag">🏁 Výsledky pretekov</span>' : ''}<i class="arw" aria-hidden="true"></i></summary>
+      ${resPb ? `<div class="recres"><p class="rechead">🏆 Rekord trate (oficiálne výsledky)</p><b>${fT(resPb.t)}</b><span>${esc(resPb.note.replace(/^výsledky, /, ''))}</span><small>Kolo je bez dát – do Analýzy sa nedá pridať.</small></div>` : ''}
+      ${rec ? `<p class="rechead">🏆 Rekordný výjazd${resPb ? ' s dátami' : ''}</p>${dnkRun(rec, c, ci, true)}` : ''}
       ${days.map(d => { const bi = d.items.filter(x => x.kind !== 'r').reduce((a, x) => !a || x.best < a.best ? x : a, null), best = bi ? bi.best : 1e9, bf = bi && (bi.run || (bi.s && (bi.s.mc || bi.s.src))) ? fT : RD.fmtLap, key = c.name + '|' + d.iso;
         return `<details class="dday" data-d="${esc(key)}"${st.openD === key ? ' open' : ''}><summary><b>${esc(skDate(d.iso))}</b><em>${best < 1e9 ? bf(best) : ''}</em><span class="mute">${d.items.length ? d.items.length + ' ' + plural(d.items.length, 'výjazd', 'výjazdy', 'výjazdov') : ''}${d.items.some(x => x.kind === 'r') ? ' · aj súperi' : ''}</span>${d.res ? '<span class="vtag">🏁 výsledky</span>' : ''}<i class="arw${d.items.some(x => x.kind === 'r') ? ' rv' : ''}" aria-hidden="true"></i></summary>${d.res ? VYS.html(d.res, ci) : ''}${(() => { const own = d.items.filter(x => x.kind !== 'r'); return d.items.map(it => dnkRun(it, c, ci, false, it.kind !== 'r' ? own.length - own.indexOf(it) : 0)).join(''); })()}</details>`; }).join('')}
       ${!items.length && !days.length ? `<p class="mute">Zatiaľ žiadny výjazd na motorke ${esc(cls)}.</p>` : ''}

@@ -168,10 +168,13 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
     const sv = await q.evaluate(() => { const r = RD.db.circuits.flatMap(c => c.results || []); return r.length === 1 && r[0].poz === 4 && Math.abs(r[0].best - 61.783) < 0.002 && r[0].date === '2025-06-14' && !/€/.test(r[0].nazov); });
     const row = await q.evaluate(() => { const e = document.querySelector('#mcRuns .dres'); return !!e && /4\. miesto/.test(e.textContent) && /1:01,783/.test(e.textContent); });
     t('Výsledky z fotky: po Uložiť je v Denníku 🏁 Výsledky so 4. miestom a 1:01,783', sv && row);
-    t('Výsledky: oranžový rámik „výsledky“ pri dni aj pri okruhu (Michal 20.12.)', await q.evaluate(() => { const d = document.querySelector('#mcRuns .dday>summary .vtag'), c = document.querySelector('#mcRuns .dc>summary .vtag'); return !!d && !!c && getComputedStyle(d).borderTopColor === 'rgb(232, 137, 43)' && /vnútri/.test(c.textContent); }));
+    t('Výsledky: oranžový rámik „výsledky“ pri dni aj pri okruhu (Michal 20.12.)', await q.evaluate(() => { const d = document.querySelector('#mcRuns .dday>summary .vtag'), c = document.querySelector('#mcRuns .dc>summary .vtag'); return !!d && !!c && getComputedStyle(d).borderTopColor === 'rgb(232, 137, 43)' && /pretekov/.test(c.textContent); }));
+    const pbR = await q.evaluate(() => { const c = RD.db.circuits.find(x => (x.results || []).length), r = c.results[0], pb = c.pbs[r.cls]; return { ok: !!pb && pb.res === r.id && Math.abs(pb.t - r.best) < 0.001, card: !!document.querySelector('#mcRuns .recres'), old: c.name }; });
+    t('Výsledky: rýchlejší oficiálny čas = rekord trate, v Denníku „Rekord trate (oficiálne výsledky)“ bez dát (Michal 20.12.)', pbR.ok && pbR.card);
     await q.evaluate(() => document.querySelector('#mcRuns .vdel').click()); await q.waitForTimeout(200);
     const still = await q.evaluate(() => RD.db.circuits.flatMap(c => c.results || []).length);
     await q.evaluate(() => document.querySelector('#mcRuns .vdel').click()); await q.waitForTimeout(300);
+    t('Výsledky: po vymazaní výsledku sa rekord vráti na čas z jázd', await q.evaluate(() => { const c = RD.db.circuits.find(x => x.id === 'skc') || RD.db.circuits[0]; const pb = c.pbs && c.pbs['110']; return !!pb && !pb.res && pb.t > 62; }));
     t('Výsledky: Vymazať až na 2. ťuknutie', still === 1 && await q.evaluate(() => RD.db.circuits.flatMap(c => c.results || []).length === 0));
     await c2.close(); }
 
