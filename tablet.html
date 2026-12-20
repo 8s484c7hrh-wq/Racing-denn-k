@@ -29,12 +29,13 @@ body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}bo
 #go button{font-size:clamp(28px,6vw,64px);font-weight:800;background:#e8892b;color:#fff;border:0;border-radius:24px;padding:3vh 8vw}
 #go p{font-size:clamp(18px,3vw,30px);max-width:30em}
 #go #instBtn{background:#fff;color:#1b2a4a;font-size:clamp(22px,4.5vw,44px);padding:2vh 6vw}
+#go .pipb{background:#4a6fa5;font-size:clamp(22px,4.5vw,44px);padding:2vh 6vw}.pipb2{font-size:clamp(20px,3vw,32px);background:#00000033;color:#fff;border:0;border-radius:10px;padding:.5vh 1.5vw;margin-left:2vw}
 #instHelp{background:#fff;color:#1b2a4a;border-radius:16px;padding:2vh 4vw;font-size:clamp(18px,3vw,30px);max-width:30em;text-align:left;line-height:1.4}
 </style>
 </head>
 <body>
-<div id="go"><button id="goBtn">▶ Spustiť</button><button id="instBtn" hidden>📲 Pridať ikonku na plochu</button><div id="instHelp" hidden></div><p>Tablet potom nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (6 min), 4× pri červenej (3 min).</p></div>
-<div class="top"><span id="clock">--:--</span><span id="st" class="st"></span></div>
+<div id="go"><button id="goBtn">▶ Spustiť</button><button id="pipBtn" class="pipb" hidden>🔲 Odpočet v malom okienku</button><button id="instBtn" hidden>📲 Pridať ikonku na plochu</button><div id="instHelp" hidden></div><p>Tablet potom nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (6 min), 4× pri červenej (3 min).</p></div>
+<div class="top"><span id="clock">--:--</span><span id="st" class="st"></span><button id="pipBtn2" class="pipb2" hidden>🔲</button></div>
 <div class="main"><div class="lbl" id="lbl">Načítavam harmonogram…</div><div class="cd" id="cd"></div><div class="what" id="what"></div><div class="when" id="when"></div></div>
 <div class="tipbar" id="tip"></div><div class="next" id="next"></div>
 <script>
@@ -113,6 +114,31 @@ body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}bo
     h.innerHTML = iOS ? '<b>iPhone / iPad (Chrome):</b><br>1. Hore vpravo v riadku s adresou ťukni ikonku zdieľania ⬆<br>2. Ťukni „Pridať na plochu“<br>3. Ťukni „Pridať“'
       : '<b>Tablet / telefón (Chrome):</b><br>1. Hore vpravo ťukni ⋮ (tri bodky)<br>2. Ťukni „Pridať na plochu“ alebo „Inštalovať aplikáciu“<br>3. Ťukni „Inštalovať“ / „Pridať“';
   };
+  /* Malé plávajúce okienko (Michal 20.12.: odpočet viditeľný aj keď robí na telefóne niečo iné) = obraz v obraze z kresleného videa. */
+  const pv = document.createElement('video'); pv.muted = true; pv.playsInline = true; pv.setAttribute('playsinline', ''); pv.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;bottom:0';
+  const pc = document.createElement('canvas'); pc.width = 480; pc.height = 270; let pipOn = false;
+  const COL = { g: '#16803c', o: '#e8892b', r: '#c62828', clk: '#1b2a4a' };
+  function pdraw() {
+    const x = pc.getContext('2d'), c = document.body.className.split(' ')[0], bl = /blink/.test(document.body.className) && (Date.now() / 500 | 0) % 2;
+    x.fillStyle = bl ? '#7a1010' : (COL[c] || '#1b2a4a'); x.fillRect(0, 0, 480, 270); x.fillStyle = '#fff'; x.textAlign = 'center';
+    x.font = '800 150px system-ui,sans-serif'; x.fillText($('cd').textContent || '--', 240, 165);
+    x.font = '700 40px system-ui,sans-serif'; x.fillText(($('tip').textContent || $('what').textContent || '').slice(0, 26), 240, 240);
+  }
+  const pipOk = !!(pc.captureStream && (document.pictureInPictureEnabled || pv.webkitSupportsPresentationMode));
+  async function pip() {
+    try {
+      if (pipOn) { if (document.pictureInPictureElement) await document.exitPictureInPicture(); else if (pv.webkitSetPresentationMode) pv.webkitSetPresentationMode('inline'); return; }
+      if (!pv.parentNode) document.body.appendChild(pv);
+      pdraw(); if (!pv.srcObject) pv.srcObject = pc.captureStream(10); await pv.play();
+      if (pv.requestPictureInPicture && document.pictureInPictureEnabled) await pv.requestPictureInPicture(); else pv.webkitSetPresentationMode('picture-in-picture');
+    } catch (e) { alertBox('Malé okienko sa na tomto zariadení nedá zapnúť (' + (e.message || e) + ').'); }
+  }
+  function alertBox(t) { const h = $('instHelp'); h.hidden = false; h.textContent = t; $('st').textContent = t; }
+  pv.addEventListener('enterpictureinpicture', () => pipOn = true); pv.addEventListener('leavepictureinpicture', () => pipOn = false);
+  pv.addEventListener('webkitpresentationmodechanged', () => pipOn = pv.webkitPresentationMode === 'picture-in-picture');
+  setInterval(() => { if (pipOn) pdraw(); }, 250);
+  if (pipOk) { $('pipBtn').hidden = false; $('pipBtn2').hidden = false; }
+  $('pipBtn').onclick = () => { pip(); try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} wake(); $('go').hidden = true; $('go').style.display = 'none'; }; $('pipBtn2').onclick = pip;
   window.TAB = { load, tick, get data() { return H; } };
 })();
 </script>

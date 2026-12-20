@@ -189,6 +189,8 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
     await tp.route('**/firestore.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ fields: { s: { stringValue: JSON.stringify(doc) } } }) }));
     await tp.goto(URL.replace('index.html', 'tablet.html#TESTCODE12345678')); await tp.waitForTimeout(1200);
     t('Tablet: tlačidlo „Pridať ikonku na plochu“ s návodom (Michal 20.12.)', await tp.evaluate(() => { const b = document.getElementById('instBtn'); if (b.hidden) return false; b.click(); return !document.getElementById('instHelp').hidden && /Pridať na plochu/.test(document.getElementById('instHelp').textContent) && !!localStorage.getItem('tablet.code'); }));
+    t('Tablet: „Odpočet v malom okienku“ zapne plávajúce okienko (Michal 20.12.)', await tp.evaluate(async () => { document.getElementById('pipBtn').click(); await new Promise(r => setTimeout(r, 800)); const ok = !!document.pictureInPictureElement; if (ok) await document.exitPictureInPicture(); return ok; }));
+    await tp.reload(); await tp.waitForTimeout(1200);
     await tp.click('#goBtn'); await tp.waitForTimeout(500);
     const tb = await tp.evaluate(() => ({ cls: document.body.className, cd: document.getElementById('cd').textContent, what: document.getElementById('what').textContent }));
     t('Tablet: veľký odpočet do výjazdu, posledné 3 min červený a bliká (Michal 20.12.)', /^r blink/.test(tb.cls) && /^[12]:\d\d$/.test(tb.cd) && tb.what === 'Tréning 2', JSON.stringify(tb));
