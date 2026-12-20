@@ -683,6 +683,8 @@ function gearCheck(D, o) { // verdikt prevodu pre jedno kolo
   return { long, over, short, verdict, cls, T };
 }
 const exitKey = D => `${D.ref.run.circuit}|${D.ref.run.cls || ''}`;
+// Michal 20.12.: výber zákrut sa NEukladá – po odchode zo záložky/strany (každé nové vykreslenie) sú zase predvolené zákruty appky
+let gnT = {};
 // predvolená zákruta pre výjazd: z 3 najpomalších (podľa zeleného) tá, za ktorou je najdlhšie k ďalšiemu ubratiu plynu
 function exitAuto(D) {
   const n = D.segs.length, R = D.ref.s;
@@ -708,7 +710,7 @@ function gnKinds(D) {
     r: { t: 'Najnižšie otáčky vo vrchole zákruty', hd: 'zákruta', def: all.slice().sort((a, b) => R[a].vmin - R[b].vmin).slice(0, Math.min(3, n)), f: (o, i) => { const r = o.lap.r[o.s[i].kmin] || 0; return r > 1000 ? fN(r) : null; } },
     v: { t: 'Max. rýchlosť pred zákrutou (km/h)', hd: 'pred zákr.', def: all.slice().sort((a, b) => R[b].vmax - R[a].vmax).slice(0, Math.min(3, n)), f: (o, i) => Math.round(o.s[i].vmax) } };
 }
-function gnSel(D, k, K) { const v = st.gnSel && st.gnSel[exitKey(D)] && st.gnSel[exitKey(D)][k]; const n = D.segs.length;
+function gnSel(D, k, K) { const v = gnT[k]; const n = D.segs.length;
   return (Array.isArray(v) ? v.filter(i => Number.isInteger(i) && i >= 0 && i < n) : K[k].def).slice().sort((a, b) => a - b); }
 function gnBlock(D, k, K) {
   const q = K[k], sel = gnSel(D, k, K), L = D.laps;
@@ -718,14 +720,15 @@ function gnBlock(D, k, K) {
 function exitWire(D) {
   const box = document.querySelector('#gTable .gnum'); if (!box) return;
   box.onclick = e => { const b = e.target.closest('button[data-z]'); if (!b) return; const blk = b.closest('.gnr'), k = blk.dataset.k, i = +b.dataset.z, key = exitKey(D);
-    if (k === 'x') { const xa = exitAuto(D); st.exitC = st.exitC || {}; if (i === xa) delete st.exitC[key]; else st.exitC[key] = i; save(); blk.outerHTML = exitTbl(D, i, xa); return; }
+    if (k === 'x') { gnT.x = i; blk.outerHTML = exitTbl(D, i, exitAuto(D)); return; }
     const K = gnKinds(D); let sel = gnSel(D, k, K); sel = sel.includes(i) ? sel.filter(x => x !== i) : sel.concat(i);
-    st.gnSel = st.gnSel || {}; st.gnSel[key] = st.gnSel[key] || {}; st.gnSel[key][k] = sel; save(); blk.outerHTML = gnBlock(D, k, K); };
+    gnT[k] = sel; blk.outerHTML = gnBlock(D, k, K); };
 }
 function gearNums(D) {
   const n = D.segs.length, K = gnKinds(D), cap = limCap(D.ref.run.cls);
   // Michal 20.12.: výjazd meria z pomalej zákruty, za ktorou je NAJDLHŠIA rovinka (SKC: 9., nie 8. – hneď za 8. je 9.); dá sa zmeniť na ktorúkoľvek
-  const xa = exitAuto(D), xs = st.exitC && st.exitC[exitKey(D)], sl = Number.isInteger(xs) && xs >= 0 && xs < n ? xs : xa;
+  gnT = {}; delete st.exitC; delete st.gnSel; // vždy začni s predvolenými
+  const xa = exitAuto(D), sl = xa;
   // Michal 20.12.: rozklikávacie okienko ako Analýza, tabuľky (riadok = kolo, stĺpec = zákruta), žiadne priemery; zákruty v každej tabuľke voliteľné
   return `<details class="anl gnumd"><summary>⚙️ Prevod v číslach</summary><div class="gnum">`
     + gnBlock(D, 'b', K) + gnBlock(D, 'r', K) + gnBlock(D, 'v', K) + exitTbl(D, sl, xa)
@@ -1022,9 +1025,17 @@ function renderCorners(D) {
     if (cl.length) notes.push({ w: Math.max(...cl.map(c => c.w)), t: `<div class="anlc"><b>Zákruta ${i + 1}</b>${cl.map(c => c.h).join('')}</div>` });
     if (rt >= 0.03) gains.push({ w: rt, t: `<div class="anlc anlx"><b>Zákruta ${i + 1}</b><div class="anll">V jazde ${esc(T.w)} bol o ${fS(rt)} s rýchlejší ako v zelenom kole: v strede <b>${Math.round(T.v)} km/h</b>, na výjazde <b>${Math.round(T.e)} km/h</b>.<small>V zelenom kole: v strede ${Math.round(r.vmin)}, na výjazde ${Math.round(exitV(ref, r))} km/h.</small></div></div>` });
     const best = D.laps.reduce((x, o) => o.s[i].t < x.s[i].t ? o : x);
-    const rows = D.laps.map(o => { const s = o.s[i], d = s.t - ref.s[i].t, cls = '';
-      return crow(o.i, `Prejazd ${fS(s.t)} s${o.i ? ` · ${Math.abs(d) < 0.01 ? 'rovnako' : (d > 0 ? '+' : '−') + fS(d)}` : ''}`,
-        `Vrchol ${Math.round(s.vmin)} · výjazd ${Math.round(exitV(o, s))} km/h · ${s.gmin}. stupeň<br>${o.sl ? `Stopa ${Math.round(o.sl[i])} m${o.i && ref.sl ? ` (${lineTxt(o.sl[i] - ref.sl[i])})` : ''} · ` : ''}${s.t - T.t < 0.03 ? '✓ najlepší prejazd' : `za najlepším +${fS(s.t - T.t)} s`}`, cls); });
+    // Michal 20.12.: detail zákruty = vždy rovnaká tabuľka (riadok = údaj, stĺpec = kolo), žiadny dlhý text
+    const L = D.laps, cell = (o, v) => `<td class="n ${kc(o.i)}">${v}</td>`, row = (t, f) => `<tr><th>${t}</th>${L.map(o => cell(o, f(o, o.s[i]))).join('')}</tr>`;
+    const rows = [`<div class="gnw"><table class="gnt ztab"><tr><th></th>${L.map(o => `<th class="${kc(o.i)}"><i></i></th>`).join('')}</tr>`
+      + row('Čas prejazdu (s)', (o, x) => fS(x.t))
+      + (L.length > 1 ? row('Oproti zelenému', (o, x) => { const d = x.t - r.t; return !o.i ? '–' : Math.abs(d) < 0.01 ? '=' : (d > 0 ? '+' : '−') + fS(d); }) : '')
+      + row('Vrchol (km/h)', (o, x) => Math.round(x.vmin))
+      + row('Výjazd (km/h)', (o, x) => Math.round(exitV(o, x)))
+      + row('Stupeň', (o, x) => x.gmin + '.')
+      + (L.every(o => o.sl) ? row('Stopa (m)', o => Math.round(o.sl[i])) : '')
+      + row('Za najlepším (s)', (o, x) => x.t - T.t < 0.03 ? '✓' : '+' + fS(x.t - T.t))
+      + `</table></div><p class="zbest">Najlepší prejazd zo všetkých jázd: <b>${fS(T.t)} s</b> · vrchol ${Math.round(T.v)} · výjazd ${Math.round(T.e)} km/h<br><span class="sm">${esc(T.w)}</span></p>`];
     return [D.laps.length > 1 ? `najrýchlejšie: <b class="${kc(best.i)}" style="color:var(--kt)">● ${LN[best.i]}</b>` : `prejazd ${fS(ref.s[i].t)} s`, rows, T];
   });
   // Michal 19.12.: analýza po zákrutách, krátko a ľudsky; najprv porovnanie kôl, potom kde sa dá ešte získať (jeho najlepší prejazd)
@@ -1036,7 +1047,7 @@ function renderCorners(D) {
     + (gains.length ? `<div class="anlsec">Tu sa dá ešte získať</div><p class="anlp">Toto nie je z porovnávaných kôl. Sú to <b>iné jazdy</b> na tomto okruhu, kde Matias prešiel zákrutu rýchlejšie ako v zelenom kole.</p>${gains.slice(0, 8).map(n => n.t).join('')}` : '') + '</details>';
   if (st.zz != null && st.zz >= D.segs.length) st.zz = null;
   setTimeout(() => { if (st.zz != null && $('zzMap')) lineMap($('zzMap'), D, st.zz); }, 0);
-  $('zTable').innerHTML = `<h3 class="zlh">Zákruty – ťukni na zákrutu</h3><div class="zlist">${items.map(([sub, rows, T], i) => `<div class="zitem${i === st.zz ? ' zon' : ''}"><button class="zbtn" data-zz="${i}"><b>Zákruta ${i + 1}</b><span>${sub}</span><i>${i === st.zz ? '▲' : '▼'}</i></button>${i === st.zz ? `<div class="gcard"><svg id="zzMap" class="mmap zzmap"></svg><p class="zzleg">Čiara = stopa kola podľa GPS. Čierna bodka = vrchol zákruty.<br>Stopa môže mať malé odchýlky podľa GPS signálu.</p>${rows.join('')}</div>` : ''}</div>`).join('')}</div>`;
+  $('zTable').innerHTML = `<h3 class="zlh">Zákruty – ťukni na zákrutu</h3><div class="zlist">${items.map(([sub, rows, T], i) => `<div class="zitem${i === st.zz ? ' zon' : ''}"><button class="zbtn" data-zz="${i}"><b>Zákruta ${i + 1}</b><span>${sub}</span><i>${i === st.zz ? '▲' : '▼'}</i></button>${i === st.zz ? `<div class="gcard"><svg id="zzMap" class="mmap zzmap"></svg><p class="zzleg">Čiara = stopa kola (GPS). Bodka = vrchol.</p>${rows.join('')}</div>` : ''}</div>`).join('')}</div>`;
 }
 
 // Michal 19.12.: detail zákruty so stopou každého kola podľa GPS (farba kola; zelené najhrubšie dole)
