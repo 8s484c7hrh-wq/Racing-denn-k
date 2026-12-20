@@ -155,6 +155,7 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
     const q = await c2.newPage(); q.on('pageerror', e => errs.push(e.message)); await q.goto(URL); await q.waitForTimeout(2000);
     await q.tap('nav >> text=Denník'); await q.waitForTimeout(400);
     t('Denník na telefóne: veta „nahráš na počítači“, bez tlačidiel MyChronu, fotka ostáva', (await q.isVisible('#mcPhone')) && /počítači/.test(await q.textContent('#mcPhone')) && !(await q.isVisible('#mcFile + span')) && !(await q.isVisible('#mcDir')) && (await q.isVisible('#addPhoto')));
+    t('Denník: oranžové tlačidlo „Odfoť výsledky“ (Michal 20.12.)', await q.evaluate(() => { const b = document.getElementById('addPhoto'); return /Odfoť výsledky/.test(b.textContent) && getComputedStyle(b).backgroundColor === 'rgb(232, 137, 43)'; }));
     t('Denník na telefóne: veta o počítači v 1 riadku (Michal 20.12.)', await q.evaluate(() => { const e = document.getElementById('mcPhone'); return e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().height < 60; }));
     await q.tap('nav >> text=Stopky'); await q.waitForTimeout(300);
     t('Stopky: tmavá plocha zaoblená aj vpravo (Michal 20.12.)', await q.evaluate(() => { const cs = getComputedStyle(document.getElementById('tap')); return parseFloat(cs.borderTopRightRadius) >= 16 && parseFloat(cs.borderBottomRightRadius) >= 16; }));

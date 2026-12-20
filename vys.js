@@ -241,7 +241,7 @@
   function init() {
     if (window.RD && RD.db) { let ch = false; for (const c of RD.db.circuits) ch = pbUp(c) || ch; if (ch) RD.save(); }
     const btn = $('addPhoto'), inp = $('vysFile'); if (!btn || !inp) return;
-    btn.disabled = false; btn.textContent = '📷 Z fotky výsledkov';
+    btn.disabled = false; btn.innerHTML = '📷 Odfoť výsledky<small>fotka obrazovky, monitora alebo papiera</small>';
     btn.onclick = () => { inp.value = ''; inp.click(); };
     inp.onchange = () => files(inp.files);
     $('vysBox').addEventListener('change', e => { const s = e.target.closest('[data-f="cid"]'); if (s) { const n = s.closest('.vyc').querySelector('.vynew'); n.hidden = s.value !== '__new'; if (!n.hidden) n.querySelector('input').focus(); } });
