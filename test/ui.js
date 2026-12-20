@@ -99,7 +99,8 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   console.log('Súper');
   await p.dispatchEvent('#startBtn', 'pointerdown'); for (const w of [1200, 900, 1300]) { await W(w); await p.dispatchEvent('#tap', 'pointerdown'); }
   await p.click('#stop'); await W(400);
-  await p.click('#who [data-w="r"]'); await W(300);
+  t('Ďalší jazdci sú skrytí pod ••• (Michal 20.12.)', await p.evaluate(() => document.getElementById('riderPanel').hidden && !!document.getElementById('moreR')));
+  await p.click('#moreR'); await W(150); await p.click('#addRider'); await W(300);
   t('Matias/Súper sa dá prepnúť aj po „Koniec výjazdu“', await vis('#rq'));
   t('Pri súperovi nie je otázka „Kam ho zaradiť“', !/Kam ho zaradi/.test(await txt('#rq')));
   const nr = await p.evaluate(() => RD.db.circuits.find(c => c.id === RD.db.current).rivals.length);
@@ -108,9 +109,9 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   await p.fill('#rq_num', '99'); await p.fill('#rq_name', 'Simon'); await p.click('#saveBtn'); await W(600);
   const rv = await p.evaluate(() => RD.db.circuits.find(c => c.id === RD.db.current).rivals.slice(-1)[0]);
   t('Súper sa uloží s číslom a menom, vždy do Denníka', rv && rv.num === '99' && rv.name === 'Simon' && rv.cmp === true);
-  t('Ďalší jazdec: po uložení je „Simon“ tlačidlo vedľa Matiasa + „＋ Pridať jazdca“ (Michal 20.12.)', await p.evaluate(() => /Simon/.test(document.getElementById('riders').textContent) && /Pridať jazdca/.test(document.getElementById('addRider').textContent) && !/Súper/.test(document.getElementById('who').textContent)));
-  await p.click('#who [data-w="m"]'); await W(150); await p.click('#riders [data-rn]'); await W(150);
-  t('Ďalší jazdec: ťuk na meno ho vyberie (stopuje sa pod jeho menom)', await p.evaluate(() => document.querySelector('#riders [data-rn]').classList.contains('on') && document.getElementById('r_name').value === 'Simon'));
+  t('Ďalší jazdec: po uložení je „Simon“ tlačidlo vedľa Matiasa + „＋ Pridať jazdca“ (Michal 20.12.)', await p.evaluate(() => /Simon/.test(document.getElementById('riders').textContent) && document.getElementById('riderPanel').hidden && /Pridať jazdca/.test(document.getElementById('addRider').textContent) && !/Súper/.test(document.getElementById('who').textContent)));
+  await p.click('#who [data-w="m"]'); await W(150); await p.click('#moreR'); await W(150); await p.click('#riders [data-rn]'); await W(150);
+  t('Ďalší jazdec: ťuk na meno ho vyberie (stopuje sa pod jeho menom)', await p.evaluate(() => document.querySelector('#riders [data-rn]').classList.contains('on') && document.getElementById('r_name').value === 'Simon' && document.getElementById('riderPanel').hidden && document.getElementById('curR').textContent === 'Simon'));
   await p.click('#who [data-w="m"]'); await W(150);
 
   console.log('Denník');
