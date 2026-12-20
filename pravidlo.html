@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pravidlo pre tablet</title>
+<style>body{font-family:system-ui,sans-serif;background:#f3e3d3;color:#1b2a4a;margin:0;padding:24px;font-size:22px}
+pre{background:#fff;border:2px solid #4a6fa5;border-radius:12px;padding:14px;font-size:17px;white-space:pre-wrap;word-break:break-all}
+button{width:100%;font-size:28px;font-weight:700;padding:22px;border:0;border-radius:16px;background:#e8892b;color:#fff}
+#ok{font-size:26px;font-weight:700;color:#16803c;margin-top:16px;min-height:1em}</style></head>
+<body>
+<h2>Pravidlo pre tablet</h2>
+<pre id="t">match /d/{id} { allow read: if id.matches('h_[A-Za-z0-9]{16}'); }</pre>
+<button id="b">📋 Kopírovať</button>
+<div id="ok"></div>
+<script>
+document.getElementById('b').onclick = async () => {
+  const s = document.getElementById('t').textContent;
+  try { await navigator.clipboard.writeText(s); }
+  catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById('t')); const g = getSelection(); g.removeAllRanges(); g.addRange(r); document.execCommand('copy'); }
+  document.getElementById('ok').textContent = '✓ Skopírované. Teraz ho vlož vo Firebase.';
+};
+</script>
+</body></html>
