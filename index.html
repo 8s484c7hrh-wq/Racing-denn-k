@@ -257,12 +257,12 @@ h2{color:var(--ink)}
 .info .ezok{border-color:var(--navy);background:var(--sandl)}
 .gch b{color:var(--ink)}
 .gcard{border-color:light-dark(#c3d0e4,#33353a)}
-.minis{display:grid;gap:8px;padding:10px 12px}.mini{border-radius:12px;background:light-dark(#fff,#1e1f23)}.mini>summary{display:flex;align-items:center;gap:10px;padding:10px 4px;cursor:pointer;list-style:none;font-size:17px;font-weight:700;color:var(--ink)}.mini>summary::-webkit-details-marker{display:none}.mini>summary span{flex:1}.mini>summary i{font-style:normal;color:var(--red)}.mini[open]>summary i{transform:rotate(180deg)}.mini[open]{padding:0 4px 10px}.mini[open]>*:not(summary){margin-top:8px}#cloudSum{font-weight:700}#cloudSum.good{color:#1f9d55}#cloudSum.bad{color:#c62828}#setBtn{position:absolute;top:calc(8px + env(safe-area-inset-top));right:10px;background:none;border:0;font-size:28px;line-height:1;padding:6px;min-height:0;color:#fff;z-index:2}#setBtn.warn::after{content:"";position:absolute;top:4px;right:4px;width:12px;height:12px;border-radius:50%;background:#e53935;border:2px solid #1b2a4a}header{position:relative}header .hl0{padding-right:44px}.cnewb{padding:0 16px 14px;display:grid;gap:8px}</style>
+.minis{display:grid;gap:8px;padding:10px 12px}.mini{border-radius:12px;background:light-dark(#fff,#1e1f23)}.mini>summary{display:flex;align-items:center;gap:10px;padding:10px 4px;cursor:pointer;list-style:none;font-size:17px;font-weight:700;color:var(--ink)}.mini>summary::-webkit-details-marker{display:none}.mini>summary span{flex:1}.mini>summary i{font-style:normal;color:var(--red)}.mini[open]>summary i{transform:rotate(180deg)}.mini[open]{padding:0 4px 10px}.mini[open]>*:not(summary){margin-top:8px}#cloudSum{font-weight:700}#cloudSum.good{color:#1f9d55}#cloudSum.bad{color:#c62828}#setBtn{position:absolute;top:calc(8px + env(safe-area-inset-top));right:10px;background:none;border:0;font-size:28px;line-height:1;padding:6px;min-height:0;color:#fff;z-index:2}#setBtn.warn::after{content:"";position:absolute;top:4px;right:4px;width:12px;height:12px;border-radius:50%;background:#e53935;border:2px solid #1b2a4a}header{position:relative}header .hl0{padding-right:44px}.cnewb{padding:0 16px 14px;display:grid;gap:8px}#p-nast #gps{background:none;font-size:18px;padding:0;color:var(--ink)}#p-nast #gps.on{background:none;color:#1f9d55}</style>
 </head>
 <body>
 <header>
   <button id="setBtn" aria-label="Nastavenia">⚙️</button><div class="hl0"><h1 id="cname">Racing denník</h1>
-  <div id="gps" hidden>📍 hľadám polohu…</div></div>
+  </div>
   <div class="cls" id="cls"></div>
 </header>
 <main>
@@ -359,18 +359,7 @@ h2{color:var(--ink)}
       <p class="mute" id="pbNote" style="margin:6px 0 0"></p>
       <svg class="track" id="track" hidden></svg>
       <p class="mute" id="trackNote" hidden></p>
-      <div id="goalBox" hidden><div class="form" style="margin-top:8px">
-        <label class="wide">Cieľový čas na tomto okruhu<input id="goalIn" placeholder="napríklad 1:03,5"></label>
-      </div>
-      <div class="btns" style="margin-top:8px"><button id="goalSave">Uložiť cieľ</button></div></div>
-      <details class="info" style="margin-top:8px"><summary>Vlastný názov, štát, spojiť okruh</summary>
-        <p class="mute">Hlavný názov ostáva taký, ako ho zapísal MyChron (podľa neho sa spájajú dáta). Vlastný názov a štát sa ukážu vedľa neho.</p>
-        <div class="form"><label class="wide">Vlastný názov<input id="ownIn" placeholder="napríklad Ptuj"></label>
-        <label class="wide">Štát<select id="ccIn"><option value="">–</option><option>SVK</option><option>CZE</option><option>AUT</option><option>HUN</option><option>SLO</option><option>POL</option><option>GER</option><option>CRO</option><option>ITA</option><option>ESP</option><option>FRA</option></select></label></div>
-        <div class="btns" style="margin-top:8px"><button id="renSave">Uložiť</button></div>
-        <p class="mute" style="margin-top:14px">Spojiť: ak je to ten istý okruh pod iným názvom, vyber ho – oba sa spoja do jedného aj s výjazdmi.</p>
-        <div class="form"><label class="wide">Spojiť s okruhom<select id="mergeIn"></select></label></div>
-        <div class="btns" style="margin-top:8px"><button id="mergeBtn">Spojiť okruhy</button></div></details>
+      <button id="setCirc" class="linkbtn" style="margin-top:8px">⚙️ Nastavenie okruhu (cieľ, názov, štát)</button>
     </section>
     <section>
       <details class="csel" id="csel"><summary><b>Vybrať okruh</b><span id="ccount"></span><i>▼</i></summary>
@@ -391,6 +380,27 @@ h2{color:var(--ink)}
   <!-- NASTAVENIA (Michal 20.12.: prihlásenie, synchronizácia a záloha nepatria na prvú stranu – sú pod ⚙️ v hlavičke) -->
   <div class="page" id="p-nast" hidden>
     <section><button id="setBack" class="linkbtn">← Späť</button><h2 style="margin-top:6px">⚙️ Nastavenia</h2></section>
+    <section class="bk" id="setOk">
+      <h2>🏁 Nastavenie okruhu</h2>
+      <p style="margin:0;font-size:18px"><b id="setCName">–</b></p>
+      <div id="goalBox"><div class="form" style="margin-top:8px">
+        <label class="wide">Cieľový čas na tomto okruhu<input id="goalIn" placeholder="napríklad 1:03,5"></label>
+      </div>
+      <div class="btns" style="margin-top:8px"><button id="goalSave">Uložiť cieľ</button></div></div>
+      <div style="margin-top:14px">
+        <p class="mute">Hlavný názov ostáva taký, ako ho zapísal MyChron (podľa neho sa spájajú dáta). Vlastný názov a štát sa ukážu vedľa neho.</p>
+        <div class="form"><label class="wide">Vlastný názov<input id="ownIn" placeholder="napríklad Ptuj"></label>
+        <label class="wide">Štát<select id="ccIn"><option value="">–</option><option>SVK</option><option>CZE</option><option>AUT</option><option>HUN</option><option>SLO</option><option>POL</option><option>GER</option><option>CRO</option><option>ITA</option><option>ESP</option><option>FRA</option></select></label></div>
+        <div class="btns" style="margin-top:8px"><button id="renSave">Uložiť</button></div>
+        <p class="mute" style="margin-top:14px">Spojiť: ak je to ten istý okruh pod iným názvom, vyber ho – oba sa spoja do jedného aj s výjazdmi.</p>
+        <div class="form"><label class="wide">Spojiť s okruhom<select id="mergeIn"></select></label></div>
+        <div class="btns" style="margin-top:8px"><button id="mergeBtn">Spojiť okruhy</button></div></div>
+    </section>
+    <section class="bk">
+      <h2>📍 Poloha (GPS)</h2>
+      <div id="gps">📍 hľadám polohu…</div>
+      <p class="mute" style="margin:6px 0 0">Keď appka podľa GPS spozná známy okruh, otvorí ho sama a ukáže Stopky.</p>
+    </section>
     <section class="bk" id="cloud">
       <h2>☁️ Dáta na internete</h2>
       <p id="cloudSum"></p>
@@ -533,7 +543,7 @@ function show(p) {
   document.body.classList.toggle('wide', p === 'mychron');
   if ((p === 'mychron' || p === 'vyjazdy') && window.MCUI) MCUI.show();
 }
-$('setBtn').onclick = () => { navTouched = true; show('nast'); }; $('setBack').onclick = () => show('okruh');
+$('setBtn').onclick = () => openSetC(); $('setBack').onclick = () => show('okruh');
 let navTouched = false; // po otvorení appky: Okruh, a keď GPS nájde známy okruh, rovno Stopky
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { navTouched = true; if (window.MCUI && MCUI.closeDnk && (b.dataset.p !== 'vyjazdy' ? !$('p-vyjazdy').hidden : $('p-vyjazdy').hidden)) MCUI.closeDnk(); show(b.dataset.p); } });
 
@@ -625,7 +635,7 @@ function locate() {
       here = { lat: p.coords.latitude, lon: p.coords.longitude };
       const near = db.circuits.map(c => [c, dist(here.lat, here.lon, c.lat, c.lon)]).filter(([c, m]) => m <= c.radius).sort((a, b) => a[1] - b[1])[0];
       if (near) { if (!run.on) open(near[0]); if (!navTouched) show('stopky'); $('gps').textContent = '📍 sme na okruhu'; $('gps').classList.add('on'); }
-      else $('gps').textContent = '📍 iný okruh – zmeň na strane Okruh';
+      else $('gps').textContent = '📍 iný okruh – vyber ho na strane Okruh';
     }, () => { $('gps').textContent = '📍 poloha vypnutá'; }, { enableHighAccuracy: true, timeout: 15000 });
   } catch (e) { $('gps').textContent = '📍 bez polohy'; }
 }
@@ -663,8 +673,9 @@ async function fillCC() {
     await new Promise(r => setTimeout(r, 1200)); } } finally { ccBusy = false; if (ch) { save(); render(); } }
 }
 setTimeout(fillCC, 4000); addEventListener('online', () => setTimeout(fillCC, 4000));
-$('goalSave').addEventListener('click', () => { if (cur) { (cur.goals = cur.goals || {})[db.cls] = parseTime($('goalIn').value); save(); $('goalBox').hidden = true; render(); } });
-$('goalFig').addEventListener('click', () => { $('goalBox').hidden = !$('goalBox').hidden; });
+$('goalSave').addEventListener('click', () => { if (cur) { (cur.goals = cur.goals || {})[db.cls] = parseTime($('goalIn').value); save(); render(); show('okruh'); } });
+const openSetC = () => { navTouched = true; show('nast'); $('setCName').textContent = cur ? cur.name + (cur.own ? ' – ' + cur.own : '') : '–'; };
+$('goalFig').addEventListener('click', openSetC); $('setCirc').addEventListener('click', openSetC);
 // prepínač motorky 110 / 160
 $('cls').addEventListener('click', e => {
   const b = e.target.closest('button[data-c]'); if (!b || b.dataset.c === db.cls) return;
