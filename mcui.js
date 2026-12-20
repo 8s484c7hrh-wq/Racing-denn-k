@@ -5,7 +5,7 @@ const KEY = 'racing.mc', NP = MC.NP;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LC = ["#1f9d55", "#1f6feb", "#e07b00", "#d32f2f"]; // farby podľa poradia: najrýchlejšie zelené, 2. modré, 3. oranžové, najpomalšie červené
-const LN = ["zelené", "modré", "oranžové", "červené"], LL = ["zelenom", "modrom", "oranžovom", "červenom"];
+const LN = ["zelené", "modré", "oranžové", "červené"], LL = ["zelenom", "modrom", "oranžovom", "červenom"], LI = ["zeleným", "modrým", "oranžovým", "červeným"];
 const slot = (r, n) => n > 1 && r === n - 1 ? 3 : r; // najpomalšie kolo je vždy červené
 // rozety známych výjazdov (Michal: 14/34, asi na 85 %)
 const KNOWN = { '2026-08-09 09:30:15': ['14', '34'], '2026-08-09 13:36:06': ['14', '34'] };
@@ -780,6 +780,61 @@ function renderGears(D) {
   const bt = $('gRpm'); if (bt) bt.onclick = () => { const v = parseInt(prompt(`Cieľové otáčky na konci rovinky pre motorku ${CLS()}:`, rpmT()), 10); if (v > 3000 && v < 20000) { st.rpmT = st.rpmT || {}; st.rpmT[CLS()] = v; save(); render(); } };
 }
 
+// ---------- Rozbor po kolách (Michal 20.12.) ----------
+// Každé kolo: záver (1–2 vety, podfarbený farbou kola) + max 3 body. Porovnáva sa po úsekoch zákrut (čas úseku):
+// zelené kolo s najlepším z ostatných porovnávaných kôl, ostatné kolá so zeleným. Príčina = čo sa v zákrute líšilo (brzda, vrchol, plyn, stupeň).
+function lapWhy(D, o, b, i) {
+  const s = o.s[i], q = b.s[i], out = [], m = D.m;
+  if (s.gmin && q.gmin && s.gmin !== q.gmin) out.push(`na ${s.gmin}. stupni (${LN[b.i]} na ${q.gmin}.)`);
+  if (!s.flat && !q.flat && !s.nob && !q.nob) { const dm = m(s.kb) - m(q.kb); if (Math.abs(dm) >= 4) out.push(`brzdil o ${Math.abs(dm)} m ${dm > 0 ? 'neskôr' : 'skôr'}`);
+    const rel = m(s.kmin) - m(s.kR), rr = m(q.kmin) - m(q.kR); if (rr - rel >= 4) out.push(`dobrzďoval dlhšie – pustil brzdu ${Math.max(0, rel)} m pred vrcholom, ${LN[b.i]} ${rr} m`); else if (rel - rr >= 4) out.push(`skôr pustil brzdu, ${rel} m pred vrcholom`); }
+  const dv = Math.round(s.vmin - q.vmin); if (Math.abs(dv) >= 2) out.push(`v zákrute o ${Math.abs(dv)} km/h ${dv > 0 ? 'rýchlejšie' : 'pomalšie'}`);
+  if (s.fm != null && q.fm != null && Math.abs(s.fm - q.fm) >= 5) out.push(`plný plyn o ${Math.abs(s.fm - q.fm)} m ${s.fm > q.fm ? 'neskôr' : 'skôr'}`);
+  if (s.pm >= 5 && s.pm - (q.pm || 0) >= 5) out.push(`prerušil zrýchľovanie (${s.pm} m)`);
+  return out.slice(0, 2).join(', ');
+}
+function lapReports(D) {
+  const all = D.laps.slice().sort((a, b) => a.lap.dur - b.lap.dur), med = all[Math.floor(all.length / 2)].lap.dur, n = D.segs.length, tenth = t => fT(t).slice(0, -2);
+  const bad = o => o.lap.dur < 0.8 * med || o.lap.dur > 1.25 * med; // kolo z boxov / neúplné – rozbor by nesedel
+  const L = all.filter(o => !bad(o)), g = L[0];
+  const zn = a => `${a.slice().sort((x, y) => x - y).join('. a ')}. zákrutu`; // „keby 8. a 11. zákrutu zajazdil…“
+  const skip = all.filter(bad).map(o => `<div class="lrep ${kc(o.i)}"><div class="lrh"><b class="n">${LN[o.i][0].toUpperCase() + LN[o.i].slice(1)} kolo</b> <b class="n">${fT(o.lap.dur / 1000)}</b></div><p class="lrz">⚠ Asi kolo z boxov alebo neúplné kolo – rozbor vynechaný.</p></div>`).join('');
+  if (L.length < 2) return skip;
+  return L.map((o, li) => {
+    const dur = o.lap.dur / 1000, pts = [];
+    // pre každý úsek: s kým sa porovnáva a rozdiel času (+ = stratil)
+    const cmp = D.segs.map((_, i) => { let b;
+      if (li === 0) { b = null; for (const x of L.slice(1)) if (!b || x.s[i].t < b.s[i].t) b = x; } else b = g;
+      return { i, b, d: o.s[i].t - b.s[i].t }; });
+    const gains = cmp.filter(c => c.d <= -0.02).sort((a, b) => a.d - b.d), loss = cmp.filter(c => c.d >= 0.02).sort((a, b) => b.d - a.d);
+    const big = loss.find(c => c.d >= 0.5 || c.d >= 0.15 * c.b.s[c.i].t);
+    const pot = dur - loss.slice(0, 2).reduce((a, c) => a + c.d, 0); // keby 2 najhoršie úseky zajazdil ako porovnávané kolo (len tie, ktoré záver menuje)
+    const pl = c => `${c.i + 1}. zákruta`;
+    // ➕
+    if (gains.length) { const c = gains[0], w = lapWhy(D, o, c.b, c.i);
+      pts.push(['p', li && gains.length === 1 ? `Rýchlejšie ako zelené v ${c.i + 1}. zákrute: ${num(o.i, fS(-c.d) + ' s')}${w ? ' – ' + w : ''}.` : li === 0 ? `Najlepší prejazd v ${gains.length + cmp.filter(c => Math.abs(c.d) < 0.02).length} z ${n} zákrut. Najviac získal v ${c.i + 1}. zákrute: ${num(o.i, fS(-c.d) + ' s')} pred ${LI[c.b.i]} kolom${w ? ' – ' + w : ''}.`
+        : `Rýchlejšie ako zelené v ${num(o.i, gains.length)} ${gains.length === 1 ? 'zákrute' : 'zákrutách'} (${gains.map(c => c.i + 1).sort((x, y) => x - y).join(', ')}). Najviac v ${c.i + 1}. zákrute: ${num(o.i, fS(-c.d) + ' s')}${w ? ' – ' + w : ''}.`]); }
+    else if (li) { const eq = cmp.filter(c => Math.abs(c.d) < 0.02).map(c => c.i + 1);
+      if (eq.length) pts.push(['p', `Rovnako ako zelené (do 0,02 s) v ${num(o.i, eq.length)} ${eq.length === 1 ? 'zákrute' : 'zákrutách'} (${eq.join(', ')}).`]); }
+    // ➖ najväčšie straty
+    for (const c of loss.slice(0, gains.length ? 2 : 3)) { const w = lapWhy(D, o, c.b, c.i), bg = c === big;
+      pts.push(['m', `${pl(c)}: stratil ${num(o.i, fS(c.d) + ' s')} na ${LN[c.b.i]} kolo${w ? ' – ' + w : ''}.${bg ? ' <b>Veľká strata</b> – možno predbiehal alebo mu niekto zavadzal.' : ''}`]); }
+    if (!loss.length && pts.length < 3) { const own = o.s.map((s, i) => ({ s, i })).filter(x => x.s.pm >= 8).sort((a, b) => b.s.pm - a.s.pm)[0];
+      if (own) pts.push(['m', `Za ${own.i + 1}. zákrutou prerušil zrýchľovanie na ${num(o.i, own.s.pm + ' m')} – tu sa dá držať plný plyn.`]); }
+    // záver
+    const top = loss.slice(0, 2).map(c => c.i + 1), why0 = loss[0] ? lapWhy(D, loss[0].b, o, loss[0].i) : ''; // čo urobilo lepšie kolo inak
+    let z;
+    if (li === 0) z = !loss.length ? `Najrýchlejšie kolo (${fT(dur)}) a v každej zákrute najlepšie z porovnávaných kôl.`
+      : `Najrýchlejšie kolo (${fT(dur)}). Keby ${zn(top)} zajazdil ako najlepšie z porovnávaných kôl, mohlo byť okolo ${num(o.i, tenth(pot))}.${why0 ? ` V ${loss[0].i + 1}. zákrute v ${LL[loss[0].b.i]} kole ${why0}.` : ''}`;
+    else { const dd = dur - g.lap.dur / 1000;
+      z = `O ${num(o.i, fS(dd) + ' s')} pomalšie ako zelené${gains.length ? `, ale v ${gains.length} ${gains.length === 1 ? 'zákrute' : 'zákrutách'} rýchlejšie` : ''}. `
+        + (big ? `Najviac ho stála ${big.i + 1}. zákruta (${fS(big.d)} s) – možno predbiehal alebo mu niekto zavadzal. ` : '')
+        + (loss.length ? `Keby ${zn(top)} zajazdil ako zelené, mohlo byť okolo ${num(o.i, tenth(pot))}${pot < g.lap.dur / 1000 - 0.005 ? ' – <b>najrýchlejšie kolo</b>' : ''}.${why0 && !big ? ` V ${loss[0].i + 1}. zákrute v zelenom kole ${why0}.` : ''}` : ''); }
+    return `<div class="lrep ${kc(o.i)}"><div class="lrh"><b class="n">${LN[o.i][0].toUpperCase() + LN[o.i].slice(1)} kolo</b> <b class="n">${fT(dur)}</b> <span>${li + 1}. najrýchlejšie · ${esc(skDate(o.run.date))}, ${o.lap.n}. kolo</span></div>`
+      + `<p class="lrz">${z}</p>${pts.length ? `<ul class="lrp">${pts.slice(0, 3).map(([k, t]) => `<li class="${k}"><i>${k === 'p' ? '➕' : '➖'}</i><span>${t}</span></li>`).join('')}</ul>` : ''}</div>`;
+  }).join('') + skip;
+}
+
 // ---------- Brzdné body ----------
 // rozdiel brzdného bodu: do 2 m rovnako (presnosť GPS), 3 m pozor, 4 m a viac iný brzdný bod
 const lineTxt = d => Math.abs(d) < 1 ? 'rovnako dlhá' : `o ${Math.round(Math.abs(d))} m ${d > 0 ? 'dlhšia' : 'kratšia'}`;
@@ -823,9 +878,11 @@ function renderBrakes(D) {
       if (o.i && s.fm != null && r.fm != null && s.fm - r.fm >= 5) notes.push({ w: 28 + 3 * (s.fm - r.fm), t: `<b class="wa">Neskôr plný plyn</b> – ${nx}: v ${LL[o.i]} kole naplno až ${num(o.i, s.fm + ' m')} za vrcholom, v zelenom už ${num(0, r.fm + ' m')}.` });
       if (s.pm >= (o.i ? 5 : 8) && (!o.i || (r.fm != null && s.pm - r.pm >= 5))) notes.push({ w: 30 + 3 * s.pm, t: `<b class="wa">Prerušil zrýchľovanie</b> – ${nx}: v ${LL[o.i]} kole ${num(o.i, `${s.pm} m (${fS(s.pt, 1)} s)`)}${o.i ? `, v zelenom ${num(0, r.pm + ' m')}` : ''}. Tu sa dá držať plný plyn.` }); }); });
   notes.sort((a, b) => b.w - a.w);
-  // Michal 19.12.: analýza v rozklikávacom okienku (nezaberá miesto), vnútri všetky zistenia
-  $('bNotes').innerHTML = D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>' : !notes.length ? '<p>Brzdné body sú vo všetkých kolách na rovnakom mieste (rozdiel do 2 m, to je presnosť GPS).</p>'
-    : `<details class="anl"><summary>📊 Analýza <span>${notes.length} ${notes.length === 1 ? 'zistenie' : notes.length < 5 ? 'zistenia' : 'zistení'}</span></summary><p class="anlp">Každé porovnávané kolo oproti zelenému. Najdôležitejšie sú hore.</p><ul class="why">${notes.slice(0, 20).map(n => `<li>${n.t}</li>`).join('')}</ul></details>`;
+  // Michal 19.12.: analýza v rozklikávacom okienku (nezaberá miesto).
+  // Michal 20.12.: rozbor PO KOLÁCH od najrýchlejšieho – záver kola (podfarbený farbou kola) + max 3 body plus/mínus; starý zoznam zistení ostal dole rozklikávací.
+  const all = notes.length ? `<details class="anlall"><summary>Všetky zistenia (${notes.length})</summary><ul class="why">${notes.slice(0, 20).map(n => `<li>${n.t}</li>`).join('')}</ul></details>` : '';
+  $('bNotes').innerHTML = D.laps.length < 2 ? '<p>Pridaj ďalšie kolo na porovnanie.</p>'
+    : `<details class="anl"><summary>📊 Analýza <span>rozbor ${D.laps.length} kôl</span></summary><p class="anlp">Každé kolo zvlášť, od najrýchlejšieho. Hore záver, pod ním čo sa podarilo (➕) a čo nie (➖).</p>${lapReports(D)}${all}</details>`;
   // Michal 19.12.: najprv len zoznam zákrut; ťuknutím sa otvorí mapka zákruty aj čísla (ďalším ťuknutím zavrie)
   if (st.zoom != null && st.zoom >= D.segs.length) st.zoom = null;
   const box = $('bZoomBox');
