@@ -40,7 +40,16 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background
 @media (orientation:portrait){.top #clock,.top .lbl,.what{font-size:5.4vw}.bot{gap:1.2vh}}@media (max-height:500px){.top .lbl{display:block}.top #clock,.top .lbl,.what{font-size:26px}.cd{font-size:min(34vw,56vh)}.bot:not(:has(.tipbar:not(:empty))){display:none}}
 .tipbar{color:#fff;text-wrap:balance}body.o .tipbar{color:#ffab4a}
 /* VÝJAZD! (Michal 22.12.): veľký, zväčšuje sa, zmenšuje a bliká */
-body.r .tipbar{font-size:clamp(34px,7vw,100px);line-height:1;animation:vy 1s ease-in-out infinite}@keyframes vy{0%,100%{transform:scale(.7);opacity:.25}50%{transform:scale(1.15);opacity:1}}body.o .cd,body.o .what{color:#fff}.tipbar.bk{animation:tb 1s steps(2) infinite}
+body.r .tipbar{font-size:clamp(34px,7vw,100px);line-height:1;animation:vy 1s ease-in-out infinite}@keyframes vy{0%,100%{transform:scale(.7);opacity:.25}50%{transform:scale(1.15);opacity:1}}
+/* Posledná minúta (Michal 22.12.): rýchlejšie blikanie + žlté výkričníky po oboch stranách času */
+body.last .cd::before,body.last .cd::after{content:'!';color:#ffe100;font-weight:900}body.last .cd::before{margin-right:.13em}body.last .cd::after{margin-left:.13em}body.last .tipbar{animation-duration:.45s}@media (orientation:portrait){body.last .cd{font-size:27vw}}body.o .cd,body.o .what{color:#fff}
+/* Doladenie vzhľadu (Michal 22.12.) */
+.cd{text-shadow:0 .025em .06em #0000004d;letter-spacing:-.02em}.what{text-shadow:0 .04em .1em #0000004d}
+.top #clock small{font-size:.6em;opacity:.65;font-weight:700}.pill{display:inline-block;border:.07em solid #fff;border-radius:.28em;padding:0 .3em;margin-left:.25em;line-height:1.08}
+.barw{background:#000;padding:0 2.5vw 1.2vh}#bar{display:block;width:100%;height:1.5vh;border-radius:1vh}body.clk .barw{display:none}
+.next{display:grid;gap:.6vh}.next div{display:grid;grid-template-columns:3em 2.1em auto;justify-content:start;gap:.5em;align-items:baseline;font-size:clamp(18px,2.5vw,36px);line-height:1.15}.next b{font-weight:800;font-variant-numeric:tabular-nums}.next em{font-style:normal;font-weight:800;color:#ffab4a;text-align:center}.next span{opacity:.85}
+body.tip .next:not(:empty){border-right:3px solid #444;padding-right:2.5vw}
+@media (orientation:portrait){.next div{font-size:3.4vw}body.tip .next:not(:empty){border:0;padding:0}}@media (max-height:500px){.barw,.next{display:none!important}}
 #go{position:fixed;inset:0;background:#1b2a4a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:5vw;z-index:9}
 #go button{font-size:clamp(28px,6vw,64px);font-weight:800;background:#e8892b;color:#fff;border:0;border-radius:24px;padding:3vh 8vw}
 #go p{font-size:clamp(18px,3vw,30px);max-width:30em}
@@ -51,8 +60,9 @@ body.r .tipbar{font-size:clamp(34px,7vw,100px);line-height:1;animation:vy 1s eas
 </head>
 <body>
 <canvas id="bg" width="64" height="40" aria-hidden="true"></canvas>
-<div id="go"><button id="goBtn">▶ Spustiť</button><button id="pipBtn" class="pipb" hidden>🔲 Odpočet v malom okienku</button><button id="instBtn" hidden>📲 Pridať ikonku na plochu</button><div id="instHelp" hidden></div><p>Tablet potom nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (5 min), 8× pri červenej (2 min).</p></div>
+<div id="go"><button id="goBtn">▶ Spustiť</button><button id="pipBtn" class="pipb" hidden>🔲 Odpočet v malom okienku</button><button id="instBtn" hidden>📲 Pridať ikonku na plochu</button><div id="instHelp" hidden></div><p>Tablet potom nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (5 min), 8× pri červenej (2 min) a 8× pri poslednej minúte.</p></div>
 <div class="top"><span id="clock">--:--</span><div class="lbl" id="lbl">Načítavam harmonogram…</div><button id="pipBtn2" class="pipb2" hidden>🔲 Malé okienko</button></div>
+<div class="barw"><canvas id="bar" width="1000" height="10" aria-hidden="true"></canvas></div>
 <div id="st" class="st"></div>
 <div class="main"><div class="cd" id="cd"></div><div class="what" id="what"></div><div class="when" id="when"></div></div>
 <div class="bot"><div class="tipbar" id="tip"></div><div class="next" id="next"></div></div>
@@ -85,8 +95,12 @@ body.r .tipbar{font-size:clamp(34px,7vw,100px);line-height:1;animation:vy 1s eas
     if (!actx) return;
     for (let i = 0; i < n; i++) { const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + i * 0.35; o.frequency.value = 1000; o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.9, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25); o.start(t0); o.stop(t0 + 0.3); }
   }
+  const GO = ['GO! GO! GO!', 'DÁŠ TO!', 'PLNÝ PLYN!']; // posledná minúta: povzbudenie, strieda sa po 4 s (Michal 22.12.)
+  const esc = t => String(t || '').replace(/[<&]/g, ''), row = x => `<div><b>${hm(x.ms)}</b><em>${esc(cat(x))}</em><span>${esc(nam(x))}</span></div>`;
+  /* Pásik času (22.12.): posledných 10 minút, zelená 10–5, oranžová 5–2, červená 2–0; sprava ubúda */
+  function bar(min) { const c = $('bar'), x = c.getContext('2d'), P = v => Math.min(v, 10) / 10 * 1000; x.clearRect(0, 0, 1000, 10); x.fillStyle = '#3a3a3a'; x.fillRect(0, 0, 1000, 10); for (const [a, b, f] of [[0, 2, '#ff3b30'], [2, 5, '#ff8a00'], [5, 10, '#27b35a']]) if (min > a) { x.fillStyle = f; x.fillRect(P(a) + (a ? 3 : 0), 0, P(Math.min(b, min)) - P(a) - (a ? 3 : 0), 10); } }
   function tick() {
-    const now = Date.now(), d = new Date(now); $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    const now = Date.now(), d = new Date(now); $('clock').innerHTML = pad(d.getHours()) + ':' + pad(d.getMinutes()) + '<small>:' + pad(d.getSeconds()) + '</small>';
     /* Michal 20.12.: hore len to, čo treba vedieť – chyba / staré dáta a meškanie dnešného harmonogramu */
     const stale = lastOk && Date.now() - lastOk > 120000;
     const items = H && H.items ? H.items.map(x => ({ ...x, ms: at(H.date, x.t, H.shift) })).sort((a, b) => a.ms - b.ms) : [];
@@ -100,15 +114,15 @@ body.r .tipbar{font-size:clamp(34px,7vw,100px);line-height:1;animation:vy 1s eas
     if (min > 60) { // Michal 20.12.: viac ako hodinu do výjazdu → veľké hodiny, odpočet až hodinu pred
       document.body.className = 'clk'; $('lbl').textContent = 'Ďalší výjazd ' + hm(nx.ms); $('tip').textContent = ''; $('cd').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
       $('what').textContent = nx.name || 'Výjazd'; $('when').textContent = 'odpočet sa zapne hodinu pred výjazdom';
-      $('next').innerHTML = up.slice(1, 4).map(x => `<div><b>${hm(x.ms)}</b><span>${String(x.name || '').replace(/[<&]/g, '')}</span></div>`).join(''); return;
+      $('next').innerHTML = up.slice(1, 4).map(x => row(x)).join(''); return;
     }
-    // Michal 20.12.: zelená; od 10 min bliká „Obliekaj kombinézu“; 5–2 min oranžová „Rukavice, prilba, štartuj motorku“; posledné 2 min červená bliká
-    const tip = min > 10 ? '' : min > 5 ? 'Obliekaj kombinézu – priprav sa' : min > 2 ? 'Rukavice, prilba, štartuj motorku!' : 'VÝJAZD!';
-    document.body.className = (min > 5 ? 'g' : min > 2 ? 'o' : 'r blink') + (tip ? ' tip' : '');
-    $('lbl').textContent = 'Do výjazdu' + (cat(nx) ? ' · ' + cat(nx) : ''); $('tip').textContent = tip; $('tip').className = 'tipbar' + (tip && min > 2 ? ' bk' : ''); /* nápis dole: na zelenej biely, na oranžovej čierny, bliká len nápis */ $('cd').textContent = fmt(left);
+    // Michal 20.12.: zelená; od 10 min „Obliekaj kombinézu“; 5–2 min oranžová „Rukavice, prilba, štartuj motorku“; posledné 2 min červená bliká
+    const tip = min > 10 ? '' : min > 5 ? 'Obliekaj kombinézu, priprav sa!' : min > 2 ? 'Rukavice, prilba, štartuj motorku!' : min > 1 ? 'VÝJAZD!' : left < 12000 ? GO[0] : GO[Math.floor((60000 - left) / 4000) % GO.length];
+    document.body.className = (min > 5 ? 'g' : min > 2 ? 'o' : min > 1 ? 'r blink' : 'r blink last') + (tip ? ' tip' : '');
+    $('lbl').innerHTML = 'Do výjazdu' + (cat(nx) ? ' <span class="pill">' + esc(cat(nx)) + '</span>' : ''); bar(min); $('tip').textContent = tip; $('tip').className = 'tipbar'; /* Michal 22.12.: do posledných 2 min nič nebliká (znervózňuje) */ $('cd').textContent = fmt(left);
     $('what').textContent = 'štart ' + hm(nx.ms) + (nam(nx) ? ' : ' + nam(nx) : ''); $('when').textContent = '';
-    $('next').innerHTML = up.slice(1, 4).map(x => `<div><b>${hm(x.ms)}</b><span>${String(x.name || '').replace(/[<&]/g, '')}</span></div>`).join('');
-    for (const [m, n] of [[10, 1], [5, 3], [2, 8]]) /* Michal 20.12.: nápis 1×, oranžová 3×, červená 8× (22.12.) */ { const k = nx.ms + '|' + m; if (min <= m && min > m - 0.5 && !beeped[k]) { beeped[k] = 1; beep(n); } }
+    $('next').innerHTML = up.slice(1, 4).map(x => row(x)).join('');
+    for (const [m, n] of [[10, 1], [5, 3], [2, 8], [1, 8]]) /* Michal 20.12.: nápis 1×, oranžová 3×, červená 8× (22.12.) */ { const k = nx.ms + '|' + m; if (min <= m && min > m - 0.5 && !beeped[k]) { beeped[k] = 1; beep(n); } }
     const k0 = nx.ms + '|0'; if (left < 1500 && !beeped[k0]) { beeped[k0] = 1; beep(8); }
   }
   async function wake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
@@ -141,7 +155,7 @@ body.r .tipbar{font-size:clamp(34px,7vw,100px);line-height:1;animation:vy 1s eas
   const COL = { g: '#16803c', o: '#ff8a00', r: '#c62828', clk: '#1b2a4a' };
   /* Farba pozadia je kreslená (Michal 22.12.: tablet má tmavý režim, ktorý CSS farbu prefarbil z oranžovej na bordovú; do kresby nezasahuje) */
   let bgL = ''; const bgc = $('bg').getContext('2d');
-  function bgDraw() { const k = document.body.className.split(' ')[0], c = /blink/.test(document.body.className) && (Date.now() / 500 | 0) % 2 ? '#7a1010' : (COL[k] || '#1b2a4a'); if (c !== bgL) { bgL = c; bgc.fillStyle = c; bgc.fillRect(0, 0, 64, 40); } }
+  function bgDraw() { const k = document.body.className.split(' ')[0], c = /blink/.test(document.body.className) && (Date.now() / (/last/.test(document.body.className) ? 220 : 500) | 0) % 2 ? '#7a1010' : (COL[k] || '#1b2a4a'); if (c !== bgL) { bgL = c; bgc.fillStyle = c; bgc.fillRect(0, 0, 64, 40); } }
   bgDraw(); setInterval(bgDraw, 100);
   function pdraw() {
     const x = pc.getContext('2d'), c = document.body.className.split(' ')[0], bl = /blink/.test(document.body.className) && (Date.now() / 500 | 0) % 2;

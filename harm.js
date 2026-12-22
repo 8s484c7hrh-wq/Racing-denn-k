@@ -117,7 +117,7 @@
         <div class="btns"><button type="button" class="main" id="hQr">📱 Spárovať tablet (QR kód)</button></div>
         <div id="hQrBox" class="hqr" hidden><p><b>Na tablete otvor fotoaparát a namier ho sem.</b> Ťukni na odkaz, ktorý sa ukáže, a potom „▶ Spustiť“.</p><div id="hQrImg"></div></div>
         <div class="btns"><button type="button" id="hShare">📤 Poslať adresu správou</button></div>
-        <p>2. Na tablete ťukni „Spustiť“ – tablet nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (5 min), 8× pri červenej (2 min).</p>
+        <p>2. Na tablete ťukni „Spustiť“ – tablet nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (5 min), 8× pri červenej (2 min) a 8× pri poslednej minúte.</p>
         <p>3. Tablet vidí len harmonogram, nič iné z appky.</p></details>
       <button type="button" id="hClose">▲ Zavrieť harmonogram</button>`;
     $('hHow').addEventListener('toggle', e => { how = e.target.open; });
