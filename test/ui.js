@@ -206,8 +206,25 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   await p.click('[data-hs="10"]'); await W(150);
   t('Harmonogram: pridať výjazd, čítanie časov z fotky, meškanie +10 min (Michal 20.12.)', hp && await p.evaluate(() => HARM.data.shift === 10));
   // Michal 20.12.: každé odoslanie viditeľne potvrdiť (zelený rámik s časom)
-  await p.evaluate(() => { window.__cl = window.CLOUD; window.CLOUD = { putDoc: async () => {} }; }); await p.click('#hSend'); await W(300);
+  await p.evaluate(() => { window.__n = 0; window.__cl = window.CLOUD; window.CLOUD = { putDoc: async () => { window.__n++; } }; }); await p.click('#hSend'); await W(300);
+  t('Harmonogram: bez dňa sa neodošle (Michal 22.12.)', await p.evaluate(() => __n === 0 && !HARM.data.date && /vyber deň/.test(document.getElementById('hMsg').textContent)));
+  await p.fill('#hDate', '2026-01-02').catch(() => {}); await W(600);
+  t('Harmonogram: starý dátum sa nedá zadať (Michal 22.12.)', await p.evaluate(() => !HARM.data.date && /už bol/.test(document.getElementById('hMsg').textContent)));
+  await p.click('[data-hdt] >> nth=0'); await W(200); await p.click('#hSend'); await W(300);
+  t('Harmonogram: pred odoslaním otázka na deň (Michal 22.12.)', await p.evaluate(() => __n === 0 && /Idú výjazdy v tento deň/.test(document.getElementById('hAsk').textContent)));
+  await p.click('#hYes'); await W(300);
   t('Harmonogram: po odoslaní zelené potvrdenie s časom (Michal 20.12.)', await p.evaluate(() => { const m = document.getElementById('hMsg'); return m.classList.contains('hok') && /Odoslané na tablet o \d\d:\d\d/.test(m.textContent); }));
+  t('Harmonogram: po prvom odoslaní sa návod na tablet otvorí', await p.evaluate(() => document.getElementById('hHow').open));
+  await p.click('#hHow>summary'); await W(200); await p.evaluate(() => document.querySelector('[data-hs="5"]').click()); await W(500); await p.evaluate(() => document.querySelector('[data-hs="-5"]').click()); await W(500);
+  t('Harmonogram: zatvorený návod ostane zatvorený aj po ďalšom odoslaní (Michal 22.12.)', !(await p.evaluate(() => document.getElementById('hHow').open)));
+  await p.evaluate(() => { const e = document.querySelector('[data-ht]'); e.value = '23:58'; e.dispatchEvent(new Event('change', { bubbles: true })); }); await W(3000);
+  t('Harmonogram: zmena času sa pri potvrdenom dni pošle sama (Michal 22.12.)', await p.evaluate(() => /Odoslané/.test(HARM.data.msg) && HARM.data.items.some(x => x.t === '23:58')));
+  t('Harmonogram: na druhý deň sa starý dátum sám vymaže (Michal 22.12.)', await p.evaluate(() => { const h = HARM.data, d = h.date; h.date = h.okDate = '2026-01-02'; const ok = HARM.data.date === ''; h.date = h.okDate = d; return ok; }));
+  await p.click('#hClose'); await W(200);
+  t('Harmonogram: „▲ Zavrieť“ ho schová, šípka ho otvorí (Michal 22.12.)', !(await vis('#harmBody')) && await vis('#harmSec>summary .arw'));
+  await p.click('#harmSec>summary'); await W(200); const hOp = await vis('#harmBody'); await p.click('nav >> text=Okruh'); await W(200); await p.click('nav >> text=Stopky'); await W(200);
+  t('Harmonogram: po odchode zo Stopiek je zase zatvorený (Michal 22.12.)', hOp && !(await vis('#harmBody')));
+  await p.click('#harmSec>summary'); await W(200); await p.click('#hHow>summary'); await W(200);
   await p.evaluate(() => document.getElementById('hQr').click()); await W(1500);
   t('Harmonogram: Spárovať tablet ukáže QR kód s adresou tabletu (Michal 20.12.)', await p.evaluate(() => !document.getElementById('hQrBox').hidden && !!document.querySelector('#hQrImg svg')));
   await p.click('[data-hs="5"]'); await W(300);

@@ -75,7 +75,7 @@ body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}bo
     const up = items.filter(x => x.ms > now), cur = items.filter(x => x.ms <= now && now - x.ms < 10 * 60000).pop(), nx = up[0];
     document.body.className = '';
     if (!nx) {
-      document.body.className = 'clk'; $('lbl').textContent = items.length ? 'Dnes už žiadny výjazd' : (err || 'Harmonogram je prázdny'); $('cd').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); $('what').textContent = cur ? 'Na trati: ' + cur.name : ''; $('when').textContent = ''; $('next').innerHTML = ''; return;
+      document.body.className = 'clk'; $('lbl').textContent = items.length ? (H.date < ymd(new Date()) ? 'Na dnes zatiaľ nie je harmonogram' : 'Dnes už žiadny výjazd') : (err || 'Harmonogram je prázdny'); $('cd').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); $('what').textContent = cur ? 'Na trati: ' + cur.name : ''; $('when').textContent = ''; $('next').innerHTML = ''; return;
     }
     const left = nx.ms - now, min = left / 60000;
     if (min > 60) { // Michal 20.12.: viac ako hodinu do výjazdu → veľké hodiny, odpočet až hodinu pred
