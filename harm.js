@@ -7,7 +7,7 @@
   const pad = n => String(n).padStart(2, '0'), today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const rid = n => { const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(n)); return [...r].map(x => a[x % a.length]).join(''); };
   const shiftOver = h => { if (h.shiftDay && h.shiftDay !== today()) return true; const ts = (h.items || []).map(x => x.t).filter(Boolean).sort(); if (!ts.length || h.date !== today()) return false; const [a, b] = ts[ts.length - 1].split(':').map(Number), d = new Date(); return d.getHours() * 60 + d.getMinutes() > a * 60 + b + (h.shift || 0) + 10; };
-  const H = () => { const db = RD.db; if (!db.harm) db.harm = { code: rid(16), date: '', items: [], shift: 0 }; if (db.harm.shift && shiftOver(db.harm)) db.harm.shift = 0; /* Michal 20.12.: meškanie sa vynuluje hneď po poslednej jazde v programe (štart + meškanie + 10 min), inak na druhý deň */ if (db.harm.date && db.harm.date < today()) db.harm.date = db.harm.okDate = ''; /* Michal 22.12.: starý dátum tam nesmie ostať, deň treba vždy vybrať a potvrdiť */ return db.harm; };
+  const H = () => { const db = RD.db; if (!db.harm) db.harm = { code: rid(16), date: '', items: [], shift: 0 }; if (db.harm.shift && shiftOver(db.harm)) db.harm.shift = 0; /* Michal 20.12.: meškanie sa vynuluje hneď po poslednej jazde v programe (štart + meškanie + 10 min), inak na druhý deň */ if (db.harm.date && db.harm.date < today()) db.harm.date = db.harm.okDate = ''; /* Michal 22.12.: starý dátum tam nesmie ostať, deň treba vždy vybrať a potvrdiť */ for (const x of db.harm.items || []) if (x.cls == null) { const m = String(x.name || '').match(/^((?:110|160|190)(?:\/(?:110|160|190))*)(?:\s*·\s*|$)/); x.cls = m ? m[1] : ''; if (m) x.name = x.name.slice(m[0].length); } /* Michal 22.12.: kategória je pri každom výjazde zvlášť (x.cls) */ return db.harm; };
   const tabUrl = () => new URL('tablet.html#' + H().code, location.href).href;
   let picks = null, busy = false, how = false, ask = false; // ask = otázka „Idú výjazdy v tento deň?“; how = otvorené „Ako zapnúť tablet“ (Michal 22.12.: po spárovaní má byť schované, otvára a zatvára sa šípkou)
 
@@ -80,7 +80,16 @@
   const dayPlus = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const fL = iso => { const [y, m, d] = iso.split('-').map(Number); return ['nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'][new Date(y, m - 1, d).getDay()] + ` ${d}. ${m}. ${y}`; };
   const pickRows = () => (picks || []).map((x, i) => ({ ...x, i })).filter(x => (!pickDay || !x.day || x.day === pickDay) && (pickAll || (x.cats && x.cats.length) || !(picks || []).some(r => r.cats && r.cats.length)));
-  const pickName = x => { const c = (x.cats || []).filter(c => cats().includes(c)); return x.cats && x.cats.length ? (c.length ? c : x.cats).join('/') + (x.ty ? ' · ' + x.ty : '') : x.name; };
+  // výber kategórie so šípkou (v riadku výjazdu aj v zozname z fotky); prázdna = červený rámik „Vyber“
+  const catSel = (attr, v) => `<span class="hcat${v ? '' : ' need'}"><select ${attr} aria-label="Kategória">${v ? '' : '<option value="">Vyber</option>'}${[...new Set([...CATS(), ...(v ? [v] : [])])].map(c => `<option${c === v ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><i>▼</i></span>`;
+  // Michal 22.12.: názov výjazdu len ťuknúť zo zoznamu, nevypisovať; „✏️ Napísať vlastný“ otvorí políčko
+  const NAMES = ['Test', 'Warm-up', 'Tréning', 'Tréning 1', 'Tréning 2', 'Tréning 3', 'Tréning 4', 'Kvalifikácia', 'Kvalifikácia 1', 'Kvalifikácia 2', 'Preteky', 'Preteky 1', 'Preteky 2'];
+  let own = null; // výjazd, ktorému sa práve píše vlastný názov
+  const nameSel = x => own === x.id ? `<input class="hnm" data-hn="${esc(x.id)}" value="${esc(x.name)}" placeholder="Napíš názov">`
+    : `<span class="hcat hnm${x.name ? '' : ' need'}"><select data-hm="${esc(x.id)}" aria-label="Druh výjazdu">${x.name ? '' : '<option value="">Vyber: tréning, kvalifikácia…</option>'}${(x.name && !NAMES.includes(x.name) ? [x.name] : []).concat(NAMES).map(n => `<option${n === x.name ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="*">✏️ Napísať vlastný</option></select><i>▼</i></span>`;
+  const full = x => [x.cls, x.name].filter(Boolean).join(' · '); // čo sa ukáže na tablete: „110 · Tréning 1“
+  const pickCls = x => { const c = (x.cats || []).filter(c => cats().includes(c)); return x.cls != null ? x.cls : (c.length ? c : x.cats || []).join('/'); };
+  const pickName = x => { const c = (x.cats || []).filter(c => cats().includes(c)); return x.cats && x.cats.length ? x.ty || '' : x.name; };
 
   function draw() {
     const box = $('harmBody'); if (!box) return; const h = H();
@@ -89,13 +98,13 @@
       <div id="hDay" class="hday${h.date ? '' : ' need'}"><b>${h.date ? 'Deň výjazdov: ' + fL(h.date) : 'Vyber deň výjazdov'}</b>
         <div class="hdays">${[['Dnes', today()], ['Zajtra', dayPlus(1)]].map(([n, d]) => `<button type="button" data-hdt="${d}" class="${h.date === d ? 'on' : ''}">${n}<br>${fD(d)}</button>`).join('')}</div>
         <label class="hrow1">Iný deň<input type="date" id="hDate" min="${today()}" value="${esc(h.date)}"></label></div>
-      <div class="hcats"><b>Naše kategórie v ten deň:</b><div>${CATS().map(c => `<button type="button" data-hc="${esc(c)}" class="${cats().includes(c) ? 'on' : ''}">${cats().includes(c) ? '✓ ' : ''}${esc(c)}</button>`).join('')}</div></div>
-      ${picks ? (() => { const days = [...new Set(picks.map(x => x.day).filter(Boolean))].sort(), rows = pickRows(); return `<div class="hpick"><p><b>Z fotky:</b> zaškrtnuté sú výjazdy kategórií <b>${esc(cats().join(', '))}</b>. Skontroluj a ťukni Pridať.</p>
+      ${picks ? (() => { const days = [...new Set(picks.map(x => x.day).filter(Boolean))].sort(), rows = pickRows(); return `<div class="hpick"><p><b>Z fotky:</b> ktoré kategórie chceš pridať?</p>
+        <div class="hcats"><div>${CATS().map(c => `<button type="button" data-hc="${esc(c)}" class="${cats().includes(c) ? 'on' : ''}">${cats().includes(c) ? '✓ ' : ''}${esc(c)}</button>`).join('')}</div></div>
         ${days.length > 1 ? `<div class="hdays">${days.map(d => `<button type="button" data-hd="${d}" class="${d === pickDay ? 'on' : ''}">${fD(d)}</button>`).join('')}</div>` : ''}
-        ${rows.map(x => `<label class="hpk"><input type="checkbox" data-pk="${x.i}"${x.on ? ' checked' : ''}><b>${esc(x.t)}</b> <span>${esc(pickName(x))}<small>${esc(x.raw || '')}</small></span></label>`).join('') || '<p>Na fotke som nenašiel žiadne časy. Zadaj ich ručne.</p>'}
+        ${rows.map(x => `<div class="hpk"><label><input type="checkbox" data-pk="${x.i}"${x.on ? ' checked' : ''}><b>${esc(x.t)}</b></label>${catSel(`data-pc="${x.i}"`, pickCls(x))}<span>${esc(pickName(x))}<small>${esc(x.raw || '')}</small></span></div>`).join('') || '<p>Na fotke som nenašiel žiadne časy. Zadaj ich ručne.</p>'}
         <button type="button" id="hPickAll" class="hlink">${pickAll ? 'Ukázať len kategórie 110/160/190' : 'Ukázať všetky riadky z fotky'}</button>
         <div class="btns"><button class="main" type="button" id="hPickAdd">Pridať zaškrtnuté</button><button type="button" id="hPickNo">Zrušiť</button></div></div>`; })() : ''}
-      <div class="hlist">${items.map(x => `<div class="hit"><input type="time" data-ht="${esc(x.id)}" value="${esc(x.t)}"><input data-hn="${esc(x.id)}" value="${esc(x.name)}" placeholder="napr. 110"><button type="button" class="hdel" data-hx="${esc(x.id)}" aria-label="Vymazať">✕</button></div>`).join('') || '<p class="mute">Zatiaľ žiadne výjazdy. Odfoť harmonogram alebo pridaj ručne.</p>'}</div>
+      <div class="hlist">${items.map(x => `<div class="hit"><input type="time" data-ht="${esc(x.id)}" value="${esc(x.t)}">${catSel(`data-hk="${esc(x.id)}"`, x.cls)}<button type="button" class="hdel" data-hx="${esc(x.id)}" aria-label="Vymazať">✕</button>${nameSel(x)}</div>`).join('') || '<p class="mute">Zatiaľ žiadne výjazdy. Odfoť harmonogram alebo pridaj ručne.</p>'}</div>
       <div class="btns"><button type="button" id="hAdd">＋ Pridať výjazd</button><button type="button" id="hPhoto">📷 Odfoť harmonogram</button></div>
       <input type="file" id="hFile" accept="image/*" hidden>
       <div class="hshift"><span>Meškanie: <b>${h.shift > 0 ? '+' : ''}${h.shift} min</b></span><button type="button" data-hs="-5">−5</button><button type="button" data-hs="5">+5</button><button type="button" data-hs="10">+10</button>${h.shift ? '<button type="button" data-hs="0">0</button>' : ''}</div>
@@ -108,14 +117,14 @@
         <div class="btns"><button type="button" class="main" id="hQr">📱 Spárovať tablet (QR kód)</button></div>
         <div id="hQrBox" class="hqr" hidden><p><b>Na tablete otvor fotoaparát a namier ho sem.</b> Ťukni na odkaz, ktorý sa ukáže, a potom „▶ Spustiť“.</p><div id="hQrImg"></div></div>
         <div class="btns"><button type="button" id="hShare">📤 Poslať adresu správou</button></div>
-        <p>2. Na tablete ťukni „Spustiť“ – tablet nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (6 min), 4× pri červenej (3 min).</p>
+        <p>2. Na tablete ťukni „Spustiť“ – tablet nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (5 min), 8× pri červenej (2 min).</p>
         <p>3. Tablet vidí len harmonogram, nič iné z appky.</p></details>
       <button type="button" id="hClose">▲ Zavrieť harmonogram</button>`;
     $('hHow').addEventListener('toggle', e => { how = e.target.open; });
   }
 
   // správa pod tlačidlom; keď Michal práve píše do políčka, obsah sa neprekreslí
-  function say2(k, t) { const h = H(); h.msgK = k; h.msg = t; const a = document.activeElement, m = $('hMsg'); if (m && a && a.tagName === 'INPUT' && a.closest('#harmBody')) { m.className = 'hmsg ' + k; m.textContent = t; } else draw(); }
+  function say2(k, t) { const h = H(); h.msgK = k; h.msg = t; const a = document.activeElement, m = $('hMsg'); if (m && a && /INPUT|SELECT/.test(a.tagName) && a.closest('#harmBody')) { m.className = 'hmsg ' + k; m.textContent = t; } else draw(); }
   // po prvom odoslaní sa každá zmena dnešného harmonogramu pošle sama (ako meškanie)
   let autoT = null;
   function changed() {
@@ -131,7 +140,7 @@
     if (h.okDate !== h.date) { ask = true; h.msgK = ''; h.msg = ''; draw(); $('hAsk').scrollIntoView({ block: 'center' }); return; }
     ask = false; busy = true;
     say2('hwait', '⏳ Posielam na tablet…');
-    const data = { date: h.date, shift: h.shift || 0, cls: RD.cls, items: h.items.map(x => ({ t: x.t, name: x.name })).sort((a, b) => a.t.localeCompare(b.t)), at: Date.now() };
+    const data = { date: h.date, shift: h.shift || 0, cls: RD.cls, items: h.items.map(x => ({ t: x.t, name: full(x), cls: x.cls || '' })).sort((a, b) => a.t.localeCompare(b.t)), at: Date.now() };
     try {
       if (!window.CLOUD || !CLOUD.putDoc) throw new Error('Dáta na internete nie sú pripravené.');
       await CLOUD.putDoc('h_' + h.code, { s: JSON.stringify(data) });
@@ -161,10 +170,10 @@
     sec.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return; const h = H();
       if (b.id === 'hClose') { close(); sec.scrollIntoView({ block: 'center' }); }
-      else if (b.id === 'hAdd') { const last = h.items.slice().sort((a, b) => a.t.localeCompare(b.t)).pop(); h.items.push({ id: rid(6), t: last ? last.t : '09:00', name: last && last.name ? last.name : String(RD.cls || '') }); draw(); changed(); }
+      else if (b.id === 'hAdd') { const last = h.items.slice().sort((a, b) => a.t.localeCompare(b.t)).pop(); h.items.push({ id: rid(6), t: last ? last.t : '09:00', cls: last && last.cls ? last.cls : String(RD.cls || ''), name: '' }); draw(); changed(); }
       else if (b.id === 'hPhoto') $('hFile').click();
       else if (b.dataset.hx) { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Naozaj?'; b.classList.add('main'); return; } h.items = h.items.filter(x => x.id !== b.dataset.hx); draw(); changed(); }
-      else if (b.id === 'hPickAdd') { for (const x of pickRows()) if (x.on) h.items.push({ id: rid(6), t: x.t, name: pickName(x) }); if (pickDay) h.date = pickDay >= today() ? pickDay : ''; picks = null; draw(); changed(); }
+      else if (b.id === 'hPickAdd') { for (const x of pickRows()) if (x.on) h.items.push({ id: rid(6), t: x.t, cls: pickCls(x), name: pickName(x) }); if (pickDay) h.date = pickDay >= today() ? pickDay : ''; picks = null; draw(); changed(); }
       else if (b.dataset.hd) { pickDay = b.dataset.hd; draw(); }
       else if (b.id === 'hPickAll') { pickAll = !pickAll; draw(); }
       else if (b.id === 'hPickNo') { picks = null; draw(); }
@@ -181,12 +190,17 @@
       }
       else if (b.id === 'hShare') { const u = tabUrl(); if (navigator.share) navigator.share({ title: 'LapCoach – tablet', url: u }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(u).then(() => { b.textContent = '✓ Skopírované'; }); }
     });
-    sec.addEventListener('focusout', e => { if (e.target.id === 'hDate') setTimeout(() => { if (document.activeElement !== $('hDate')) draw(); }, 300); }); // koliesko dátumu sa počas výberu neprekresľuje
+    // Michal 22.12.: koliesko času/dátumu sa po každom posune zatváralo (obsah sa prekreslil) → prekresliť až po odchode z políčka
+    sec.addEventListener('focusout', e => { const t = e.target; if (t.tagName !== 'INPUT' || t.type === 'checkbox') return; setTimeout(() => { const a = document.activeElement; if (a && /INPUT|SELECT/.test(a.tagName) && a.closest('#harmBody')) return; own = null; draw(); }, 300); });
     sec.addEventListener('change', e => {
       const t = e.target, h = H();
-      if (t.id === 'hDate') { const old = t.value && t.value < today(); h.date = old ? '' : t.value; ask = false; if (old) { RD.save(); say2('hbad', '⚠ Tento deň už bol. Vyber dnešok alebo neskorší deň.'); } else { h.msg = h.msgK = ''; changed(); } setTimeout(() => { if (document.activeElement !== t) draw(); }, 300); }
+      if (t.id === 'hDate') { const old = t.value && t.value < today(); h.date = old ? '' : t.value; ask = false; if (old) { RD.save(); say2('hbad', '⚠ Tento deň už bol. Vyber dnešok alebo neskorší deň.'); } else { h.msg = h.msgK = ''; changed(); } }
       else if (t.dataset.ht) { const x = h.items.find(y => y.id === t.dataset.ht); if (x && t.value) { x.t = t.value; changed(); } }
-      else if (t.dataset.hn) { const x = h.items.find(y => y.id === t.dataset.hn); if (x) { x.name = t.value.trim(); changed(); } }
+      else if (t.dataset.hk) { const x = h.items.find(y => y.id === t.dataset.hk); if (x) { x.cls = t.value; t.blur(); draw(); changed(); } }
+      else if (t.dataset.hm) { const x = h.items.find(y => y.id === t.dataset.hm); if (!x) return; t.blur();
+        if (t.value === '*') { own = x.id; draw(); const n = sec.querySelector('input[data-hn]'); if (n) { n.focus(); n.select(); } } else { x.name = t.value; draw(); changed(); } }
+      else if (t.dataset.pc) { const x = picks[+t.dataset.pc]; x.cls = t.value; x.on = true; draw(); }
+      else if (t.dataset.hn) { const x = h.items.find(y => y.id === t.dataset.hn); if (x) { x.name = t.value.trim(); if (x.name) own = null; changed(); } }
       else if (t.dataset.pk) { picks[+t.dataset.pk].on = t.checked; }
       else if (t.id === 'hFile' && t.files[0]) photo(t.files[0]);
     });
