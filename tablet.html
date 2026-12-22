@@ -38,11 +38,13 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background
 .top,.bot{background:#000;opacity:1}.top{padding:1.2vh 2.5vw}.top #clock,.top .lbl,.what{font-size:clamp(24px,5vw,72px);font-weight:800;line-height:1.15;letter-spacing:0}.top #clock{font-variant-numeric:tabular-nums}.top .lbl{text-align:right;margin-left:auto}body.clk #clock{display:none}
 .st{text-align:center;padding:.6vh 2vw 0}.st:empty{display:none}.bot{padding:1.2vh 2.5vw 1.6vh;gap:2.5vw}.bot:not(:has(#next div)):not(:has(.tipbar:not(:empty))){display:none}.next{background:none;padding:0;border-radius:0}
 @media (orientation:portrait){.top #clock,.top .lbl,.what{font-size:5.4vw}.bot{gap:1.2vh}}@media (max-height:500px){.top .lbl{display:block}.top #clock,.top .lbl,.what{font-size:26px}.cd{font-size:min(34vw,56vh)}.bot:not(:has(.tipbar:not(:empty))){display:none}}
-.tipbar{color:#fff;text-wrap:balance}body.o .tipbar{color:#ffab4a}
+.tipbar{color:#fff;white-space:nowrap}
 /* VÝJAZD! (Michal 22.12.): veľký, zväčšuje sa, zmenšuje a bliká */
 body.r .tipbar{font-size:clamp(34px,7vw,100px);line-height:1;animation:vy 1s ease-in-out infinite}@keyframes vy{0%,100%{transform:scale(.7);opacity:.25}50%{transform:scale(1.15);opacity:1}}
 /* Posledná minúta (Michal 22.12.): rýchlejšie blikanie + žlté výkričníky po oboch stranách času */
 body.last .cd::before,body.last .cd::after{content:'!';color:#ffe100;font-weight:900}body.last .cd::before{margin-right:.13em}body.last .cd::after{margin-left:.13em}body.last .tipbar{animation-duration:.45s}@media (orientation:portrait){body.last .cd{font-size:27vw}}body.o .cd,body.o .what{color:#fff}
+/* „štartuj motorku!“ zelené, ostatné biele (Michal 22.12.) */
+.gr{color:#3ddc6e}
 /* Doladenie vzhľadu (Michal 22.12.) */
 .cd{text-shadow:0 .025em .06em #0000004d;letter-spacing:-.02em}.what{text-shadow:0 .04em .1em #0000004d}
 .top #clock small{font-size:.6em;opacity:.65;font-weight:700}.pill{display:inline-block;border:.07em solid #fff;border-radius:.28em;padding:0 .3em;margin-left:.25em;line-height:1.08}
@@ -95,6 +97,9 @@ body.tip .next:not(:empty){border-right:3px solid #444;padding-right:2.5vw}
     if (!actx) return;
     for (let i = 0; i < n; i++) { const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + i * 0.35; o.frequency.value = 1000; o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.9, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25); o.start(t0); o.stop(t0 + 0.3); }
   }
+  /* Nápis vždy v 1 riadku, čo najväčší (Michal 22.12.) */
+  const mt = document.createElement('canvas').getContext('2d');
+  function fitTip() { const e = $('tip'), n = $('next'), b = e.parentNode.getBoundingClientRect(), nr = n.getBoundingClientRect(), pad2 = innerWidth * 0.025; if (!e.textContent || document.body.className[0] === 'r') { e.style.fontSize = ''; return; } mt.font = '900 100px ' + getComputedStyle(e).fontFamily; const side = innerWidth > innerHeight && nr.width, w = side ? b.right - pad2 - nr.right - pad2 : b.width - 2 * pad2; e.style.fontSize = Math.min(innerWidth * 0.05, w / mt.measureText(e.textContent).width * 97) + 'px'; }
   const GO = ['GO! GO! GO!', 'FULL GAS!']; // posledná minúta: povzbudenie, strieda sa po 4 s (Michal 22.12.)
   const esc = t => String(t || '').replace(/[<&]/g, ''), row = x => `<div><b>${hm(x.ms)}</b><em>${esc(cat(x))}</em><span>${esc(nam(x))}</span></div>`;
   /* Pásik času (22.12.): posledných 10 minút, zelená 10–5, oranžová 5–2, červená 2–0; sprava ubúda */
@@ -119,9 +124,10 @@ body.tip .next:not(:empty){border-right:3px solid #444;padding-right:2.5vw}
     // Michal 20.12.: zelená; od 10 min „Obliekaj kombinézu“; 5–2 min oranžová „Rukavice, prilba, štartuj motorku“; posledné 2 min červená bliká
     const tip = min > 10 ? '' : min > 5 ? 'Obliekaj kombinézu, priprav sa!' : min > 2 ? 'Rukavice, prilba, štartuj motorku!' : min > 1 ? 'VÝJAZD!' : left < 12000 ? GO[0] : GO[Math.floor((60000 - left) / 4000) % GO.length];
     document.body.className = (min > 5 ? 'g' : min > 2 ? 'o' : min > 1 ? 'r blink' : 'r blink last') + (tip ? ' tip' : '');
-    $('lbl').innerHTML = 'Do výjazdu' + (cat(nx) ? ' <span class="pill">' + esc(cat(nx)) + '</span>' : ''); bar(min); $('tip').textContent = tip; $('tip').className = 'tipbar'; /* Michal 22.12.: do posledných 2 min nič nebliká (znervózňuje) */ $('cd').textContent = fmt(left);
+    $('lbl').innerHTML = 'Do výjazdu' + (cat(nx) ? ' <span class="pill">' + esc(cat(nx)) + '</span>' : ''); bar(min); $('tip').innerHTML = tip.replace('štartuj motorku!', '<span class="gr">štartuj motorku!</span>'); $('tip').className = 'tipbar'; /* Michal 22.12.: do posledných 2 min nič nebliká (znervózňuje) */ $('cd').textContent = fmt(left);
     $('what').textContent = 'štart ' + hm(nx.ms) + (nam(nx) ? ' : ' + nam(nx) : ''); $('when').textContent = '';
     $('next').innerHTML = up.slice(1, 4).map(x => row(x)).join('');
+    fitTip();
     for (const [m, n] of [[10, 1], [5, 3], [2, 8], [1, 8]]) /* Michal 20.12.: nápis 1×, oranžová 3×, červená 8× (22.12.) */ { const k = nx.ms + '|' + m; if (min <= m && min > m - 0.5 && !beeped[k]) { beeped[k] = 1; beep(n); } }
     const k0 = nx.ms + '|0'; if (left < 1500 && !beeped[k0]) { beeped[k0] = 1; beep(8); }
   }
