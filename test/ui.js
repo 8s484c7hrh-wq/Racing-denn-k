@@ -54,6 +54,36 @@ const t = (name, cond, info = '') => { (cond ? ok : fails).push(name + (cond || 
   console.log('Stopky');
   await p.click('nav >> text=Stopky'); await W(300);
   t('Stopky: plocha je navy', /27, 42, 74/.test(await p.evaluate(() => getComputedStyle(document.getElementById('tap')).backgroundColor)));
+  // 22.12.: kontrola kódu (Poznámky, riadok 56)
+  await p.dispatchEvent('#startBtn', 'pointerdown'); await W(300); await p.dispatchEvent('#tap', 'pointerdown'); await W(100);
+  t('Dvojité ťuknutie (pod 5 s) sa nezapočíta ako kolo', (await p.$$('#laps li')).length === 0 && /Dvojité/.test(await txt('#hint')));
+  await W(5000); await p.dispatchEvent('#tap', 'pointerdown'); await W(1200); await p.reload(); await W(1500);
+  t('Bežiaci výjazd prežije obnovenie stránky (kolo ostane, čas beží, otvorené Stopky)', await vis('#p-stopky') && (await p.$$('#laps li')).length === 1 && await p.evaluate(() => RD.busy && document.getElementById('tap').classList.contains('run')));
+  { const a = await txt('#clock'); await W(400); const z = await txt('#clock'); const sec = +z.split(':')[1].replace(',', '.'); t('… a čas kola pokračuje správne', a !== z && sec > 2.5 && sec < 6, a + ' / ' + z); }
+  await p.click('#stop'); await W(500); await p.reload(); await W(1500);
+  t('Neuložený skončený výjazd prežije obnovenie a dá sa uložiť', (await vis('#saveBtn')) && (await p.$$('#laps li')).length === 1);
+  await p.dispatchEvent('#tap', 'pointerdown'); await W(200);
+  t('Ťuknutie na stopky neuložený výjazd nezmaže', (await p.$$('#laps li')).length === 1 && !(await vis('#startBtn')));
+  await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('racing.run')); o.on = true; o.last -= 3600e3; o.wall -= 3600e3; localStorage.setItem('racing.run', JSON.stringify(o)); }); await p.reload(); await W(1500);
+  t('Výjazd starší ako 30 min: čas nebeží, kolá čakajú na uloženie', (await vis('#saveBtn')) && !(await p.evaluate(() => document.getElementById('tap').classList.contains('run'))));
+  await p.click('#discard'); await W(150); await p.click('#discard'); await W(300); await p.reload(); await W(1500);
+  t('Zahodený výjazd sa už nevráti', !(await p.evaluate(() => RD.busy)));
+  // plná pamäť
+  await p.evaluate(() => { Storage.prototype._si = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('QuotaExceededError'); }; RD.save(); });
+  t('Zlyhanie uloženia ukáže červený pás', await vis('#saveErr'));
+  await p.evaluate(() => { Storage.prototype.setItem = Storage.prototype._si; RD.save(); });
+  t('… a po úspešnom uložení zmizne', !(await vis('#saveErr')));
+  // oprava rekordu
+  await ctx.setGeolocation({ latitude: 48.0494, longitude: 17.5684 }); await p.reload(); await W(1500); // SKC má rekord
+  const pbOrig = await p.evaluate(() => { const c = RD.db.circuits.find(c => c.id === RD.db.current); return c.pbs[RD.cls].t; });
+  await p.click('#setBtn'); await W(200); await p.fill('#pbIn', 'abc'); await p.click('#pbSave'); await W(150);
+  t('Rekord: zlý zápis sa neuloží', /napíš takto/.test(await txt('#pbMsg')) && pbOrig === await p.evaluate(() => RD.db.circuits.find(c => c.id === RD.db.current).pbs[RD.cls].t));
+  await p.fill('#pbIn', '1:03,5'); await p.click('#pbSave'); await W(200);
+  t('Rekord sa dá ručne opraviť v Nastaveniach', 63.5 === await p.evaluate(() => RD.db.circuits.find(c => c.id === RD.db.current).pbs[RD.cls].t));
+  await p.fill('#pbIn', ''); await p.click('#pbSave'); await W(200);
+  t('Prázdny rekord = vypočíta sa znova z jázd', Math.abs(pbOrig - await p.evaluate(() => RD.db.circuits.find(c => c.id === RD.db.current).pbs[RD.cls].t)) < 0.01);
+  await p.click('nav >> text=Stopky'); await W(300);
+  await p.evaluate(() => { RD.minLap = 0.3; }); // ďalej skúšobné krátke kolá
   await p.dispatchEvent('#startBtn', 'pointerdown'); await W(300);
   t('Počas behu je dole pruh „ĎALŠIE KOLO“', await p.isVisible('.lapcta'));
   t('Počas behu je plocha navy (nie zelená)', /27, 42, 74|36, 55, 95/.test(await p.evaluate(() => getComputedStyle(document.getElementById('tap')).backgroundColor)));
