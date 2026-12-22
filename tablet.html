@@ -49,9 +49,9 @@ body.last .cd::before,body.last .cd::after{content:'!';color:#ffe100;font-weight
 #logo{height:min(5.8vw,84px);width:auto;max-width:24vw;object-fit:contain;flex:none}.top .lbl{margin-left:0}@media (max-height:500px){#logo{height:30px;max-width:26vw}}
 /* Doladenie vzhľadu (Michal 22.12.) */
 .cd{text-shadow:0 .025em .06em #0000004d;letter-spacing:-.02em}.what{text-shadow:0 .04em .1em #0000004d}
-.top #clock small{font-size:.6em;opacity:.65;font-weight:700}.next em:not(:empty){border:.07em solid currentColor;border-radius:.28em;padding:0 .25em;line-height:1.1;text-align:center}.pill{display:inline-block;border:.07em solid #fff;border-radius:.28em;padding:0 .3em;margin-left:.25em;line-height:1.08}
+.top #clock small{font-size:.6em;opacity:.65;font-weight:700}.next em:not(:empty){border:.07em solid currentColor;border-radius:.28em;padding:0 .1em;line-height:1.1;text-align:center;box-sizing:border-box}.pill{display:inline-block;border:.07em solid #fff;border-radius:.28em;padding:0 .3em;margin-left:.25em;line-height:1.08}
 .barw{background:#000;padding:0 2.5vw 1.2vh}#bar{display:block;width:100%;height:1.5vh;border-radius:1vh}body.clk .barw{display:none}
-.next{display:grid;gap:.6vh}.next div{display:grid;grid-template-columns:3em 2.1em auto;justify-content:start;gap:.5em;align-items:baseline;font-size:clamp(18px,2.5vw,36px);line-height:1.15}.next b{font-weight:800;font-variant-numeric:tabular-nums}.next em{font-style:normal;font-weight:800;color:#ffab4a;text-align:center}.next span{opacity:.85}
+.next{display:grid;gap:.6vh}.next div{display:grid;grid-template-columns:3em 2.4em auto;justify-content:start;gap:.5em;align-items:baseline;font-size:clamp(18px,2.5vw,36px);line-height:1.15}.next b{font-weight:800;font-variant-numeric:tabular-nums}.next em{font-style:normal;font-weight:800;color:#ffab4a;text-align:center}.next span{opacity:.85}
 body.tip .next:not(:empty){border-right:3px solid #444;padding-right:2.5vw}
 @media (orientation:portrait){.next div{font-size:3.4vw}body.tip .next:not(:empty){border:0;padding:0}}@media (max-height:500px){.barw,.next{display:none!important}}
 #go{position:fixed;inset:0;background:#1b2a4a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:5vw;z-index:9}
@@ -65,7 +65,7 @@ body.tip .next:not(:empty){border-right:3px solid #444;padding-right:2.5vw}
 <body>
 <canvas id="bg" width="64" height="40" aria-hidden="true"></canvas>
 <div id="go"><button id="goBtn">▶ Spustiť</button><button id="pipBtn" class="pipb" hidden>🔲 Odpočet v malom okienku</button><button id="instBtn" hidden>📲 Pridať ikonku na plochu</button><div id="instHelp" hidden></div><p>Tablet potom nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (5 min), 8× pri červenej (2 min) a 8× pri poslednej minúte.</p></div>
-<div class="top"><span id="clock">--:--</span><img id="logo" src="logo-tim.png" alt="DK100 Racing"><div class="lbl" id="lbl">Načítavam harmonogram…</div><button id="pipBtn2" class="pipb2" hidden>🔲 Malé okienko</button></div>
+<div class="top"><span id="clock">--:--</span><canvas id="logo" width="1" height="1" role="img" aria-label="Logo tímu"></canvas><div class="lbl" id="lbl">Načítavam harmonogram…</div><button id="pipBtn2" class="pipb2" hidden>🔲 Malé okienko</button></div>
 <div class="barw"><canvas id="bar" width="1000" height="10" aria-hidden="true"></canvas></div>
 <div id="st" class="st"></div>
 <div class="main"><div class="cd" id="cd"></div><div class="what" id="what"></div><div class="when" id="when"></div></div>
@@ -83,12 +83,15 @@ body.tip .next:not(:empty){border-right:3px solid #444;padding-right:2.5vw}
 
   /* Vlastné logo (Michal 22.12.): harmonogram nesie len kód loga (H.logo), obrázok sa stiahne raz a ostane v tablete */
   let logoOn = null;
+  // logo sa kreslí do canvasu – tmavý režim Chromu na tablete obrázky stmavuje (Michal 22.12.), canvas nie
+  function logoPut(src, own) { const im = new Image(); im.onload = () => { const c = $('logo'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); c.dataset.own = own ? 1 : ''; }; im.src = src; }
+  logoPut('logo-tim.png');
   async function logo() {
     const c = /^[A-Za-z0-9]{16}$/.test((H && H.logo) || '') ? H.logo : ''; if (logoOn === c) return;
-    if (!c) { $('logo').src = 'logo-tim.png'; logoOn = c; return; }
+    if (!c) { if (logoOn) logoPut('logo-tim.png'); logoOn = c; return; }
     let l = null; try { l = JSON.parse(localStorage.getItem('tablet.logo')); } catch (e) {}
     if (!l || l.c !== c) { try { const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PRJ}/databases/(default)/documents/d/h_${c}?key=${KEY}`); if (!r.ok) return; const j = await r.json(); l = { c, u: j.fields.s.stringValue }; localStorage.setItem('tablet.logo', JSON.stringify(l)); } catch (e) { if (!l || l.c !== c) return; } }
-    if (/^data:image\/png;base64,/.test(l.u)) { $('logo').src = l.u; logoOn = c; }
+    if (/^data:image\/png;base64,/.test(l.u)) { logoPut(l.u, true); logoOn = c; }
   }
   async function load() {
     if (!code) { err = 'Chýba kód tabletu v adrese.'; return; }
