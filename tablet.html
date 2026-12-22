@@ -34,7 +34,11 @@ body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}bo
 .tipbar{padding:0;font-size:clamp(24px,4.5vw,60px);line-height:1.05}
 @media (orientation:portrait){.bot{grid-template-columns:auto;justify-items:start;gap:1.5vh}.next{order:1;font-size:clamp(18px,3.4vw,32px)}.tipbar{justify-self:center;font-size:clamp(26px,5.5vw,64px)}}
 @media (max-height:500px){.next{display:none}.bot{grid-template-columns:1fr}.main .lbl{display:block;font-size:22px}.cd{font-size:min(34vw,60vh)}.what{font-size:22px}}
-body.g .tipbar{color:#fff}body.o .tipbar{color:#000}body.o .cd,body.o .what{color:#fff}.tipbar.bk{animation:tb 1s steps(2) infinite}
+/* Čierne pásy (Michal 22.12., čitateľné z diaľky od motorky): hore vľavo hodiny a vpravo „Do výjazdu · 110“, rovnako veľké ako „štart 18:15 : Tréning 1“; dole ďalšie jazdy + nápis */
+.top,.bot{background:#000;opacity:1}.top{padding:1.2vh 2.5vw}.top #clock,.top .lbl,.what{font-size:clamp(24px,5vw,72px);font-weight:800;line-height:1.15;letter-spacing:0}.top #clock{font-variant-numeric:tabular-nums}.top .lbl{text-align:right;margin-left:auto}body.clk #clock{display:none}
+.st{text-align:center;padding:.6vh 2vw 0}.st:empty{display:none}.bot{padding:1.2vh 2.5vw 1.6vh;gap:2.5vw}.bot:not(:has(#next div)):not(:has(.tipbar:not(:empty))){display:none}.next{background:none;padding:0;border-radius:0}
+@media (orientation:portrait){.top #clock,.top .lbl,.what{font-size:5.4vw}.bot{gap:1.2vh}}@media (max-height:500px){.top .lbl{display:block}.top #clock,.top .lbl,.what{font-size:26px}.cd{font-size:min(34vw,56vh)}.bot:not(:has(.tipbar:not(:empty))){display:none}}
+.tipbar{color:#fff;text-wrap:balance}body.o .tipbar{color:#ffab4a}body.o .cd,body.o .what{color:#fff}.tipbar.bk{animation:tb 1s steps(2) infinite}
 #go{position:fixed;inset:0;background:#1b2a4a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:5vw;z-index:9}
 #go button{font-size:clamp(28px,6vw,64px);font-weight:800;background:#e8892b;color:#fff;border:0;border-radius:24px;padding:3vh 8vw}
 #go p{font-size:clamp(18px,3vw,30px);max-width:30em}
@@ -45,8 +49,9 @@ body.g .tipbar{color:#fff}body.o .tipbar{color:#000}body.o .cd,body.o .what{colo
 </head>
 <body>
 <div id="go"><button id="goBtn">▶ Spustiť</button><button id="pipBtn" class="pipb" hidden>🔲 Odpočet v malom okienku</button><button id="instBtn" hidden>📲 Pridať ikonku na plochu</button><div id="instHelp" hidden></div><p>Tablet potom nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (5 min), 8× pri červenej (2 min).</p></div>
-<div class="top"><span id="clock">--:--</span><div id="st" class="st"></div><button id="pipBtn2" class="pipb2" hidden>🔲 Malé okienko</button></div>
-<div class="main"><div class="lbl" id="lbl">Načítavam harmonogram…</div><div class="cd" id="cd"></div><div class="what" id="what"></div><div class="when" id="when"></div></div>
+<div class="top"><span id="clock">--:--</span><div class="lbl" id="lbl">Načítavam harmonogram…</div><button id="pipBtn2" class="pipb2" hidden>🔲 Malé okienko</button></div>
+<div id="st" class="st"></div>
+<div class="main"><div class="cd" id="cd"></div><div class="what" id="what"></div><div class="when" id="when"></div></div>
 <div class="bot"><div class="tipbar" id="tip"></div><div class="next" id="next"></div></div>
 <script>
 (function () {
