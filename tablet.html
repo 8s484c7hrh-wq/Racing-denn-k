@@ -38,7 +38,9 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background
 .top,.bot{background:#000;opacity:1}.top{padding:1.2vh 2.5vw}.top #clock,.top .lbl,.what{font-size:clamp(24px,5vw,72px);font-weight:800;line-height:1.15;letter-spacing:0}.top #clock{font-variant-numeric:tabular-nums}.top .lbl{text-align:right;margin-left:auto}body.clk #clock{display:none}
 .st{text-align:center;padding:.6vh 2vw 0}.st:empty{display:none}.bot{padding:1.2vh 2.5vw 1.6vh;gap:2.5vw}.bot:not(:has(#next div)):not(:has(.tipbar:not(:empty))){display:none}.next{background:none;padding:0;border-radius:0}
 @media (orientation:portrait){.top #clock,.top .lbl,.what{font-size:5.4vw}.bot{gap:1.2vh}}@media (max-height:500px){.top .lbl{display:block}.top #clock,.top .lbl,.what{font-size:26px}.cd{font-size:min(34vw,56vh)}.bot:not(:has(.tipbar:not(:empty))){display:none}}
-.tipbar{color:#fff;text-wrap:balance}body.o .tipbar{color:#ffab4a}body.o .cd,body.o .what{color:#fff}.tipbar.bk{animation:tb 1s steps(2) infinite}
+.tipbar{color:#fff;text-wrap:balance}body.o .tipbar{color:#ffab4a}
+/* VÝJAZD! (Michal 22.12.): veľký, zväčšuje sa, zmenšuje a bliká */
+body.r .tipbar{font-size:clamp(34px,7vw,100px);line-height:1;animation:vy 1s ease-in-out infinite}@keyframes vy{0%,100%{transform:scale(.7);opacity:.25}50%{transform:scale(1.15);opacity:1}}body.o .cd,body.o .what{color:#fff}.tipbar.bk{animation:tb 1s steps(2) infinite}
 #go{position:fixed;inset:0;background:#1b2a4a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:5vw;z-index:9}
 #go button{font-size:clamp(28px,6vw,64px);font-weight:800;background:#e8892b;color:#fff;border:0;border-radius:24px;padding:3vh 8vw}
 #go p{font-size:clamp(18px,3vw,30px);max-width:30em}
