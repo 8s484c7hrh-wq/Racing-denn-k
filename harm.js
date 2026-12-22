@@ -140,7 +140,7 @@
     if (h.okDate !== h.date) { ask = true; h.msgK = ''; h.msg = ''; draw(); $('hAsk').scrollIntoView({ block: 'center' }); return; }
     ask = false; busy = true;
     say2('hwait', '⏳ Posielam na tablet…');
-    const data = { date: h.date, shift: h.shift || 0, cls: RD.cls, items: h.items.map(x => ({ t: x.t, name: full(x), cls: x.cls || '' })).sort((a, b) => a.t.localeCompare(b.t)), at: Date.now() };
+    const data = { date: h.date, shift: h.shift || 0, cls: RD.cls, items: h.items.map(x => ({ t: x.t, name: full(x), cls: x.cls || '' })).sort((a, b) => a.t.localeCompare(b.t)), logo: h.logo || '', at: Date.now() };
     try {
       if (!window.CLOUD || !CLOUD.putDoc) throw new Error('Dáta na internete nie sú pripravené.');
       await CLOUD.putDoc('h_' + h.code, { s: JSON.stringify(data) });
@@ -163,7 +163,57 @@
   // Michal 22.12.: po odchode zo Stopiek alebo dlhšej prestávke je harmonogram zase schovaný
   function close() { const sec = $('harmSec'); how = ask = false; if (sec) sec.open = false; }
 
+  /* Logo tímu na tablet (Michal 22.12.): každý si nahrá vlastné. Appka sama odstráni jednofarebné pozadie, oreže okraje
+     a zmenší ho tak, aby sa vždy zmestilo do čierneho pásika (výška 160 px, šírka max 640 px; tablet to ešte obmedzí). */
+  let lg = null, lgMsg = '', lgK = '';
+  async function logoMake(file) {
+    const u = URL.createObjectURL(file), im = new Image(); im.src = u; await im.decode(); URL.revokeObjectURL(u);
+    const k = Math.min(1, 1000 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h);
+    const I = x.getImageData(0, 0, w, h), d = I.data, at = i => [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]], dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+    const cor = [0, w - 1, (h - 1) * w, h * w - 1], solid = cor.every(i => d[i * 4 + 3] > 250) && cor.every(i => dist(at(i), at(0)) < 45), bg = at(0), gone = new Uint8Array(w * h);
+    if (solid) { // vyrezať pozadie od okrajov dnu (vnútro loga ostane)
+      const st = []; for (let i = 0; i < w; i++) st.push(i, (h - 1) * w + i); for (let j = 0; j < h; j++) st.push(j * w, j * w + w - 1);
+      while (st.length) { const i = st.pop(); if (gone[i] || dist(at(i), bg) > 90) continue; gone[i] = 1; const X = i % w; if (X) st.push(i - 1); if (X < w - 1) st.push(i + 1); if (i >= w) st.push(i - w); if (i < w * (h - 1)) st.push(i + w); }
+    } else for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] < 20) gone[i] = 1;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1, vis = 0, light = 0;
+    for (let i = 0; i < w * h; i++) if (!gone[i]) { const X = i % w, Y = (i / w) | 0; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; vis++; if (0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2] > 60) light++; }
+    if (x1 < 0 || x1 - x0 < 4 || y1 - y0 < 4) { x0 = y0 = 0; x1 = w - 1; y1 = h - 1; gone.fill(0); vis = light = 1; }
+    const dark = light / vis < 0.25; // tmavé logo by na čiernom páse nebolo vidno → ostane na bielej podložke
+    if (solid) { for (let i = 0; i < w * h; i++) if (gone[i]) d[i * 4 + 3] = 0; else { const X = i % w; if ((X && gone[i - 1]) || (X < w - 1 && gone[i + 1]) || (i >= w && gone[i - w]) || (i < w * (h - 1) && gone[i + w])) d[i * 4 + 3] = 120; } x.putImageData(I, 0, 0); }
+    const cw = x1 - x0 + 1, ch = y1 - y0 + 1, p = dark ? 0.12 : 0; let s = Math.min(160 / (ch * (1 + 2 * p)), 640 / (cw + 2 * p * ch));
+    for (let n = 0; n < 6; n++, s *= 0.75) {
+      const o = document.createElement('canvas'), q = p * ch * s; o.width = Math.max(1, Math.round(cw * s + 2 * q)); o.height = Math.max(1, Math.round(ch * s + 2 * q)); const y = o.getContext('2d'); y.imageSmoothingQuality = 'high';
+      if (dark) { y.fillStyle = '#fff'; if (y.roundRect) { y.beginPath(); y.roundRect(0, 0, o.width, o.height, o.height * 0.12); y.fill(); } else y.fillRect(0, 0, o.width, o.height); }
+      y.drawImage(c, x0, y0, cw, ch, q, q, cw * s, ch * s); const url = o.toDataURL('image/png'); if (url.length < 250000 || n === 5) return { u: url, w: o.width, h: o.height, dark };
+    }
+  }
+  function logoDraw() {
+    const b = $('logoBody'); if (!b) return; const h = H(); let own = null; try { own = JSON.parse(localStorage.getItem('harm.logo')); } catch (e) {}
+    const src = lg ? lg.u : h.logo ? (own && own.c === h.logo ? own.u : '') : 'logo-tim.png';
+    b.innerHTML = `<p class="mute" style="margin:0 0 8px">Takto bude vyzerať horný pásik na tablete. Appka logo sama oreže a zmenší, aby sa zmestilo.</p>
+      <div class="lgbar"><b>18:15</b>${src ? `<img id="lgPrev" src="${src}" alt="Logo">` : '<i>vlastné logo</i>'}<b>Do výjazdu</b></div>
+      <div class="btns">${lg ? '<button type="button" class="main" id="lgSave">✓ Použiť toto logo</button><button type="button" id="lgNo">Zrušiť</button>' : `<button type="button" class="main" id="lgAdd">🖼️ Nahrať vlastné logo</button>${h.logo ? '<button type="button" id="lgDel">Vrátiť pôvodné logo</button>' : ''}`}</div>
+      <input type="file" id="lgFile" accept="image/*" hidden><p id="lgMsg" class="hmsg ${lgK}">${esc(lgMsg)}</p>`;
+  }
+  const logoSay = (k, t) => { lgK = k; lgMsg = t; logoDraw(); };
+  async function logoSend(ok) { const h = H(); RD.save(); if (h.sent && h.date && h.okDate === h.date) { await send(true); logoSay(h.msgK === 'hok' ? 'hok' : 'hbad', h.msgK === 'hok' ? ok + ' Na tablete bude do pol minúty.' : h.msg); } else logoSay('hok', ok + ' Na tablete sa ukáže, keď pošleš harmonogram.'); }
+  function logoInit() {
+    const sec = $('logoSec'); if (!sec) return; logoDraw(); document.addEventListener('click', e => { if (e.target.closest('#setBtn')) { lg = null; lgMsg = lgK = ''; logoDraw(); } });
+    sec.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return; const h = H();
+      if (b.id === 'lgAdd') $('lgFile').click();
+      else if (b.id === 'lgNo') { lg = null; logoSay('', ''); }
+      else if (b.id === 'lgDel') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Naozaj? Ťukni ešte raz'; return; } h.logo = ''; await logoSend('✓ Pôvodné logo je späť.'); }
+      else if (b.id === 'lgSave') { const l = lg, c = rid(16); logoSay('hwait', '⏳ Ukladám logo…');
+        try { if (!window.CLOUD || !CLOUD.putDoc) throw new Error('dáta na internete nie sú pripravené'); await CLOUD.putDoc('h_' + c, { s: l.u }); h.logo = c; try { localStorage.setItem('harm.logo', JSON.stringify({ c, u: l.u })); } catch (e2) {} lg = null; await logoSend('✓ Logo je uložené.'); }
+        catch (e1) { logoSay('hbad', '⚠ Logo sa neuložilo: ' + (navigator.onLine === false ? 'nie je internet.' : (e1 && e1.message) || 'chyba')); } }
+    });
+    sec.addEventListener('change', async e => { if (e.target.id !== 'lgFile' || !e.target.files[0]) return; const f = e.target.files[0]; logoSay('hwait', '⏳ Pripravujem logo…'); try { lg = await logoMake(f); logoSay('', lg.dark ? 'Logo je tmavé, preto má na čiernom páse bielu podložku.' : ''); } catch (er) { lg = null; logoSay('hbad', '⚠ Tento obrázok sa nedá otvoriť. Skús PNG alebo JPG.'); } });
+  }
+
   function init() {
+    logoInit();
     const sec = $('harmSec'); if (!sec || !window.RD) return;
     let away = 0; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') away = Date.now(); else if (away && Date.now() - away > 5 * 60000 && !picks) close(); });
     sec.addEventListener('toggle', () => { if (sec.open) draw(); });
