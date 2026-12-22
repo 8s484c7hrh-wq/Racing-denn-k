@@ -45,6 +45,8 @@ body.r .tipbar{font-size:clamp(34px,7vw,100px);line-height:1;animation:vy 1s eas
 body.last .cd::before,body.last .cd::after{content:'!';color:#ffe100;font-weight:900}body.last .cd::before{margin-right:.13em}body.last .cd::after{margin-left:.13em}body.last .tipbar{animation-duration:.45s}@media (orientation:portrait){body.last .cd{font-size:27vw}}body.o .cd,body.o .what{color:#fff}
 /* „štartuj motorku!“ zelené, ostatné biele (Michal 22.12.) */
 .gr{color:#3ddc6e}
+/* Logo tímu presne v strede medzery medzi hodinami a „Do výjazdu“ (Michal 22.12.); neskôr si každý nahrá vlastné */
+#logo{height:min(5.8vw,84px);width:auto;flex:none}.top .lbl{margin-left:0}@media (max-height:500px){#logo{height:30px}}
 /* Doladenie vzhľadu (Michal 22.12.) */
 .cd{text-shadow:0 .025em .06em #0000004d;letter-spacing:-.02em}.what{text-shadow:0 .04em .1em #0000004d}
 .top #clock small{font-size:.6em;opacity:.65;font-weight:700}.pill{display:inline-block;border:.07em solid #fff;border-radius:.28em;padding:0 .3em;margin-left:.25em;line-height:1.08}
@@ -63,7 +65,7 @@ body.tip .next:not(:empty){border-right:3px solid #444;padding-right:2.5vw}
 <body>
 <canvas id="bg" width="64" height="40" aria-hidden="true"></canvas>
 <div id="go"><button id="goBtn">▶ Spustiť</button><button id="pipBtn" class="pipb" hidden>🔲 Odpočet v malom okienku</button><button id="instBtn" hidden>📲 Pridať ikonku na plochu</button><div id="instHelp" hidden></div><p>Tablet potom nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (5 min), 8× pri červenej (2 min) a 8× pri poslednej minúte.</p></div>
-<div class="top"><span id="clock">--:--</span><div class="lbl" id="lbl">Načítavam harmonogram…</div><button id="pipBtn2" class="pipb2" hidden>🔲 Malé okienko</button></div>
+<div class="top"><span id="clock">--:--</span><img id="logo" src="logo-tim.png" alt="DK100 Racing"><div class="lbl" id="lbl">Načítavam harmonogram…</div><button id="pipBtn2" class="pipb2" hidden>🔲 Malé okienko</button></div>
 <div class="barw"><canvas id="bar" width="1000" height="10" aria-hidden="true"></canvas></div>
 <div id="st" class="st"></div>
 <div class="main"><div class="cd" id="cd"></div><div class="what" id="what"></div><div class="when" id="when"></div></div>
