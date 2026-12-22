@@ -15,7 +15,7 @@
 /* Tablet v boxe (Michal 20.12.): len odpočet do ďalšieho výjazdu, veľké písmo, farba podľa času, pípanie. Nič iné z appky. */
 *{box-sizing:border-box}:root{color-scheme:only light}html,body{margin:0;height:100%}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#1b2a4a;color:#fff;transition:background .6s;display:flex;flex-direction:column;overflow:hidden}
-body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}body.r.blink{animation:bl 1s steps(2) infinite}
+#bg{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1}body.g{background:#16803c}body.o{background:#ff8a00}body.r{background:#c62828}body.r.blink{animation:bl 1s steps(2) infinite}
 @keyframes bl{50%{background:#7a1010}}.lbl.bk{animation:tb 1s steps(2) infinite;font-weight:800}@keyframes tb{50%{opacity:.2}}
 .top{display:flex;justify-content:space-between;align-items:center;padding:2vh 3vw;font-size:clamp(18px,3.2vw,34px);font-weight:700;opacity:.92}
 .main{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 3vw}
@@ -48,6 +48,7 @@ body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}bo
 </style>
 </head>
 <body>
+<canvas id="bg" width="64" height="40" aria-hidden="true"></canvas>
 <div id="go"><button id="goBtn">▶ Spustiť</button><button id="pipBtn" class="pipb" hidden>🔲 Odpočet v malom okienku</button><button id="instBtn" hidden>📲 Pridať ikonku na plochu</button><div id="instHelp" hidden></div><p>Tablet potom nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (5 min), 8× pri červenej (2 min).</p></div>
 <div class="top"><span id="clock">--:--</span><div class="lbl" id="lbl">Načítavam harmonogram…</div><button id="pipBtn2" class="pipb2" hidden>🔲 Malé okienko</button></div>
 <div id="st" class="st"></div>
@@ -135,7 +136,11 @@ body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}bo
   /* Malé plávajúce okienko (Michal 20.12.: odpočet viditeľný aj keď robí na telefóne niečo iné) = obraz v obraze z kresleného videa. */
   const pv = document.createElement('video'); pv.muted = true; pv.playsInline = true; pv.setAttribute('playsinline', ''); pv.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;bottom:0';
   const pc = document.createElement('canvas'); pc.width = 480; pc.height = 270; let pipOn = false; var toastT = 0;
-  const COL = { g: '#16803c', o: '#e8892b', r: '#c62828', clk: '#1b2a4a' };
+  const COL = { g: '#16803c', o: '#ff8a00', r: '#c62828', clk: '#1b2a4a' };
+  /* Farba pozadia je kreslená (Michal 22.12.: tablet má tmavý režim, ktorý CSS farbu prefarbil z oranžovej na bordovú; do kresby nezasahuje) */
+  let bgL = ''; const bgc = $('bg').getContext('2d');
+  function bgDraw() { const k = document.body.className.split(' ')[0], c = /blink/.test(document.body.className) && (Date.now() / 500 | 0) % 2 ? '#7a1010' : (COL[k] || '#1b2a4a'); if (c !== bgL) { bgL = c; bgc.fillStyle = c; bgc.fillRect(0, 0, 64, 40); } }
+  bgDraw(); setInterval(bgDraw, 100);
   function pdraw() {
     const x = pc.getContext('2d'), c = document.body.className.split(' ')[0], bl = /blink/.test(document.body.className) && (Date.now() / 500 | 0) % 2;
     x.fillStyle = bl ? '#7a1010' : (COL[c] || '#1b2a4a'); x.fillRect(0, 0, 480, 270); x.fillStyle = '#fff'; x.textAlign = 'center';
