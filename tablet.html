@@ -27,13 +27,13 @@ body.g{background:#16803c}body.o{background:#e8892b}body.r{background:#c62828}bo
 .next div{display:flex;gap:2vw;background:#00000026;border-radius:12px;padding:1vh 2vw}.next b{min-width:5ch}
 .st{font-size:clamp(14px,2.2vw,22px);opacity:.85}@media (max-height:500px){.next,.lbl,.when{display:none}.what{font-size:22px}.tipbar{font-size:26px!important;padding:0 2vw 1vh!important}.cd{margin:0;font-size:min(34vw,72vh)}.top{padding:1vh 3vw;font-size:16px}}.tipbar{display:none;font-size:clamp(26px,5.5vw,64px);font-weight:900;text-align:center;padding:1vh 3vw 3vh;line-height:1.1}body.tip .tipbar{display:block}
 /* Rozloženie odpočtu (Michal 22.12.): hore v strede „Do výjazdu · 110“, veľký čas, pod ním „štart 18:15 : Tréning 1“, vľavo dole okienko s ďalšími 3 jazdami (čas, kategória, názov), vedľa neho nápis */
-.pipb2{white-space:nowrap}.top{gap:2vw}.mid{flex:1;text-align:center;min-width:0}.top .lbl{line-height:1.1;font-size:clamp(22px,4.2vw,56px);font-weight:800}
+.pipb2{white-space:nowrap}.top{gap:2vw}.st{text-align:right;min-width:0}.main .lbl{line-height:1.1;font-size:clamp(22px,4.2vw,56px);font-weight:800}
 .cd{font-size:min(33vw,49vh);margin:0}.what{line-height:1.15;font-size:clamp(24px,4.6vw,60px)}.when{margin:0;line-height:1.15;font-size:clamp(18px,2.6vw,34px)}
 .bot{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:1vw;padding:0 2vw 2vh}
 .next{order:-1;padding:1vh 1.4vw;background:#0000003d;border-radius:14px;font-size:clamp(17px,2.2vw,30px);gap:.5vh}.next:empty{display:none}.next div{background:none;padding:0;gap:1vw;white-space:nowrap}.next b{min-width:0}
 .tipbar{padding:0;font-size:clamp(24px,4.5vw,60px);line-height:1.05}
 @media (orientation:portrait){.bot{grid-template-columns:auto;justify-items:start;gap:1.5vh}.next{order:1;font-size:clamp(18px,3.4vw,32px)}.tipbar{justify-self:center;font-size:clamp(26px,5.5vw,64px)}}
-@media (max-height:500px){.next{display:none}.bot{grid-template-columns:1fr}.top .lbl{display:block;font-size:22px}.cd{font-size:min(34vw,66vh)}.what{font-size:22px}}
+@media (max-height:500px){.next{display:none}.bot{grid-template-columns:1fr}.main .lbl{display:block;font-size:22px}.cd{font-size:min(34vw,60vh)}.what{font-size:22px}}
 body.g .tipbar{color:#fff}body.o .tipbar{color:#000}body.o .cd,body.o .what{color:#fff}.tipbar.bk{animation:tb 1s steps(2) infinite}
 #go{position:fixed;inset:0;background:#1b2a4a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:5vw;z-index:9}
 #go button{font-size:clamp(28px,6vw,64px);font-weight:800;background:#e8892b;color:#fff;border:0;border-radius:24px;padding:3vh 8vw}
@@ -45,8 +45,8 @@ body.g .tipbar{color:#fff}body.o .tipbar{color:#000}body.o .cd,body.o .what{colo
 </head>
 <body>
 <div id="go"><button id="goBtn">▶ Spustiť</button><button id="pipBtn" class="pipb" hidden>🔲 Odpočet v malom okienku</button><button id="instBtn" hidden>📲 Pridať ikonku na plochu</button><div id="instHelp" hidden></div><p>Tablet potom nezhasne a pípne 1× pri nápise (10 min), 3× pri oranžovej (5 min), 8× pri červenej (2 min).</p></div>
-<div class="top"><span id="clock">--:--</span><div class="mid"><div class="lbl" id="lbl">Načítavam harmonogram…</div><div id="st" class="st"></div></div><button id="pipBtn2" class="pipb2">🔲 Malé okienko</button></div>
-<div class="main"><div class="cd" id="cd"></div><div class="what" id="what"></div><div class="when" id="when"></div></div>
+<div class="top"><span id="clock">--:--</span><div id="st" class="st"></div><button id="pipBtn2" class="pipb2" hidden>🔲 Malé okienko</button></div>
+<div class="main"><div class="lbl" id="lbl">Načítavam harmonogram…</div><div class="cd" id="cd"></div><div class="what" id="what"></div><div class="when" id="when"></div></div>
 <div class="bot"><div class="tipbar" id="tip"></div><div class="next" id="next"></div></div>
 <script>
 (function () {
@@ -151,7 +151,7 @@ body.g .tipbar{color:#fff}body.o .tipbar{color:#000}body.o .cd,body.o .what{colo
   pv.addEventListener('enterpictureinpicture', () => pipOn = true); pv.addEventListener('leavepictureinpicture', () => pipOn = false);
   pv.addEventListener('webkitpresentationmodechanged', () => pipOn = pv.webkitPresentationMode === 'picture-in-picture');
   setInterval(() => { if (pipOn) pdraw(); }, 250);
-  if (pipOk) $('pipBtn').hidden = false; /* Michal 20.12.: na veľkej obrazovke vždy jasné tlačidlo; keď zariadenie nevie, povie to */
+  const PIP = false; if (PIP) { $('pipBtn').hidden = !pipOk; $('pipBtn2').hidden = false; } /* Michal 22.12.: malé okienko zatiaľ preč (na jeho zariadeniach nefunguje); kód ostáva, zapnúť = true */
   $('pipBtn').onclick = () => { pip(); try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} wake(); $('go').hidden = true; $('go').style.display = 'none'; }; $('pipBtn2').onclick = () => pipOk ? pip() : alertBox('Tento telefón malé okienko nevie.');
   window.TAB = { load, tick, get data() { return H; } };
 })();
